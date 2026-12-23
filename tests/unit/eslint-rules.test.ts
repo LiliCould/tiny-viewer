@@ -43,8 +43,26 @@ describe('eslint custom rules', () => {
       ['JSX expression string literal', "const el = <span>{'Hello'}</span>;"],
       ['user-visible attribute literal', 'const el = <button aria-label="Close" />;'],
       ['placeholder attribute literal', 'const el = <input placeholder="Search" />;'],
+      ['interpolated template in JSX child', 'const el = <div>{`Loading ${name}`}</div>;'],
+      ['ternary string literals in JSX child', "const el = <div>{cond ? 'Yes' : 'No'}</div>;"],
+      ['concatenated string in JSX child', "const el = <div>{'Hello ' + name}</div>;"],
+      ['string literal in JSX fragment', "const el = <>{'Hello'}</>;"],
+      ['JSX text in JSX fragment', 'const el = <><span>Hello</span></>;'],
+      [
+        'interpolated template in user-visible attribute',
+        'const el = <button aria-label={`Close ${name}`} />;',
+      ],
+      ['ternary in user-visible attribute', "const el = <button title={cond ? 'Yes' : 'No'} />;"],
     ])('reports %s', (_label, code) => {
       expect(lint(code, HARDCODED_TEXT)).toContain(HARDCODED_TEXT);
+    });
+
+    it('reports every static string part in a conditional expression', () => {
+      expect(
+        lint("const el = <div>{cond ? 'Yes' : 'No'}</div>;", HARDCODED_TEXT).filter(
+          (ruleId) => ruleId === HARDCODED_TEXT,
+        ),
+      ).toHaveLength(2);
     });
 
     it('allows t() calls and constant references', () => {
@@ -55,6 +73,13 @@ describe('eslint custom rules', () => {
       expect(lint("const el = <button aria-label={t('a11y.close')} />;", HARDCODED_TEXT)).toEqual(
         [],
       );
+      expect(lint('const el = <div>{`${name}`}</div>;', HARDCODED_TEXT)).toEqual([]);
+      expect(
+        lint("const el = <div>{cond ? t('common.yes') : t('common.no')}</div>;", HARDCODED_TEXT),
+      ).toEqual([]);
+      expect(
+        lint("const el = <div className={cond ? 'a' : 'b'}>{label}</div>;", HARDCODED_TEXT),
+      ).toEqual([]);
     });
   });
 
