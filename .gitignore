@@ -1,0 +1,6 @@
+# 本地智能体记忆与过程记录，不纳入版本管理
+AGENTS.md
+.superpowers/
+
+# 本地智能体技能与配置，不对外开源
+.opencode/
