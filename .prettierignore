@@ -1,0 +1,14 @@
+node_modules/
+out/
+dist/
+coverage/
+test-results/
+playwright-report/
+.yarn/
+.husky/_
+.opencode/
+.superpowers/
+AGENTS.md
+yarn.lock
+package-lock.json
+src/locales/**/*.json

@@ -4,3 +4,27 @@ AGENTS.md
 
 # 本地智能体技能与配置，不对外开源
 .opencode/
+
+# 依赖与构建产物
+node_modules/
+out/
+dist/
+coverage/
+test-results/
+playwright-report/
+
+# Yarn
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+
+# Husky 生成的内部钩子
+.husky/_
+
+# 杂项
+*.log
+.DS_Store
+Thumbs.db
