@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RECOVERY_SCHEMA_VERSION } from '../constants/storage';
 import { EolSchema, TextEncodingSchema } from './documents';
 
 const SAFE_RECOVERY_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -18,7 +19,7 @@ export const RecoveryIdSchema = z
 export type RecoveryId = z.infer<typeof RecoveryIdSchema>;
 
 export const RecoveryDraftSchema = z.object({
-  schemaVersion: z.number().int().positive(),
+  schemaVersion: z.literal(RECOVERY_SCHEMA_VERSION),
   id: RecoveryIdSchema,
   filePath: z.string().min(1).nullable(),
   title: z.string(),

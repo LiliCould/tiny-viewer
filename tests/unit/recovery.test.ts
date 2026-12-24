@@ -6,7 +6,8 @@ import { classifyRecovery } from '../../src/main/recovery/classify';
 import { createRecoveryStore } from '../../src/main/recovery/store';
 import { RECOVERY_SCHEMA_VERSION } from '../../src/shared/constants/storage';
 import { AppError } from '../../src/shared/errors';
-import type { RecoveryDraft } from '../../src/shared/schemas/recovery';
+import { RecoveryDraftSchema, type RecoveryDraft } from '../../src/shared/schemas/recovery';
+import { recoveryWriteDraftRequestSchema } from '../../src/shared/schemas/ipc';
 
 let tempDir: string;
 let recoveryDir: string;
@@ -156,6 +157,20 @@ describe('createRecoveryStore', () => {
       await expectRecoveryError(() => store.load(id));
     }
     await expect(readdir(tempDir)).resolves.toEqual([]);
+  });
+
+  it('rejects a mismatched schemaVersion in the schema, store write and IPC request schema', async () => {
+    const store = createRecoveryStore(recoveryDir);
+    const mismatched = { ...makeDraft(), schemaVersion: RECOVERY_SCHEMA_VERSION + 1 };
+
+    expect(RecoveryDraftSchema.safeParse(mismatched).success).toBe(false);
+    expect(recoveryWriteDraftRequestSchema.safeParse(mismatched).success).toBe(false);
+    expect(recoveryWriteDraftRequestSchema.safeParse(makeDraft()).success).toBe(true);
+
+    await expectRecoveryError(() => store.write(mismatched as RecoveryDraft));
+
+    await expect(readdir(recoveryDir)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(store.list()).resolves.toEqual([]);
   });
 
   it('accepts UUID draft ids', async () => {
