@@ -1,13 +1,13 @@
 import path from 'node:path';
 import type { OpenChoice, OpenTarget, PageMode, WindowKind } from '../../shared/types';
-import { normalizePath, pathKey } from '../platform/path';
+import { isPathInside, normalizePath, pathKey } from '../platform/path';
 
-/** Minimal window view the open coordinator needs to make a deterministic decision. */
+/** 打开协调器做确定性判定所需的最小窗口快照。 */
 export interface WindowSnapshot {
   id: string;
   kind: WindowKind;
   workspacePath: string | null;
-  /** Open tab files ordered with the active file first (`filePaths[0]`). */
+  /** 已打开标签文件列表，活动文件排在最前（`filePaths[0]`）。 */
   filePaths: string[];
 }
 
@@ -28,7 +28,7 @@ export type CoordinatorDecision =
 export type PromptChoiceResolution = 'confirm-then-open-current' | 'open-new-window' | 'cancel';
 
 /**
- * Containing folder of a file path using the centralized platform path helper.
+ * 使用集中平台路径工具计算文件路径所在的父文件夹。
  */
 export function parentFolder(filePath: string): string {
   return path.dirname(normalizePath(filePath));
@@ -48,6 +48,33 @@ function findWorkspaceWindowByPath(
   return windows.find(
     (window) => isWorkspaceWindow(window) && pathKey(window.workspacePath) === key,
   );
+}
+
+/**
+ * 查找绑定工作区包含目标文件的 workspace 窗口。
+ * 使用目录包含关系（而非父文件夹精确相等）以支持工作区子目录文件；
+ * 多个工作区嵌套绑定时选择最具体的那个（规范化路径键最长）。
+ */
+function findContainingWorkspaceWindow(
+  windows: readonly WindowSnapshot[],
+  filePath: string,
+): WindowSnapshot | undefined {
+  let matched: WindowSnapshot | undefined;
+  let matchedKeyLength = -1;
+  for (const window of windows) {
+    if (!isWorkspaceWindow(window)) {
+      continue;
+    }
+    if (!isPathInside(window.workspacePath, filePath)) {
+      continue;
+    }
+    const keyLength = pathKey(window.workspacePath).length;
+    if (keyLength > matchedKeyLength) {
+      matched = window;
+      matchedKeyLength = keyLength;
+    }
+  }
+  return matched;
 }
 
 function findOpenFile(
@@ -71,14 +98,14 @@ function isEmptyWelcomeWorkspace(window: WindowSnapshot): boolean {
 }
 
 /**
- * Deterministic open-coordination table. Rules are evaluated in order:
- * 1. folder target in single-page mode is rejected;
- * 2. folder target already bound by a workspace window focuses that window;
- * 3. file target already opened by any window focuses that window and tab;
- * 4. file target in multi-tab mode whose parent folder is bound opens there directly;
- * 5. no focused window (missing or null) creates a window;
- * 6. focused empty window matching the target type opens directly;
- * 7. everything else that would change focused window content/type prompts.
+ * 确定性的打开协调判定表，规则按顺序求值：
+ * 1. 单页模式下的 folder 目标被拒绝；
+ * 2. folder 目标已被某 workspace 窗口绑定时聚焦该窗口；
+ * 3. file 目标已被任意窗口打开时聚焦该窗口并切换标签；
+ * 4. 多标签模式下 file 目标位于某 workspace 窗口绑定目录内时直接在该窗口打开；
+ * 5. 无聚焦窗口（为 null 或 id 不存在）时创建新窗口；
+ * 6. 聚焦窗口类型匹配且为空时直接打开；
+ * 7. 其余需要改变聚焦窗口内容或类型的情况弹出提示。
  */
 export function decideOpen(input: CoordinatorInput): CoordinatorDecision {
   const { windows, focusedWindowId, pageMode, target } = input;
@@ -101,7 +128,7 @@ export function decideOpen(input: CoordinatorInput): CoordinatorDecision {
       };
     }
     if (pageMode === 'multi-tab') {
-      const bound = findWorkspaceWindowByPath(windows, parentFolder(target.path));
+      const bound = findContainingWorkspaceWindow(windows, target.path);
       if (bound) {
         return { action: 'open-direct', windowId: bound.id };
       }

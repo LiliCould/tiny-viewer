@@ -8,23 +8,23 @@ export interface OpenFileEntry {
 }
 
 /**
- * Application-wide registry of open files. A file path may belong to at most
- * one (windowId, tabId) session; a tab may hold at most one claimed file.
+ * 全应用范围的已打开文件注册表。
+ * 同一文件路径最多归属一个 (windowId, tabId) 会话；同一标签最多占用一个文件。
  */
 export interface OpenFileRegistry {
   /**
-   * Claim a file for a tab. Throws FILE_ALREADY_OPEN when the file is held by
-   * another tab/window. Re-claiming the same file from the same tab is a no-op.
+   * 为标签占用一个文件。文件已被其他标签/窗口持有时抛 FILE_ALREADY_OPEN；
+   * 同一标签重复占用同一文件为幂等操作。
    */
   claim(entry: OpenFileEntry): void;
-  /** Release one tab, or every tab of the window when `tabId` is omitted. */
+  /** 释放单个标签；省略 `tabId` 时释放该窗口的全部标签。 */
   release(windowId: string, tabId?: string): void;
   releaseWindow(windowId: string): void;
   findByFile(filePath: string): OpenFileEntry | undefined;
   isPathOpen(filePath: string): boolean;
   /**
-   * Change the path held by an existing tab (rename/save-as). Throws
-   * FILE_ALREADY_OPEN if `newPath` belongs to another tab/window.
+   * 修改已有标签占用的路径（重命名 / 另存为）。
+   * 新路径属于其他标签/窗口时抛 FILE_ALREADY_OPEN。
    */
   rebind(windowId: string, tabId: string, newPath: string): void;
 }
@@ -64,7 +64,7 @@ export function createOpenFileRegistry(): OpenFileRegistry {
         if (pathKey(existingForTab.filePath) === pathKey(entry.filePath)) {
           return;
         }
-        // A tab already holds another file; use rebind to change its path.
+        // 该标签已占用另一个文件，需显式调用 rebind 改变绑定路径。
         throw new AppError('INVALID_PAYLOAD');
       }
       if (findByPathKey(pathKey(entry.filePath))) {

@@ -221,13 +221,45 @@ describe('decideOpen', () => {
       expect(decision).toEqual({ action: 'open-direct', windowId: 'project' });
     });
 
-    it('matches the parent folder, not an ancestor, for nested workspace files', () => {
+    it('opens nested files inside a bound workspace directly in that workspace window', () => {
       const decision = decideOpen(
         input({
           windows: [workspaceWindow('project', 'C:\\Notes\\Project', ['C:\\Notes\\Project\\a.md'])],
           focusedWindowId: 'project',
           pageMode: 'multi-tab',
           target: { kind: 'file', path: 'C:\\Notes\\Project\\sub\\nested.md' },
+        }),
+      );
+
+      expect(decision).toEqual({ action: 'open-direct', windowId: 'project' });
+    });
+
+    it('opens a nested file directly in the most specific nested workspace binding', () => {
+      const decision = decideOpen(
+        input({
+          windows: [
+            workspaceWindow('outer', 'C:\\Notes', ['C:\\Notes\\a.md']),
+            workspaceWindow('inner', 'C:\\Notes\\Project', ['C:\\Notes\\Project\\a.md']),
+          ],
+          focusedWindowId: 'outer',
+          pageMode: 'multi-tab',
+          target: { kind: 'file', path: 'C:\\Notes\\Project\\sub\\nested.md' },
+        }),
+      );
+
+      expect(decision).toEqual({ action: 'open-direct', windowId: 'inner' });
+    });
+
+    it('does not match a sibling folder sharing a name prefix', () => {
+      const decision = decideOpen(
+        input({
+          windows: [
+            workspaceWindow('project', 'C:\\Notes\\Project', ['C:\\Notes\\Project\\a.md']),
+            workspaceWindow('other', 'C:\\Notes\\Other', ['C:\\Notes\\Other\\b.md']),
+          ],
+          focusedWindowId: 'other',
+          pageMode: 'multi-tab',
+          target: { kind: 'file', path: 'C:\\Notes\\Project2\\a.md' },
         }),
       );
 
