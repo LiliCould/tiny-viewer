@@ -90,6 +90,7 @@ function createFakeApi() {
     },
     window: {
       getContext,
+      syncDocuments: vi.fn(),
       close: vi.fn(),
       onContextChanged,
       onCloseRequest: vi.fn(),

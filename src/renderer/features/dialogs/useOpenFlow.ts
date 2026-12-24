@@ -7,6 +7,8 @@ import { useUiStore } from '../../stores/uiStore';
 import {
   createUntitledDocument,
   openTargetInThisWindow,
+  syncWindowDocuments,
+  targetWouldReplaceDocuments,
   type DocumentActionApi,
   type DocumentActionController,
   type DocumentActionDeps,
@@ -63,8 +65,19 @@ function reportError(deps: OpenFlowDeps, caught: unknown): void {
   deps.setError?.(decodeTinyViewerError(caught).toPayload());
 }
 
-function createUntitledInCurrentWindow(deps: OpenFlowDeps, context: WindowContext): void {
-  createUntitledDocument(context, toActionDeps(deps), deps.untitledTitle());
+async function createUntitledInCurrentWindow(
+  deps: OpenFlowDeps,
+  context: WindowContext,
+): Promise<void> {
+  await createUntitledDocument(context, toActionDeps(deps), deps.untitledTitle());
+}
+
+async function syncBeforeMainAction(deps: OpenFlowDeps): Promise<void> {
+  try {
+    await syncWindowDocuments(deps);
+  } catch {
+    // 同步失败时后续主进程校验仍会返回结构化错误，不在此中断界面流程。
+  }
 }
 
 /**
@@ -109,11 +122,12 @@ export function useOpenFlow(deps: OpenFlowDeps): OpenFlow {
         current.setError?.({ code: 'INVALID_PAYLOAD' });
         return;
       }
-      createUntitledInCurrentWindow(current, context);
+      await createUntitledInCurrentWindow(current, context);
       return;
     }
 
     if (choice === 'new-window') {
+      await syncBeforeMainAction(current);
       try {
         await current.api.app.openTarget({ target: prompt.target, choice: 'new-window' });
       } catch (caught) {
@@ -158,6 +172,7 @@ export function useOpenFlow(deps: OpenFlowDeps): OpenFlow {
       return;
     }
 
+    await syncBeforeMainAction(current);
     let response;
     try {
       response = await current.api.app.openTarget({
@@ -193,11 +208,11 @@ export function useOpenFlow(deps: OpenFlowDeps): OpenFlow {
     }
     current.setError?.(null);
     if (context.kind === 'workspace') {
-      createUntitledInCurrentWindow(current, context);
+      await createUntitledInCurrentWindow(current, context);
       return;
     }
     if (current.documentStore.getState().tabOrder.length === 0) {
-      createUntitledInCurrentWindow(current, context);
+      await createUntitledInCurrentWindow(current, context);
       return;
     }
     useUiStore.getState().setOpenChoice({
@@ -218,6 +233,14 @@ export function useOpenFlow(deps: OpenFlowDeps): OpenFlow {
         if (!context) {
           current.setError?.({ code: 'INVALID_PAYLOAD' });
           return;
+        }
+        // 防御：direct 目标若会替换本地文档且存在未保存内容，仍先走统一未保存守护；
+        // 正常路径下主进程已通过 syncDocuments 得知本地文档而不会误判为空窗口。
+        if (targetWouldReplaceDocuments(target, context, current.documentStore)) {
+          const guardResult = await current.guard();
+          if (guardResult !== 'proceed') {
+            return;
+          }
         }
         const result = await openTargetInThisWindow(target, context, toActionDeps(current), {
           replace: false,
@@ -248,7 +271,7 @@ export function useOpenFlow(deps: OpenFlowDeps): OpenFlow {
         if (!context) {
           return;
         }
-        createUntitledInCurrentWindow(current, context);
+        await createUntitledInCurrentWindow(current, context);
       })();
     });
 

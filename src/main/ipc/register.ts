@@ -26,6 +26,7 @@ import {
   recoveryWriteDraftRequestSchema,
   windowCloseRequestSchema,
   windowGetContextRequestSchema,
+  windowSyncDocumentsRequestSchema,
   workspaceAddProjectRequestSchema,
   workspaceGetTreeRequestSchema,
   workspaceListProjectsRequestSchema,
@@ -46,7 +47,7 @@ import type { RecoveryDraft } from '../../shared/schemas/recovery';
 import type { VersionCheck } from '../../shared/schemas/ipc';
 import type { AppInfo, ProjectWithExists, Settings, WindowContext } from '../../shared/types';
 import type { AppServices } from '../app-services';
-import { pickInitialWindowKind } from '../open/coordinator';
+import { parentFolder, pickInitialWindowKind } from '../open/coordinator';
 import { fileTabId, type OpenService, type OpenUiPort } from '../open/service';
 import { isPathInside, normalizePath, pathKey } from '../platform/path';
 import { classifyRecovery } from '../recovery/classify';
@@ -289,6 +290,76 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
     allowedRoots: [...sender.allowedRoots],
   }));
 
+  handle(IPC.windowSyncDocuments, windowSyncDocumentsRequestSchema, async (request, sender) => {
+    const record = services.windows.get(sender.windowId);
+    if (!record) {
+      throw new AppError('INVALID_PAYLOAD');
+    }
+    const normalizedFiles: string[] = [];
+    for (const rawPath of request.filePaths) {
+      const normalized = normalizePath(rawPath);
+      const existing = services.openFiles.findByFile(normalized);
+      if (existing && existing.windowId !== sender.windowId) {
+        throw new AppError('FILE_ALREADY_OPEN', { path: normalized });
+      }
+      const ownedBySender = existing?.windowId === sender.windowId;
+      const withinAllowed = sender.allowedRoots.some((root) => isPathInside(root, normalized));
+      if (!ownedBySender && !withinAllowed) {
+        throw new AppError('PATH_OUTSIDE_ALLOWED_ROOTS', { path: rawPath });
+      }
+      if (!normalizedFiles.some((candidate) => pathKey(candidate) === pathKey(normalized))) {
+        normalizedFiles.push(normalized);
+      }
+    }
+    if (record.kind === 'single-file' && normalizedFiles.length > 1) {
+      throw new AppError('INVALID_PAYLOAD');
+    }
+    const activeFilePath =
+      request.activeFilePath === null ? null : normalizePath(request.activeFilePath);
+    if (
+      activeFilePath !== null &&
+      !normalizedFiles.some((candidate) => pathKey(candidate) === pathKey(activeFilePath))
+    ) {
+      throw new AppError('INVALID_PAYLOAD');
+    }
+
+    const desiredKeys = new Set(normalizedFiles.map((candidate) => pathKey(candidate)));
+    for (const entry of services.openFiles.listByWindow(sender.windowId)) {
+      if (!desiredKeys.has(pathKey(entry.filePath))) {
+        services.openFiles.release(sender.windowId, entry.tabId);
+      }
+    }
+    for (const filePath of normalizedFiles) {
+      const existing = services.openFiles.findByFile(filePath);
+      if (existing) {
+        if (existing.windowId !== sender.windowId) {
+          throw new AppError('FILE_ALREADY_OPEN', { path: filePath });
+        }
+      } else {
+        services.openFiles.claim({
+          windowId: sender.windowId,
+          tabId: fileTabId(filePath),
+          filePath,
+        });
+      }
+    }
+    const ordered =
+      activeFilePath === null
+        ? normalizedFiles
+        : [
+            activeFilePath,
+            ...normalizedFiles.filter(
+              (candidate) => pathKey(candidate) !== pathKey(activeFilePath),
+            ),
+          ];
+    services.windows.update(sender.windowId, {
+      filePaths: ordered,
+      activeFilePath,
+      hasLocalDocuments: request.hasLocalDocuments,
+    });
+    return { synced: true };
+  });
+
   handle(IPC.windowClose, windowCloseRequestSchema, async (_request, sender) =>
     deps.windowPort.closeWindow(sender.windowId),
   );
@@ -392,16 +463,21 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
   });
 
   handle(IPC.fileSave, fileSaveRequestSchema, async (request, sender) => {
-    const normalized = assertAllowedPath(sender, request.filePath);
+    const normalized = normalizePath(request.filePath);
     const existing = services.openFiles.findByFile(normalized);
-    if (existing) {
-      const isActiveDocument =
-        existing.windowId === sender.windowId &&
-        sender.filePath !== null &&
-        pathKey(existing.filePath) === pathKey(sender.filePath);
-      if (!isActiveDocument) {
-        throw new AppError('FILE_ALREADY_OPEN', { path: normalized });
-      }
+    if (existing && existing.windowId !== sender.windowId) {
+      throw new AppError('FILE_ALREADY_OPEN', { path: normalized });
+    }
+    const record = services.windows.get(sender.windowId);
+    const isOpenTabInSender =
+      existing !== undefined &&
+      record !== undefined &&
+      record.filePaths.some((candidate) => pathKey(candidate) === pathKey(normalized));
+    if (existing && !isOpenTabInSender) {
+      throw new AppError('FILE_ALREADY_OPEN', { path: normalized });
+    }
+    if (!existing && !sender.allowedRoots.some((root) => isPathInside(root, normalized))) {
+      throw new AppError('PATH_OUTSIDE_ALLOWED_ROOTS', { path: request.filePath });
     }
     const outcome = await services.files.save({
       filePath: normalized,
@@ -431,8 +507,21 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
     if (services.openFiles.isPathOpen(normalized)) {
       throw new AppError('FILE_ALREADY_OPEN', { path: normalized });
     }
-    const activeEntry =
-      sender.filePath === null ? undefined : services.openFiles.findByFile(sender.filePath);
+    let activeEntry;
+    if (request.sourceFilePath === undefined) {
+      // 兼容未携带来源信息的旧调用：按当前活动文件推断被另存的标签。
+      if (sender.filePath !== null) {
+        const candidate = services.openFiles.findByFile(sender.filePath);
+        if (candidate && candidate.windowId === sender.windowId) {
+          activeEntry = candidate;
+        }
+      }
+    } else if (request.sourceFilePath !== null) {
+      const source = services.openFiles.findByFile(normalizePath(request.sourceFilePath));
+      if (source && source.windowId === sender.windowId) {
+        activeEntry = source;
+      }
+    }
     const outcome = await services.files.save({
       filePath: normalized,
       text: request.text,
@@ -444,7 +533,7 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
     });
     if (outcome.status === 'saved') {
       consumeSavePathApproval(sender.windowId, normalized);
-      if (activeEntry && activeEntry.windowId === sender.windowId) {
+      if (activeEntry) {
         services.openFiles.rebind(activeEntry.windowId, activeEntry.tabId, normalized);
       } else {
         services.openFiles.claim({
@@ -452,6 +541,49 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
           tabId: fileTabId(normalized),
           filePath: normalized,
         });
+      }
+      const record = services.windows.get(sender.windowId);
+      if (record) {
+        let nextFilePaths = [...record.filePaths];
+        if (record.kind === 'single-file') {
+          nextFilePaths = [normalized];
+        } else if (activeEntry) {
+          const sourceKey = pathKey(activeEntry.filePath);
+          const replaced = nextFilePaths.map((candidate) =>
+            pathKey(candidate) === sourceKey ? normalized : candidate,
+          );
+          nextFilePaths = replaced.some((candidate) => pathKey(candidate) === pathKey(normalized))
+            ? replaced
+            : [...replaced, normalized];
+        } else if (!nextFilePaths.some((candidate) => pathKey(candidate) === pathKey(normalized))) {
+          nextFilePaths = [...nextFilePaths, normalized];
+        }
+        const allowedRoots =
+          record.kind === 'single-file' ? [parentFolder(normalized)] : record.allowedRoots;
+        let nextActiveFilePath = record.activeFilePath;
+        if (record.kind === 'single-file') {
+          nextActiveFilePath = normalized;
+        } else if (
+          activeEntry &&
+          record.activeFilePath !== undefined &&
+          record.activeFilePath !== null &&
+          pathKey(record.activeFilePath) === pathKey(activeEntry.filePath)
+        ) {
+          nextActiveFilePath = normalized;
+        }
+        services.windows.update(sender.windowId, {
+          filePaths: nextFilePaths,
+          allowedRoots,
+          hasLocalDocuments: true,
+          ...(nextActiveFilePath === undefined ? {} : { activeFilePath: nextActiveFilePath }),
+        });
+        if (record.kind === 'single-file') {
+          try {
+            ui.updateContext(sender.windowId, { allowedRoots });
+          } catch (error) {
+            services.logger.warn('Failed to emit context change after Save As', error);
+          }
+        }
       }
     }
     return outcome;

@@ -9,6 +9,7 @@ export const IPC = {
   appConfirmCloseWindow: 'app:confirm-close-window',
   appConfirmRemoveProject: 'app:confirm-remove-project',
   windowGetContext: 'window:get-context',
+  windowSyncDocuments: 'window:sync-documents',
   windowClose: 'window:close',
   configGet: 'config:get',
   configUpdate: 'config:update',

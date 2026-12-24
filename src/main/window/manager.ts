@@ -187,7 +187,8 @@ function toWindowContext(record: WindowRecord): WindowContext {
     windowId: record.id,
     kind: record.kind,
     workspacePath: record.workspacePath,
-    filePath: record.filePaths[0] ?? null,
+    filePath:
+      record.activeFilePath !== undefined ? record.activeFilePath : (record.filePaths[0] ?? null),
     allowedRoots: [...record.allowedRoots],
   };
 }
@@ -395,6 +396,9 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
           patch.kind ?? existing.kind,
           patch.filePath,
         );
+        if (existing.activeFilePath !== undefined) {
+          recordPatch.activeFilePath = patch.filePath;
+        }
       }
       const updated = registry.update(windowId, recordPatch);
       const context = toWindowContext(updated);
@@ -406,7 +410,12 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
       if (!windows.has(windowId)) {
         throw new AppError('INVALID_PAYLOAD');
       }
-      const updated = registry.update(windowId, { filePaths: dedupeFilePaths(filePaths) });
+      const existing = registry.get(windowId);
+      const nextFiles = dedupeFilePaths(filePaths);
+      const updated = registry.update(windowId, {
+        filePaths: nextFiles,
+        ...(existing?.activeFilePath === undefined ? {} : { activeFilePath: nextFiles[0] ?? null }),
+      });
       const context = toWindowContext(updated);
       emitContextChanged(windowId, context);
       return context;
@@ -439,7 +448,14 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
       if (remaining.length === existing.filePaths.length) {
         return toWindowContext(existing);
       }
-      const updated = registry.update(windowId, { filePaths: remaining });
+      const activeRemoved =
+        existing.activeFilePath !== undefined &&
+        existing.activeFilePath !== null &&
+        pathKey(existing.activeFilePath) === key;
+      const updated = registry.update(windowId, {
+        filePaths: remaining,
+        ...(activeRemoved ? { activeFilePath: remaining[0] ?? null } : {}),
+      });
       const context = toWindowContext(updated);
       emitContextChanged(windowId, context);
       return context;

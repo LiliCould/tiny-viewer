@@ -26,6 +26,8 @@ export const WindowRecordSchema = z
     workspacePath: nonBlankString.nullable(),
     filePaths: z.array(nonBlankString),
     allowedRoots: z.array(nonBlankString),
+    hasLocalDocuments: z.boolean().optional(),
+    activeFilePath: nonBlankString.nullable().optional(),
   })
   .superRefine((value, ctx) => {
     if (value.kind === 'single-file') {
@@ -57,6 +59,12 @@ function parseRecord(candidate: unknown): WindowRecord {
     workspacePath: parsed.data.workspacePath,
     filePaths: [...parsed.data.filePaths],
     allowedRoots: [...parsed.data.allowedRoots],
+    ...(parsed.data.hasLocalDocuments === undefined
+      ? {}
+      : { hasLocalDocuments: parsed.data.hasLocalDocuments }),
+    ...(parsed.data.activeFilePath === undefined
+      ? {}
+      : { activeFilePath: parsed.data.activeFilePath }),
   };
 }
 
@@ -67,6 +75,10 @@ function cloneRecord(record: WindowRecord): WindowRecord {
     workspacePath: record.workspacePath,
     filePaths: [...record.filePaths],
     allowedRoots: [...record.allowedRoots],
+    ...(record.hasLocalDocuments === undefined
+      ? {}
+      : { hasLocalDocuments: record.hasLocalDocuments }),
+    ...(record.activeFilePath === undefined ? {} : { activeFilePath: record.activeFilePath }),
   };
 }
 

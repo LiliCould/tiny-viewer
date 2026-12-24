@@ -20,6 +20,8 @@ export interface OpenFileRegistry {
   /** 释放单个标签；省略 `tabId` 时释放该窗口的全部标签。 */
   release(windowId: string, tabId?: string): void;
   releaseWindow(windowId: string): void;
+  /** 列出某窗口当前占用的全部标签条目（副本）。 */
+  listByWindow(windowId: string): OpenFileEntry[];
   findByFile(filePath: string): OpenFileEntry | undefined;
   isPathOpen(filePath: string): boolean;
   /**
@@ -95,6 +97,14 @@ export function createOpenFileRegistry(): OpenFileRegistry {
 
     releaseWindow(windowId: string): void {
       tabsByWindow.delete(windowId);
+    },
+
+    listByWindow(windowId: string): OpenFileEntry[] {
+      const tabs = tabsByWindow.get(windowId);
+      if (!tabs) {
+        return [];
+      }
+      return [...tabs.values()].map(copyEntry);
     },
 
     findByFile(filePath: string): OpenFileEntry | undefined {

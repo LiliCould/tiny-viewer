@@ -1,13 +1,14 @@
 import { MARKDOWN_EXTENSION } from '../../../shared/constants/app';
 import { decodeTinyViewerError, type ErrorPayload } from '../../../shared/errors';
+import type { WindowSyncDocumentsRequest } from '../../../shared/schemas/ipc';
 import type { OpenTarget, TinyViewerApi, WindowContext } from '../../../shared/types';
-import type { DocumentStoreApi } from '../../stores/documentStore';
+import type { DocumentMeta, DocumentStoreApi } from '../../stores/documentStore';
 import { baseName, isPathWithin, parentFolder, samePath } from './pathUtils';
 
 /** documentActions 所需 IPC 能力的最小集合，便于单测注入轻量伪造实现。 */
 export interface DocumentActionApi {
   app: Pick<TinyViewerApi['app'], 'openTarget' | 'logWrite'>;
-  window: Pick<TinyViewerApi['window'], 'getContext'>;
+  window: Pick<TinyViewerApi['window'], 'getContext' | 'syncDocuments'>;
   workspace: Pick<TinyViewerApi['workspace'], 'addProject' | 'getTree' | 'listProjects'>;
   file: Pick<TinyViewerApi['file'], 'read' | 'save' | 'saveAs'>;
   dialog: Pick<TinyViewerApi['dialog'], 'saveFile'>;
@@ -44,6 +45,96 @@ let documentSequence = 0;
 function createDocumentId(): string {
   documentSequence += 1;
   return `doc-${Date.now().toString(36)}-${documentSequence.toString(36)}`;
+}
+
+/** 根据本地文档元数据构造同步到主进程的窗口文档状态。 */
+export function buildWindowDocumentState(
+  documentStore: DocumentStoreApi,
+  overrides: { activeFilePath?: string | null } = {},
+): WindowSyncDocumentsRequest {
+  const state = documentStore.getState();
+  const ordered = state.tabOrder
+    .map((id) => state.docs[id])
+    .filter((doc): doc is DocumentMeta => doc !== undefined);
+  const filePaths = ordered
+    .map((doc) => doc.filePath)
+    .filter((filePath): filePath is string => filePath !== null);
+  const activeFilePath =
+    overrides.activeFilePath !== undefined
+      ? overrides.activeFilePath
+      : state.activeId === null
+        ? null
+        : (state.docs[state.activeId]?.filePath ?? null);
+  if (
+    activeFilePath !== null &&
+    !filePaths.some((candidate) => samePath(candidate, activeFilePath))
+  ) {
+    filePaths.push(activeFilePath);
+  }
+  return {
+    filePaths,
+    activeFilePath,
+    hasLocalDocuments: ordered.length > 0,
+  };
+}
+
+export interface SyncDocumentsDeps {
+  api: { window: Pick<TinyViewerApi['window'], 'syncDocuments'> };
+  documentStore: DocumentStoreApi;
+}
+
+/**
+ * 将本窗口当前打开的文档（含仅存在于渲染进程的 untitled 文档）同步给主进程：
+ * 更新窗口注册表的 filePaths/活动文件/本地文档标记，并协调 openFiles 占用。
+ */
+export async function syncWindowDocuments(
+  deps: SyncDocumentsDeps,
+  overrides: { activeFilePath?: string | null } = {},
+): Promise<void> {
+  await deps.api.window.syncDocuments(buildWindowDocumentState(deps.documentStore, overrides));
+}
+
+async function trySyncWindowDocuments(
+  deps: SyncDocumentsDeps,
+  overrides: { activeFilePath?: string | null } = {},
+): Promise<void> {
+  try {
+    await syncWindowDocuments(deps, overrides);
+  } catch {
+    // 同步失败不阻断已完成的文档操作；后续显式同步或主进程提示仍会纠正状态。
+  }
+}
+
+/**
+ * 判断在当前窗口直接打开目标是否会替换（清空/重置）现有文档，
+ * 供 direct 事件处理方在内容替换前执行未保存守护。
+ */
+export function targetWouldReplaceDocuments(
+  target: OpenTarget,
+  context: WindowContext,
+  documentStore: DocumentStoreApi,
+): boolean {
+  const docs = Object.values(documentStore.getState().docs);
+  if (target.kind === 'folder') {
+    return docs.length > 0;
+  }
+  const filePath = target.path;
+  if (docs.some((doc) => doc.filePath !== null && samePath(doc.filePath, filePath))) {
+    return false;
+  }
+  if (context.kind === 'single-file') {
+    return docs.length > 0;
+  }
+  const workspacePath =
+    context.workspacePath !== null && isPathWithin(context.workspacePath, filePath)
+      ? context.workspacePath
+      : parentFolder(filePath);
+  const workspaceChanged =
+    context.workspacePath !== null && !samePath(context.workspacePath, workspacePath);
+  const hasStaleDocs = docs.some(
+    (doc) => doc.filePath !== null && !isPathWithin(workspacePath, doc.filePath),
+  );
+  return workspaceChanged || hasStaleDocs;
 }
 
 /** 销毁控制器与 store 中的全部窗口文档，回到无标签状态。 */
@@ -92,8 +183,10 @@ export async function openTargetInThisWindow(
       await deps.api.workspace.getTree({ workspacePath: folderPath });
       const title = baseName(folderPath);
       deps.setTitle?.(title);
+      await trySyncWindowDocuments(deps);
       return { status: 'opened' };
     } catch (caught) {
+      await trySyncWindowDocuments(deps);
       return { status: 'failed', error: decodeTinyViewerError(caught).toPayload() };
     }
   }
@@ -105,6 +198,7 @@ export async function openTargetInThisWindow(
   if (existingLocal) {
     deps.documentStore.getState().activate(existingLocal.id);
     deps.setTitle?.(existingLocal.title);
+    await trySyncWindowDocuments(deps);
     return { status: 'focused', docId: existingLocal.id, filePath };
   }
 
@@ -169,8 +263,10 @@ export async function openTargetInThisWindow(
           };
     deps.setContext?.(nextContext);
     deps.setTitle?.(title);
+    await trySyncWindowDocuments(deps);
     return { status: 'opened', docId };
   } catch (caught) {
+    await trySyncWindowDocuments(deps);
     const appError = decodeTinyViewerError(caught);
     if (appError.code === 'FILE_ALREADY_OPEN') {
       try {
@@ -185,11 +281,11 @@ export async function openTargetInThisWindow(
 }
 
 /** 在当前窗口创建新的未保存（untitled）文档；单文件窗口保证只保留唯一文档。 */
-export function createUntitledDocument(
+export async function createUntitledDocument(
   context: WindowContext,
   deps: DocumentActionDeps,
   title: string,
-): string {
+): Promise<string> {
   if (context.kind === 'single-file') {
     resetWindowDocuments(deps.controller, deps.documentStore);
   }
@@ -217,6 +313,8 @@ export function createUntitledDocument(
     });
   }
   deps.setTitle?.(title);
+  // 关键：立即告知主进程窗口存在本地 untitled 文档，避免协调器把窗口误判为空而直接替换。
+  await trySyncWindowDocuments(deps);
   return docId;
 }
 
@@ -226,7 +324,8 @@ function ensureMarkdownFileName(title: string): string {
 
 /**
  * 未保存确认守护使用的最小保存实现：
- * 现有文件走 file.save 并更新基线；untitled 走另存为对话框与 file.saveAs。
+ * 现有文件先同步活动标签到主进程再走 file.save 并更新基线；untitled 走另存为对话框与
+ * file.saveAs 并在成功后同步主进程窗口上下文/打开文件注册表。
  * 任务 15 会以完整的冲突/缺失 UI 保存流程替换该适配器；失败时一律返回 false 保持文档打开。
  */
 export async function saveDocumentInWindow(
@@ -240,6 +339,7 @@ export async function saveDocumentInWindow(
   try {
     const text = deps.controller.getText(docId);
     if (meta.kind === 'untitled' || meta.filePath === null) {
+      await syncWindowDocuments(deps);
       const picked = await deps.api.dialog.saveFile({
         suggestedName: ensureMarkdownFileName(meta.title),
       });
@@ -251,6 +351,7 @@ export async function saveDocumentInWindow(
         text,
         encoding: meta.encoding,
         eol: meta.eol,
+        sourceFilePath: null,
       });
       if (outcome.status !== 'saved') {
         deps.setError?.({
@@ -270,33 +371,44 @@ export async function saveDocumentInWindow(
         missing: false,
       });
       deps.setTitle?.(title);
+      await syncWindowDocuments(deps);
       return true;
     }
 
-    const outcome = await deps.api.file.save({
-      filePath: meta.filePath,
-      text,
-      encoding: meta.encoding,
-      eol: meta.eol,
-      baseline:
-        meta.baselineVersion === null
-          ? { exists: false }
-          : { exists: true, version: meta.baselineVersion },
-    });
-    if (outcome.status !== 'saved') {
-      deps.setError?.({
-        code: outcome.status === 'conflict' ? 'FILE_CONFLICT' : 'FILE_DELETED',
-        params: { path: meta.filePath },
+    let overrodeActiveFile = false;
+    try {
+      // 后台标签保存前把目标文件同步为主进程当前活动文件，确保 sender.filePath/注册表一致。
+      await syncWindowDocuments(deps, { activeFilePath: meta.filePath });
+      overrodeActiveFile = true;
+      const outcome = await deps.api.file.save({
+        filePath: meta.filePath,
+        text,
+        encoding: meta.encoding,
+        eol: meta.eol,
+        baseline:
+          meta.baselineVersion === null
+            ? { exists: false }
+            : { exists: true, version: meta.baselineVersion },
       });
-      return false;
+      if (outcome.status !== 'saved') {
+        deps.setError?.({
+          code: outcome.status === 'conflict' ? 'FILE_CONFLICT' : 'FILE_DELETED',
+          params: { path: meta.filePath },
+        });
+        return false;
+      }
+      deps.documentStore.getState().updateDocument(docId, {
+        baselineVersion: outcome.version,
+        dirty: false,
+        conflict: null,
+        missing: false,
+      });
+      return true;
+    } finally {
+      if (overrodeActiveFile) {
+        await trySyncWindowDocuments(deps);
+      }
     }
-    deps.documentStore.getState().updateDocument(docId, {
-      baselineVersion: outcome.version,
-      dirty: false,
-      conflict: null,
-      missing: false,
-    });
-    return true;
   } catch (caught) {
     deps.setError?.(decodeTinyViewerError(caught).toPayload());
     return false;

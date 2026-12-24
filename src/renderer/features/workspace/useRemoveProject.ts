@@ -3,14 +3,18 @@ import { decodeTinyViewerError, type ErrorPayload } from '../../../shared/errors
 import type { ProjectWithExists, TinyViewerApi, WindowContext } from '../../../shared/types';
 import type { DocumentStoreApi } from '../../stores/documentStore';
 import type { UnsavedGuard } from '../dialogs/useUnsavedGuard';
-import { resetWindowDocuments, type DocumentActionController } from '../documents/documentActions';
+import {
+  resetWindowDocuments,
+  syncWindowDocuments,
+  type DocumentActionController,
+} from '../documents/documentActions';
 
 export interface RemoveProjectDeps {
   api: {
     workspace: Pick<TinyViewerApi['workspace'], 'removeProject' | 'listProjects'>;
     app: Pick<TinyViewerApi['app'], 'confirmRemoveProject'>;
     dialog: Pick<TinyViewerApi['dialog'], 'message'>;
-    window: Pick<TinyViewerApi['window'], 'getContext'>;
+    window: Pick<TinyViewerApi['window'], 'getContext' | 'syncDocuments'>;
   };
   controller: DocumentActionController;
   documentStore: DocumentStoreApi;
@@ -100,6 +104,10 @@ export function useRemoveProject(deps: RemoveProjectDeps): RemoveProjectFlow {
         return;
       }
       resetWindowDocuments(current.controller, current.documentStore);
+      await syncWindowDocuments({
+        api: { window: current.api.window },
+        documentStore: current.documentStore,
+      }).catch(() => undefined);
       await syncContext();
       await refreshProjects();
     },

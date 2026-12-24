@@ -147,6 +147,7 @@ function createFakeApi(options: { context?: WindowContext; tree?: FileTreeNode[]
     },
     window: {
       getContext: vi.fn(async () => context),
+      syncDocuments: vi.fn(async () => ({ synced: true })),
       close: vi.fn(),
       onContextChanged: vi.fn(() => () => {}),
       onCloseRequest: vi.fn(() => () => {}),

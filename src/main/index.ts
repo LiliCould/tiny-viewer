@@ -330,7 +330,9 @@ async function bootstrap(): Promise<void> {
     updateContext: (windowId, patch) => windowManager.updateContext(windowId, patch),
     replaceContext: (windowId, patch) => {
       windowManager.setOpenFiles(windowId, []);
-      return windowManager.updateContext(windowId, patch);
+      const context = windowManager.updateContext(windowId, patch);
+      services.windows.update(windowId, { hasLocalDocuments: false });
+      return context;
     },
     focusWindow: (windowId) => windowManager.setFocused(windowId),
     sendToWindow: (windowId, event, payload) => {

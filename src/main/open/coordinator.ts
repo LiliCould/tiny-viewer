@@ -9,6 +9,8 @@ export interface WindowSnapshot {
   workspacePath: string | null;
   /** 已打开标签文件列表，活动文件排在最前（`filePaths[0]`）。 */
   filePaths: string[];
+  /** 渲染进程本地是否存在未保存（untitled）文档；有则窗口不能被视为空。 */
+  hasLocalDocuments?: boolean;
 }
 
 export interface CoordinatorInput {
@@ -93,7 +95,10 @@ function findOpenFile(
 
 function isEmptyWelcomeWorkspace(window: WindowSnapshot): boolean {
   return (
-    window.kind === 'workspace' && window.workspacePath === null && window.filePaths.length === 0
+    window.kind === 'workspace' &&
+    window.workspacePath === null &&
+    window.filePaths.length === 0 &&
+    window.hasLocalDocuments !== true
   );
 }
 
@@ -149,7 +154,11 @@ export function decideOpen(input: CoordinatorInput): CoordinatorDecision {
   }
 
   if (pageMode === 'single-page') {
-    if (focused.kind === 'single-file' && focused.filePaths.length === 0) {
+    if (
+      focused.kind === 'single-file' &&
+      focused.filePaths.length === 0 &&
+      focused.hasLocalDocuments !== true
+    ) {
       return { action: 'open-direct', windowId: focused.id };
     }
     return { action: 'prompt' };

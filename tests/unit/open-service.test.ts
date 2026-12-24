@@ -650,4 +650,84 @@ describe('handleOpenRequest', () => {
       },
     ]);
   });
+
+  it('prompts and keeps window binding unchanged on cancel when local untitled documents exist', async () => {
+    const singlePage = createHarness('single-page');
+    const singleId = singlePage.addWindow({
+      kind: 'single-file',
+      workspacePath: null,
+      filePath: null,
+      allowedRoots: [],
+    });
+    singlePage.registry.update(singleId, { hasLocalDocuments: true });
+    const fileTarget: OpenTarget = { kind: 'file', path: fileA };
+
+    const singleResponse = await singlePage.service.handleOpenTargetRequest(
+      { target: fileTarget },
+      singleId,
+    );
+    expect(singleResponse).toEqual({ status: 'prompted' });
+    expect(singlePage.ui.sent).toContainEqual({
+      windowId: singleId,
+      event: IPC_EVENTS.appOnOpenRequest,
+      payload: { target: fileTarget, mode: 'ask' },
+    });
+    expect(singlePage.registry.get(singleId)).toMatchObject({
+      kind: 'single-file',
+      workspacePath: null,
+      filePaths: [],
+      allowedRoots: [],
+    });
+    await expect(
+      singlePage.service.handleOpenTargetRequest(
+        { target: fileTarget, choice: 'cancel' },
+        singleId,
+      ),
+    ).resolves.toEqual({ status: 'cancelled' });
+    expect(singlePage.registry.get(singleId)).toMatchObject({
+      kind: 'single-file',
+      workspacePath: null,
+      filePaths: [],
+      allowedRoots: [],
+    });
+
+    const multiTab = createHarness();
+    const welcomeId = multiTab.addWindow({
+      kind: 'workspace',
+      workspacePath: null,
+      filePath: null,
+      allowedRoots: [],
+    });
+    multiTab.registry.update(welcomeId, { hasLocalDocuments: true });
+    const folderTarget: OpenTarget = { kind: 'folder', path: workspaceDir };
+
+    const folderResponse = await multiTab.service.handleOpenTargetRequest(
+      { target: folderTarget },
+      welcomeId,
+    );
+    expect(folderResponse).toEqual({ status: 'prompted' });
+    expect(multiTab.ui.sent).toContainEqual({
+      windowId: welcomeId,
+      event: IPC_EVENTS.appOnOpenRequest,
+      payload: { target: folderTarget, mode: 'ask' },
+    });
+    expect(multiTab.registry.get(welcomeId)).toMatchObject({
+      kind: 'workspace',
+      workspacePath: null,
+      filePaths: [],
+      allowedRoots: [],
+    });
+    await expect(
+      multiTab.service.handleOpenTargetRequest(
+        { target: folderTarget, choice: 'cancel' },
+        welcomeId,
+      ),
+    ).resolves.toEqual({ status: 'cancelled' });
+    expect(multiTab.registry.get(welcomeId)).toMatchObject({
+      kind: 'workspace',
+      workspacePath: null,
+      filePaths: [],
+      allowedRoots: [],
+    });
+  });
 });

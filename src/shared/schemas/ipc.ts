@@ -155,6 +155,15 @@ export type WindowGetContextRequest = z.infer<typeof windowGetContextRequestSche
 export const windowGetContextResponseSchema = WindowContextSchema;
 export type WindowGetContextResponse = z.infer<typeof windowGetContextResponseSchema>;
 
+export const windowSyncDocumentsRequestSchema = z.object({
+  filePaths: z.array(nonBlankString),
+  activeFilePath: nonBlankString.nullable(),
+  hasLocalDocuments: z.boolean(),
+});
+export type WindowSyncDocumentsRequest = z.infer<typeof windowSyncDocumentsRequestSchema>;
+export const windowSyncDocumentsResponseSchema = z.object({ synced: z.boolean() });
+export type WindowSyncDocumentsResponse = z.infer<typeof windowSyncDocumentsResponseSchema>;
+
 export const windowCloseRequestSchema = emptyRequestSchema;
 export type WindowCloseRequest = z.infer<typeof windowCloseRequestSchema>;
 export const windowCloseResponseSchema = z.object({
@@ -244,6 +253,8 @@ export const fileSaveAsRequestSchema = z.object({
   text: z.string(),
   encoding: TextEncodingSchema,
   eol: EolSchema,
+  /** 显式指定被另存的来源文件；null 表示来自未保存（untitled）文档。 */
+  sourceFilePath: nonBlankString.nullable().optional(),
 });
 export type FileSaveAsRequest = z.infer<typeof fileSaveAsRequestSchema>;
 export const fileSaveAsResponseSchema = saveOutcomeSchema;
@@ -398,6 +409,10 @@ export const IPC_SCHEMAS = {
   windowGetContext: {
     request: windowGetContextRequestSchema,
     response: windowGetContextResponseSchema,
+  },
+  windowSyncDocuments: {
+    request: windowSyncDocumentsRequestSchema,
+    response: windowSyncDocumentsResponseSchema,
   },
   windowClose: { request: windowCloseRequestSchema, response: windowCloseResponseSchema },
   configGet: { request: configGetRequestSchema, response: configGetResponseSchema },

@@ -11,6 +11,8 @@ export interface AppShellProps {
   /** 单文件窗口拖入文件夹时只提示需切换多标签模式，不添加项目。 */
   windowKind?: WindowKind;
   onDropError?(error: unknown): void;
+  /** 由应用层先同步本地文档状态再走统一打开协调；缺省时直接调用 openTarget。 */
+  onOpenDroppedFolder?(folderPath: string): Promise<void> | void;
 }
 
 /** 应用外壳：固定可选的左侧栏与可滚动主区域；正文始终是视觉主角。 */
@@ -20,6 +22,7 @@ export function AppShell({
   topBar,
   windowKind = 'workspace',
   onDropError,
+  onOpenDroppedFolder,
 }: AppShellProps) {
   async function handleDrop(event: DragEvent<HTMLDivElement>): Promise<void> {
     event.preventDefault();
@@ -55,7 +58,11 @@ export function AppShell({
           continue;
         }
         // 项目登记由主进程在打开协调确认后完成，取消打开时不会留下多余项目。
-        await api.app.openTarget({ target: { kind: 'folder', path: droppedPath } });
+        if (onOpenDroppedFolder) {
+          await onOpenDroppedFolder(droppedPath);
+        } else {
+          await api.app.openTarget({ target: { kind: 'folder', path: droppedPath } });
+        }
       } catch (error) {
         onDropError?.(error);
       }

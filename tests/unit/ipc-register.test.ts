@@ -423,7 +423,7 @@ function createHarness(): Harness {
 }
 
 describe('registerIpcHandlers', () => {
-  it('fileSave rejects a path open as a background tab or with no active document', async () => {
+  it('fileSave saves open background tabs in the same window and rejects orphan entries not in window files', async () => {
     const harness = createHarness();
     try {
       harness.addWindow(
@@ -460,10 +460,10 @@ describe('registerIpcHandlers', () => {
       const backgroundSave = await harness.invoke(
         IPC.fileSave,
         101,
-        saveRequest(backgroundFile, 'hacked-background'),
+        saveRequest(backgroundFile, 'background-updated'),
       );
-      expect(expectError(backgroundSave)).toMatchObject({ code: 'FILE_ALREADY_OPEN' });
-      await expect(readFile(backgroundFile, 'utf8')).resolves.toBe('background-original');
+      expect(expectOk(backgroundSave)).toMatchObject({ status: 'saved' });
+      await expect(readFile(backgroundFile, 'utf8')).resolves.toBe('background-updated');
 
       const activeSave = await harness.invoke(
         IPC.fileSave,
@@ -498,6 +498,200 @@ describe('registerIpcHandlers', () => {
       );
       expect(expectError(inactiveSave)).toMatchObject({ code: 'FILE_ALREADY_OPEN' });
       await expect(readFile(orphanFile, 'utf8')).resolves.toBe('orphan-original');
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('window.syncDocuments updates local document state, active file, registry and openFiles claims', async () => {
+    const harness = createHarness();
+    try {
+      harness.addWindow(
+        'welcome',
+        {
+          kind: 'workspace',
+          workspacePath: null,
+          filePath: null,
+          allowedRoots: [],
+        },
+        111,
+      );
+      harness.addWindow(
+        'win-1',
+        {
+          kind: 'workspace',
+          workspacePath: workspaceDir,
+          filePath: null,
+          allowedRoots: [workspaceDir],
+        },
+        112,
+      );
+
+      const untitledSync = await harness.invoke(IPC.windowSyncDocuments, 111, {
+        filePaths: [],
+        activeFilePath: null,
+        hasLocalDocuments: true,
+      });
+      expect(expectOk(untitledSync)).toEqual({ synced: true });
+      expect(harness.services.windows.get('welcome')).toMatchObject({
+        filePaths: [],
+        activeFilePath: null,
+        hasLocalDocuments: true,
+      });
+
+      const filesSync = await harness.invoke(IPC.windowSyncDocuments, 112, {
+        filePaths: [activeFile, backgroundFile],
+        activeFilePath: backgroundFile,
+        hasLocalDocuments: true,
+      });
+      expect(expectOk(filesSync)).toEqual({ synced: true });
+      expect(harness.services.windows.get('win-1')).toMatchObject({
+        filePaths: [normalizePath(backgroundFile), normalizePath(activeFile)],
+        activeFilePath: normalizePath(backgroundFile),
+        hasLocalDocuments: true,
+      });
+      expect(harness.services.openFiles.findByFile(activeFile)?.windowId).toBe('win-1');
+      expect(harness.services.openFiles.findByFile(backgroundFile)?.windowId).toBe('win-1');
+
+      const reducedSync = await harness.invoke(IPC.windowSyncDocuments, 112, {
+        filePaths: [activeFile],
+        activeFilePath: activeFile,
+        hasLocalDocuments: true,
+      });
+      expect(expectOk(reducedSync)).toEqual({ synced: true });
+      expect(harness.services.windows.get('win-1')).toMatchObject({
+        filePaths: [normalizePath(activeFile)],
+        activeFilePath: normalizePath(activeFile),
+      });
+      expect(harness.services.openFiles.isPathOpen(backgroundFile)).toBe(false);
+      expect(harness.services.openFiles.findByFile(activeFile)?.windowId).toBe('win-1');
+
+      const invalidActive = await harness.invoke(IPC.windowSyncDocuments, 112, {
+        filePaths: [activeFile],
+        activeFilePath: backgroundFile,
+        hasLocalDocuments: true,
+      });
+      expect(expectError(invalidActive)).toMatchObject({ code: 'INVALID_PAYLOAD' });
+
+      const outsideSync = await harness.invoke(IPC.windowSyncDocuments, 112, {
+        filePaths: [openFile],
+        activeFilePath: openFile,
+        hasLocalDocuments: true,
+      });
+      expect(expectError(outsideSync)).toMatchObject({ code: 'PATH_OUTSIDE_ALLOWED_ROOTS' });
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('fileSave succeeds after untitled saveAs in a single-file window and updates window binding', async () => {
+    const harness = createHarness();
+    try {
+      harness.addWindow(
+        'single',
+        {
+          kind: 'single-file',
+          workspacePath: null,
+          filePath: null,
+          allowedRoots: [],
+        },
+        211,
+      );
+      const savedDir = path.join(tempDir, 'saved-single');
+      await mkdir(savedDir, { recursive: true });
+      const savedPath = path.join(savedDir, 'note.md');
+      harness.dialogs.saveFileResult = { canceled: false, path: savedPath };
+
+      expect(
+        expectOk(await harness.invoke(IPC.dialogSaveFile, 211, { suggestedName: 'note.md' })),
+      ).toEqual({ canceled: false, path: savedPath });
+
+      const saved = expectOk(
+        await harness.invoke<{ status: 'saved'; version: string }>(IPC.fileSaveAs, 211, {
+          filePath: savedPath,
+          text: 'first',
+          encoding: 'utf8',
+          eol: 'lf',
+          sourceFilePath: null,
+        }),
+      );
+      expect(saved.status).toBe('saved');
+      expect(harness.services.windows.get('single')).toMatchObject({
+        kind: 'single-file',
+        filePaths: [normalizePath(savedPath)],
+        allowedRoots: [normalizePath(savedDir)],
+        activeFilePath: normalizePath(savedPath),
+      });
+      expect(harness.services.openFiles.findByFile(savedPath)?.windowId).toBe('single');
+
+      const resave = await harness.invoke(IPC.fileSave, 211, {
+        filePath: savedPath,
+        text: 'second',
+        encoding: 'utf8',
+        eol: 'lf',
+        baseline: { exists: true, version: saved.version },
+      });
+      expect(expectOk(resave)).toMatchObject({ status: 'saved' });
+      await expect(readFile(savedPath, 'utf8')).resolves.toBe('second');
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('untitled saveAs in a multi-tab window keeps active tab and allows saving the background saved file', async () => {
+    const harness = createHarness();
+    try {
+      harness.addWindow(
+        'multi',
+        {
+          kind: 'workspace',
+          workspacePath: workspaceDir,
+          filePath: activeFile,
+          allowedRoots: [workspaceDir],
+          filePaths: [activeFile],
+        },
+        221,
+      );
+      harness.services.openFiles.claim({
+        windowId: 'multi',
+        tabId: 'tab-active',
+        filePath: activeFile,
+      });
+      const savedDir = path.join(tempDir, 'saved-multi');
+      await mkdir(savedDir, { recursive: true });
+      const savedPath = path.join(savedDir, 'untitled.md');
+      harness.dialogs.saveFileResult = { canceled: false, path: savedPath };
+      expect(expectOk(await harness.invoke(IPC.dialogSaveFile, 221))).toEqual({
+        canceled: false,
+        path: savedPath,
+      });
+
+      const saved = expectOk(
+        await harness.invoke<{ status: 'saved'; version: string }>(IPC.fileSaveAs, 221, {
+          filePath: savedPath,
+          text: 'untitled content',
+          encoding: 'utf8',
+          eol: 'lf',
+          sourceFilePath: null,
+        }),
+      );
+      expect(saved.status).toBe('saved');
+      expect(harness.services.windows.get('multi')).toMatchObject({
+        filePaths: [normalizePath(activeFile), normalizePath(savedPath)],
+      });
+      expect(harness.services.openFiles.findByFile(activeFile)?.windowId).toBe('multi');
+      expect(harness.services.openFiles.findByFile(savedPath)?.windowId).toBe('multi');
+
+      const backgroundSave = await harness.invoke(IPC.fileSave, 221, {
+        filePath: savedPath,
+        text: 'saved again',
+        encoding: 'utf8',
+        eol: 'lf',
+        baseline: { exists: true, version: saved.version },
+      });
+      expect(expectOk(backgroundSave)).toMatchObject({ status: 'saved' });
+      await expect(readFile(savedPath, 'utf8')).resolves.toBe('saved again');
+      await expect(readFile(activeFile, 'utf8')).resolves.toBe('active-original');
     } finally {
       harness.dispose();
     }

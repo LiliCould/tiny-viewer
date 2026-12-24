@@ -78,7 +78,8 @@ function resolveSenderContext(event: IpcSenderEvent): WindowContext | undefined 
     windowId: record.id,
     kind: record.kind,
     workspacePath: record.workspacePath,
-    filePath: record.filePaths[0] ?? null,
+    filePath:
+      record.activeFilePath !== undefined ? record.activeFilePath : (record.filePaths[0] ?? null),
     allowedRoots: [...record.allowedRoots],
   };
 }

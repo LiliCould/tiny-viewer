@@ -87,6 +87,7 @@ function createFakeApi(initialContext: WindowContext) {
     windowId: 'window-new',
   }));
   const logWrite = vi.fn(async () => ({ logged: true }));
+  const syncDocuments = vi.fn(async () => ({ synced: true }));
 
   const api: OpenFlowApi = {
     app: {
@@ -104,6 +105,7 @@ function createFakeApi(initialContext: WindowContext) {
     },
     window: {
       getContext: vi.fn(async () => state.context),
+      syncDocuments,
       onFocusFile: (listener) => {
         focusListeners.add(listener);
         return () => focusListeners.delete(listener);
@@ -133,6 +135,7 @@ function createFakeApi(initialContext: WindowContext) {
     openTarget,
     newWindow,
     logWrite,
+    syncDocuments,
     fileA,
     fileB,
     otherFile,
@@ -166,6 +169,7 @@ interface HarnessProps {
   state: FakeState;
   seedDirty?: boolean;
   seedFile?: boolean;
+  seedUntitledDirty?: boolean;
   initialContext: WindowContext;
   saveResult?: boolean;
 }
@@ -175,6 +179,7 @@ function OpenFlowHarness({
   state,
   seedDirty = false,
   seedFile = false,
+  seedUntitledDirty = false,
   initialContext,
   saveResult = true,
 }: HarnessProps) {
@@ -182,6 +187,9 @@ function OpenFlowHarness({
     const contents = new Map<string, string>();
     if (seedDirty || seedFile) {
       contents.set('doc-1', 'hello');
+    }
+    if (seedUntitledDirty) {
+      contents.set('untitled-1', 'unsaved text');
     }
     return {
       contents,
@@ -200,6 +208,20 @@ function OpenFlowHarness({
         title: 'a.md',
         dirty: seedDirty,
         baselineVersion: 'v0',
+        encoding: 'utf8',
+        eol: 'lf',
+        conflict: null,
+        missing: false,
+      });
+    }
+    if (seedUntitledDirty) {
+      store.getState().addDocument({
+        id: 'untitled-1',
+        kind: 'untitled',
+        filePath: null,
+        title: '未命名文档',
+        dirty: true,
+        baselineVersion: null,
         encoding: 'utf8',
         eol: 'lf',
         conflict: null,
@@ -498,6 +520,88 @@ describe('useOpenFlow', () => {
       expect(screen.getByTestId('active-title')).toHaveTextContent('未命名文档');
     });
     expect(screen.getByTestId('workspace')).toHaveTextContent('welcome');
+    expect(fake.syncDocuments).toHaveBeenCalledWith({
+      filePaths: [],
+      activeFilePath: null,
+      hasLocalDocuments: true,
+    });
+  });
+
+  it('prompts and keeps dirty untitled documents when a direct folder open would replace them', async () => {
+    const welcomeContext: WindowContext = {
+      ...WORKSPACE_CONTEXT,
+      workspacePath: null,
+      allowedRoots: [],
+    };
+    const fake = createFakeApi(welcomeContext);
+    renderHarness({
+      api: fake.api,
+      state: fake.state,
+      initialContext: welcomeContext,
+      seedUntitledDirty: true,
+    });
+    const user = userEvent.setup();
+    await waitFor(() => {
+      expect(fake.listenerCounts().open).toBe(1);
+    });
+
+    fake.emitOpen({ target: { kind: 'folder', path: OTHER_FOLDER }, mode: 'direct' });
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent('未命名文档');
+    await user.click(screen.getByRole('button', { name: '取消' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.getByTestId('tab-count')).toHaveTextContent('1');
+    expect(screen.getByTestId('active-title')).toHaveTextContent('未命名文档');
+    expect(screen.getByTestId('active-dirty')).toHaveTextContent('dirty');
+    expect(screen.getByTestId('workspace')).toHaveTextContent('welcome');
+    expect(fake.getTree).not.toHaveBeenCalled();
+    expect(fake.read).not.toHaveBeenCalled();
+  });
+
+  it('prompts before replacing dirty untitled documents in a single-file window on direct file open', async () => {
+    const singleWelcome: WindowContext = {
+      windowId: 'window-1',
+      kind: 'single-file',
+      workspacePath: null,
+      filePath: null,
+      allowedRoots: [],
+    };
+    const fake = createFakeApi(singleWelcome);
+    renderHarness({
+      api: fake.api,
+      state: fake.state,
+      initialContext: singleWelcome,
+      seedUntitledDirty: true,
+    });
+    const user = userEvent.setup();
+    await waitFor(() => {
+      expect(fake.listenerCounts().open).toBe(1);
+    });
+
+    fake.emitOpen({ target: TARGET_OTHER, mode: 'direct' });
+    expect(await screen.findByRole('dialog')).toHaveTextContent('未命名文档');
+    await user.click(screen.getByRole('button', { name: '取消' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.getByTestId('tab-count')).toHaveTextContent('1');
+    expect(screen.getByTestId('active-title')).toHaveTextContent('未命名文档');
+    expect(screen.getByTestId('active-dirty')).toHaveTextContent('dirty');
+    expect(fake.read).not.toHaveBeenCalled();
+
+    fake.emitOpen({ target: TARGET_OTHER, mode: 'direct' });
+    expect(await screen.findByRole('dialog')).toHaveTextContent('未命名文档');
+    await user.click(screen.getByRole('button', { name: '不保存' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('tab-count')).toHaveTextContent('1');
+      expect(screen.getByTestId('active-title')).toHaveTextContent('b.md');
+    });
+    expect(fake.read).toHaveBeenCalledWith({ filePath: TARGET_OTHER.path });
   });
 
   it('reuses the open choice prompt for new untitled documents in single-file windows', async () => {

@@ -46,6 +46,8 @@ import type {
   WindowOnCloseRequestEvent,
   WindowOnContextChangedEvent,
   WindowOnFocusFileEvent,
+  WindowSyncDocumentsRequest,
+  WindowSyncDocumentsResponse,
   WorkspaceAddProjectRequest,
   WorkspaceAddProjectResponse,
   WorkspaceGetTreeRequest,
@@ -169,6 +171,8 @@ const api: TinyViewerApi = {
   },
   window: {
     getContext: () => invoke<WindowContext>(IPC.windowGetContext),
+    syncDocuments: (request: WindowSyncDocumentsRequest) =>
+      invoke<WindowSyncDocumentsResponse>(IPC.windowSyncDocuments, request),
     close: () => invoke<WindowCloseResponse>(IPC.windowClose),
     onContextChanged: (listener) =>
       subscribe<WindowOnContextChangedEvent>(IPC_EVENTS.windowOnContextChanged, listener),

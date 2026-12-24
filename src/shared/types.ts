@@ -71,6 +71,8 @@ import type {
   WindowOnCloseRequestEvent,
   WindowOnContextChangedEvent,
   WindowOnFocusFileEvent,
+  WindowSyncDocumentsRequest,
+  WindowSyncDocumentsResponse,
   WorkspaceAddProjectRequest,
   WorkspaceAddProjectResponse,
   WorkspaceGetTreeRequest,
@@ -123,6 +125,10 @@ export interface WindowRecord {
   workspacePath: string | null;
   filePaths: string[];
   allowedRoots: string[];
+  /** 渲染进程是否存在未保存（untitled）等本地文档；false/缺失时窗口可视为空。 */
+  hasLocalDocuments?: boolean;
+  /** 当前活动文件；null 表示活动文档为 untitled 或无文档；缺失时回退 filePaths[0]。 */
+  activeFilePath?: string | null;
 }
 
 type Unsubscribe = () => void;
@@ -152,6 +158,7 @@ export interface TinyViewerApi {
   };
   window: {
     getContext(): Promise<WindowContext>;
+    syncDocuments(request: WindowSyncDocumentsRequest): Promise<WindowSyncDocumentsResponse>;
     close(): Promise<WindowCloseResponse>;
     onContextChanged(listener: EventListener<WindowOnContextChangedEvent>): Unsubscribe;
     onCloseRequest(listener: EventListener<WindowOnCloseRequestEvent>): Unsubscribe;

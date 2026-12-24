@@ -1,14 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   closeDocumentInWindow,
+  createUntitledDocument,
   openTargetInThisWindow,
   resetWindowDocuments,
+  saveDocumentInWindow,
   type DocumentActionApi,
   type DocumentActionDeps,
   type DocumentActionController,
 } from '../../src/renderer/features/documents/documentActions';
 import { createDocumentStore } from '../../src/renderer/stores/documentStore';
 import { AppError } from '../../src/shared/errors';
+import type { WindowSyncDocumentsRequest } from '../../src/shared/schemas/ipc';
 import type { WindowContext } from '../../src/shared/types';
 
 function createFakeController(): DocumentActionController & { docs: Map<string, string> } {
@@ -40,6 +43,16 @@ function createFakeApi() {
   }));
   const getTree = vi.fn(async () => []);
   const read = vi.fn();
+  const save = vi.fn();
+  const saveAs = vi.fn();
+  const saveFile = vi.fn<DocumentActionApi['dialog']['saveFile']>(async () => ({
+    canceled: true,
+  }));
+  const syncRequests: WindowSyncDocumentsRequest[] = [];
+  const syncDocuments = vi.fn(async (request: WindowSyncDocumentsRequest) => {
+    syncRequests.push(request);
+    return { synced: true };
+  });
   const openTarget = vi.fn(async () => ({ status: 'opened-current' as const }));
   const api: DocumentActionApi = {
     app: {
@@ -48,6 +61,7 @@ function createFakeApi() {
     },
     window: {
       getContext: vi.fn(),
+      syncDocuments,
     },
     workspace: {
       addProject,
@@ -56,14 +70,25 @@ function createFakeApi() {
     },
     file: {
       read,
-      save: vi.fn(),
-      saveAs: vi.fn(),
+      save,
+      saveAs,
     },
     dialog: {
-      saveFile: vi.fn(async () => ({ canceled: true as const })),
+      saveFile,
     },
   };
-  return { api, addProject, getTree, read, openTarget };
+  return {
+    api,
+    addProject,
+    getTree,
+    read,
+    save,
+    saveAs,
+    saveFile,
+    syncDocuments,
+    syncRequests,
+    openTarget,
+  };
 }
 
 const WORKSPACE_CONTEXT: WindowContext = {
@@ -376,6 +401,127 @@ describe('openTargetInThisWindow', () => {
     });
     expect(fake.read).not.toHaveBeenCalled();
     expect(documentStore.getState().activeId).toBe('open-tab');
+  });
+});
+
+describe('untitled creation and save synchronization', () => {
+  it('reports an untitled document to main immediately so the window is not treated as empty', async () => {
+    const { controller, documentStore, fake, deps, setContext } = createHarness();
+    const welcomeSingleFile: WindowContext = {
+      windowId: 'window-2',
+      kind: 'single-file',
+      workspacePath: null,
+      filePath: null,
+      allowedRoots: [],
+    };
+
+    const docId = await createUntitledDocument(welcomeSingleFile, deps, '未命名文档');
+
+    expect(documentStore.getState().docs[docId]).toMatchObject({
+      kind: 'untitled',
+      filePath: null,
+      title: '未命名文档',
+    });
+    expect(controller.docs.has(docId)).toBe(true);
+    expect(fake.syncDocuments).toHaveBeenCalledWith({
+      filePaths: [],
+      activeFilePath: null,
+      hasLocalDocuments: true,
+    });
+    expect(setContext).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'single-file', filePath: null }),
+    );
+  });
+
+  it('syncs the background tab as active before file.save and restores the real active tab afterwards', async () => {
+    const { controller, documentStore, fake, deps } = createHarness();
+    seedDocument(controller, documentStore, {
+      id: 'active',
+      filePath: 'C:\\Notes\\active.md',
+      title: 'active.md',
+    });
+    seedDocument(controller, documentStore, {
+      id: 'background',
+      filePath: 'C:\\Notes\\background.md',
+      title: 'background.md',
+      dirty: true,
+    });
+    documentStore.getState().activate('active');
+    documentStore.getState().activate('background');
+    // 重新激活 active，使 background 成为后台脏标签。
+    documentStore.getState().activate('active');
+    fake.save.mockResolvedValueOnce({ status: 'saved', version: 'v2', mtimeMs: 2 });
+
+    await expect(saveDocumentInWindow('background', deps)).resolves.toBe(true);
+
+    expect(fake.syncRequests[0]).toMatchObject({
+      activeFilePath: 'C:\\Notes\\background.md',
+      hasLocalDocuments: true,
+    });
+    expect(fake.syncRequests.at(-1)).toMatchObject({
+      activeFilePath: 'C:\\Notes\\active.md',
+      hasLocalDocuments: true,
+    });
+    expect(fake.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filePath: 'C:\\Notes\\background.md',
+        baseline: { exists: true, version: 'old-version' },
+      }),
+    );
+    expect(documentStore.getState().docs['background']).toMatchObject({
+      dirty: false,
+      baselineVersion: 'v2',
+    });
+  });
+
+  it('saveAs marks sourceFilePath null then allows a subsequent file.save of the saved document', async () => {
+    const { controller, documentStore, fake, deps } = createHarness();
+    const welcomeSingleFile: WindowContext = {
+      windowId: 'window-2',
+      kind: 'single-file',
+      workspacePath: null,
+      filePath: null,
+      allowedRoots: [],
+    };
+    const docId = await createUntitledDocument(welcomeSingleFile, deps, '未命名文档');
+    documentStore.getState().updateDocument(docId, { dirty: true });
+    controller.createDocument(docId, 'untitled body');
+    fake.saveFile.mockResolvedValueOnce({ canceled: false, path: 'C:\\Docs\\saved.md' });
+    fake.saveAs.mockResolvedValueOnce({ status: 'saved', version: 'v-saved', mtimeMs: 5 });
+
+    await expect(saveDocumentInWindow(docId, deps)).resolves.toBe(true);
+
+    expect(fake.saveAs).toHaveBeenCalledWith({
+      filePath: 'C:\\Docs\\saved.md',
+      text: 'untitled body',
+      encoding: 'utf8',
+      eol: 'lf',
+      sourceFilePath: null,
+    });
+    expect(documentStore.getState().docs[docId]).toMatchObject({
+      kind: 'file',
+      filePath: 'C:\\Docs\\saved.md',
+      title: 'saved.md',
+      dirty: false,
+      baselineVersion: 'v-saved',
+    });
+    expect(fake.syncDocuments).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        filePaths: ['C:\\Docs\\saved.md'],
+        activeFilePath: 'C:\\Docs\\saved.md',
+        hasLocalDocuments: true,
+      }),
+    );
+
+    fake.save.mockResolvedValueOnce({ status: 'saved', version: 'v-next', mtimeMs: 6 });
+    await expect(saveDocumentInWindow(docId, deps)).resolves.toBe(true);
+    expect(fake.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filePath: 'C:\\Docs\\saved.md',
+        baseline: { exists: true, version: 'v-saved' },
+      }),
+    );
+    expect(fake.saveAs).toHaveBeenCalledTimes(1);
   });
 });
 

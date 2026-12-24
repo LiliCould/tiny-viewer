@@ -100,6 +100,7 @@ function createFakeApi(options: FakeOptions = {}) {
     },
     window: {
       getContext: vi.fn(async () => state.context),
+      syncDocuments: vi.fn(async () => ({ synced: true })),
       close: vi.fn(async () => ({ status: 'closing' as const })),
       onContextChanged: vi.fn(() => () => {}),
       onCloseRequest: vi.fn(() => () => {}),

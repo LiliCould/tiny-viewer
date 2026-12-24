@@ -52,6 +52,7 @@ describe('shared constants', () => {
         'appConfirmCloseWindow',
         'appConfirmRemoveProject',
         'windowGetContext',
+        'windowSyncDocuments',
         'windowClose',
         'configGet',
         'configUpdate',

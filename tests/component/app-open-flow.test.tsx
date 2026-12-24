@@ -40,13 +40,21 @@ function createFakeApi() {
   const menuListeners = new Set<(event: { commandId: string }) => void>();
   const removeListeners = new Set<(event: WorkspaceOnRemoveRequestEvent) => void>();
 
-  const openTarget = vi.fn(async () => ({ status: 'opened-current' as const }));
+  const order: string[] = [];
+  const openTarget = vi.fn(async () => {
+    order.push('openTarget');
+    return { status: 'opened-current' as const };
+  });
   const newWindow = vi.fn(async () => CONTEXT);
   const confirmCloseWindow = vi.fn(async () => ({ closed: true }));
   const confirmRemoveProject = vi.fn(async () => ({ removed: true }));
-  const openFile = vi.fn(async () => ({ canceled: true as const }));
-  const openFolder = vi.fn(async () => ({ canceled: true as const }));
+  const openFile = vi.fn<TinyViewerApi['dialog']['openFile']>(async () => ({ canceled: true }));
+  const openFolder = vi.fn<TinyViewerApi['dialog']['openFolder']>(async () => ({ canceled: true }));
   const closeWindow = vi.fn(async () => ({ status: 'closing' as const }));
+  const syncDocuments = vi.fn(async () => {
+    order.push('sync');
+    return { synced: true };
+  });
   const read = vi.fn(async ({ filePath }: { filePath: string }) => ({
     filePath,
     text: 'hello world',
@@ -79,6 +87,7 @@ function createFakeApi() {
     },
     window: {
       getContext: vi.fn(async () => CONTEXT),
+      syncDocuments,
       close: closeWindow,
       onContextChanged: vi.fn(() => () => {}),
       onCloseRequest: (listener) => {
@@ -136,6 +145,8 @@ function createFakeApi() {
     openFile,
     openFolder,
     closeWindow,
+    syncDocuments,
+    order,
     read,
     listProjects,
     getTree,
@@ -211,6 +222,37 @@ describe('App open/close command wiring', () => {
     await waitFor(() => {
       expect(fake.closeWindow).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('syncs untitled document state to main before renderer-initiated opens', async () => {
+    const fake = createFakeApi();
+    window.tinyViewer = fake.api;
+    render(<App />);
+    await waitFor(() => {
+      expect(fake.listenerCounts().menu).toBe(1);
+    });
+
+    fake.emitMenu('file:new');
+    expect(await screen.findByRole('tab', { name: /未命名文档/ })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(fake.syncDocuments).toHaveBeenCalledWith({
+        filePaths: [],
+        activeFilePath: null,
+        hasLocalDocuments: true,
+      });
+    });
+
+    fake.openFile.mockResolvedValueOnce({ canceled: false, path: 'C:\\Other\\b.md' });
+    fake.order.length = 0;
+    fake.emitMenu('file:open');
+
+    await waitFor(() => {
+      expect(fake.openTarget).toHaveBeenCalledWith({
+        target: { kind: 'file', path: 'C:\\Other\\b.md' },
+      });
+    });
+    expect(fake.order.indexOf('sync')).toBeGreaterThanOrEqual(0);
+    expect(fake.order.indexOf('sync')).toBeLessThan(fake.order.indexOf('openTarget'));
   });
 
   it('opens direct requests through the renderer flow and handles close requests using the guard', async () => {

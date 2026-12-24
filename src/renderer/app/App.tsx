@@ -13,6 +13,7 @@ import {
   closeDocumentInWindow,
   resetWindowDocuments,
   saveDocumentInWindow,
+  syncWindowDocuments,
   type DocumentActionDeps,
 } from '../features/documents/documentActions';
 import { ActionErrorBanner, FatalErrorView } from '../features/errors/AppError';
@@ -156,11 +157,13 @@ function AppContent() {
       if (picked.canceled) {
         return;
       }
+      // 先同步本地文档状态，主进程据此判断窗口非空并走统一提示，避免直接替换未保存文档。
+      await syncWindowDocuments(actionDeps);
       await api.app.openTarget({ target: { kind: 'folder', path: picked.path } });
     } catch (caught) {
       reportError(caught);
     }
-  }, [api, reportError, store]);
+  }, [actionDeps, api, reportError, store]);
 
   const handleOpenFile = useCallback(async (): Promise<void> => {
     store.getState().setError(null);
@@ -169,22 +172,33 @@ function AppContent() {
       if (picked.canceled) {
         return;
       }
+      await syncWindowDocuments(actionDeps);
       await api.app.openTarget({ target: { kind: 'file', path: picked.path } });
     } catch (caught) {
       reportError(caught);
     }
-  }, [api, reportError, store]);
+  }, [actionDeps, api, reportError, store]);
 
   const handleOpenTreeFile = useCallback(
     async (filePath: string): Promise<void> => {
       store.getState().setError(null);
       try {
+        await syncWindowDocuments(actionDeps);
         await api.app.openTarget({ target: { kind: 'file', path: filePath } });
       } catch (caught) {
         reportError(caught);
       }
     },
-    [api, reportError, store],
+    [actionDeps, api, reportError, store],
+  );
+
+  const handleOpenDroppedFolder = useCallback(
+    async (folderPath: string): Promise<void> => {
+      store.getState().setError(null);
+      await syncWindowDocuments(actionDeps);
+      await api.app.openTarget({ target: { kind: 'folder', path: folderPath } });
+    },
+    [actionDeps, api, store],
   );
 
   const handleRequestCloseTab = useCallback(
@@ -195,6 +209,7 @@ function AppContent() {
         return;
       }
       closeDocumentInWindow(id, actionDeps);
+      await syncWindowDocuments(actionDeps).catch(() => undefined);
     },
     [actionDeps, guard, store],
   );
@@ -208,6 +223,7 @@ function AppContent() {
       }
       await api.workspace.switch({ workspacePath: project.path });
       resetWindowDocuments(controller, documentStore);
+      await syncWindowDocuments(actionDeps).catch(() => undefined);
       try {
         const nextContext = await api.window.getContext();
         store.getState().setContext(nextContext);
@@ -215,7 +231,7 @@ function AppContent() {
         reportError(caught);
       }
     },
-    [api, controller, documentStore, guard, reportError, store],
+    [actionDeps, api, controller, documentStore, guard, reportError, store],
   );
 
   const handleSettingsUpdate = useCallback(
@@ -237,6 +253,17 @@ function AppContent() {
     void store.getState().initialize();
     return () => store.getState().dispose();
   }, [store]);
+
+  useEffect(() => {
+    const sync = (): void => {
+      void syncWindowDocuments(actionDeps).catch(() => undefined);
+    };
+    const unsubscribe = documentStore.subscribe(sync);
+    sync();
+    return () => {
+      unsubscribe();
+    };
+  }, [actionDeps, documentStore]);
 
   useEffect(() => {
     if (!settings) {
@@ -368,6 +395,7 @@ function AppContent() {
         topBar={tabBar}
         windowKind={context.kind}
         onDropError={reportError}
+        onOpenDroppedFolder={handleOpenDroppedFolder}
       >
         {error ? (
           <ActionErrorBanner

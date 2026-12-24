@@ -451,6 +451,55 @@ describe('decideOpen', () => {
     });
   });
 
+  describe('renderer-local untitled documents make windows non-empty', () => {
+    it('prompts for a folder opened from a welcome workspace with local documents', () => {
+      const windows: WindowSnapshot[] = [
+        { ...workspaceWindow('welcome', null), hasLocalDocuments: true },
+      ];
+      const decision = decideOpen(
+        input({
+          windows,
+          focusedWindowId: 'welcome',
+          target: { kind: 'folder', path: 'C:\\Notes\\Project' },
+        }),
+      );
+
+      expect(decision).toEqual({ action: 'prompt' });
+    });
+
+    it('prompts for a file opened in a single-page window with local documents', () => {
+      const windows: WindowSnapshot[] = [
+        { ...singleFileWindow('single', []), hasLocalDocuments: true },
+      ];
+      const decision = decideOpen(
+        input({
+          windows,
+          focusedWindowId: 'single',
+          pageMode: 'single-page',
+          target: { kind: 'file', path: 'C:\\Notes\\Project\\a.md' },
+        }),
+      );
+
+      expect(decision).toEqual({ action: 'prompt' });
+    });
+
+    it('still opens directly when local documents are absent', () => {
+      const windows: WindowSnapshot[] = [
+        { ...singleFileWindow('single', []), hasLocalDocuments: false },
+      ];
+      const decision = decideOpen(
+        input({
+          windows,
+          focusedWindowId: 'single',
+          pageMode: 'single-page',
+          target: { kind: 'file', path: 'C:\\Notes\\Project\\a.md' },
+        }),
+      );
+
+      expect(decision).toEqual({ action: 'open-direct', windowId: 'single' });
+    });
+  });
+
   it('is deterministic and does not mutate the input snapshots', () => {
     const windows = [
       workspaceWindow('project', 'C:\\Notes\\Project', ['C:\\Notes\\Project\\a.md']),
