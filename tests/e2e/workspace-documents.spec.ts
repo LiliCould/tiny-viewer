@@ -97,9 +97,10 @@ test('shows markdown-only tree, opens files as tabs without duplicates and saves
 
   // 工作区文档布局：标签栏 40px、尾部三态控件（非源码态禁用）、底部状态栏。
   const tabList = page.getByRole('tablist', { name: zhCommon.tabs.list });
-  const tabListBox = await tabList.boundingBox();
-  expect(tabListBox?.height).toBeCloseTo(40, 0);
-  const modeGroup = tabList.getByRole('radiogroup', { name: zhCommon.editor.modeLegend });
+  const tabBarBox = await tabList.locator('..').boundingBox();
+  expect(tabBarBox?.height).toBeCloseTo(40, 0);
+  const modeGroup = page.getByRole('radiogroup', { name: zhCommon.editor.modeLegend });
+  await expect(tabList.getByRole('radiogroup')).toHaveCount(0);
   await expect(
     modeGroup.getByRole('radio', { name: zhCommon.editor.modeSource, exact: true }),
   ).toHaveAttribute('aria-checked', 'true');
@@ -111,6 +112,8 @@ test('shows markdown-only tree, opens files as tabs without duplicates and saves
   ).toBeDisabled();
   await expect(page.getByText(zhCommon.status.saved, { exact: true })).toBeVisible();
   await expect(page.getByText(zhCommon.status.markdown, { exact: true })).toBeVisible();
+  const readmeRow = tree.getByRole('button', { name: 'readme.md', exact: true });
+  await expect(readmeRow).toHaveAttribute('aria-current', 'page');
 
   await tree.getByRole('button', { name: 'readme.md', exact: true }).click();
   await page.waitForTimeout(300);
@@ -127,7 +130,10 @@ test('shows markdown-only tree, opens files as tabs without duplicates and saves
   await expect.poll(() => isTabDirty(page, 'readme.md')).toBe(false);
 
   // UTF-8 BOM 与 CRLF 文件：编辑保存后 BOM 与换行风格保持。
-  await tree.getByRole('button', { name: 'crlf-bom.md', exact: true }).click();
+  const crlfRow = tree.getByRole('button', { name: 'crlf-bom.md', exact: true });
+  await crlfRow.click();
+  await expect(crlfRow).toHaveAttribute('aria-current', 'page');
+  await expect(readmeRow).not.toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('tab')).toHaveCount(2);
   await expect.poll(() => getEditorText(page)).toBe('第一行\n第二行\n');
   await page.locator('.cm-content').click();
@@ -149,8 +155,11 @@ test('shows markdown-only tree, opens files as tabs without duplicates and saves
   await expect(tabByTitle(page, 'crlf-bom.md')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Control+Tab');
   await expect(tabByTitle(page, 'readme.md')).toHaveAttribute('aria-selected', 'true');
+  await expect(readmeRow).toHaveAttribute('aria-current', 'page');
+  await expect(crlfRow).not.toHaveAttribute('aria-current', 'page');
   await page.keyboard.press('Control+Shift+Tab');
   await expect(tabByTitle(page, 'crlf-bom.md')).toHaveAttribute('aria-selected', 'true');
+  await expect(crlfRow).toHaveAttribute('aria-current', 'page');
 });
 
 test('removes an unopened project without touching disk and remembers remaining projects after restart', async () => {
@@ -299,7 +308,8 @@ test('switches to an unbound project from the sidebar and loads its workspace tr
 
   // 目标项目未绑定：切换会替换当前内容，必须先弹未保存确认；取消保持原状。
   const projects = await openSidebarProjects(sidebar);
-  await projects.getByRole('button', { name: '工作区 B', exact: true }).click();
+  await expect(projects.getByText(workspaceB, { exact: true })).toBeVisible();
+  await projects.getByRole('button', { name: /^工作区 B/ }).click();
   const unsaved = page.getByRole('dialog', { name: zhCommon.unsaved.title });
   await expect(unsaved).toBeVisible();
   await unsaved.getByRole('button', { name: zhCommon.unsaved.cancel, exact: true }).click();
@@ -309,7 +319,7 @@ test('switches to an unbound project from the sidebar and loads its workspace tr
   ).toBeVisible();
   await expect.poll(() => isTabDirty(page, 'a.md')).toBe(true);
 
-  await projects.getByRole('button', { name: '工作区 B', exact: true }).click();
+  await projects.getByRole('button', { name: /^工作区 B/ }).click();
   await expect(page.getByRole('dialog', { name: zhCommon.unsaved.title })).toBeVisible();
   await page
     .getByRole('dialog', { name: zhCommon.unsaved.title })
@@ -319,9 +329,8 @@ test('switches to an unbound project from the sidebar and loads its workspace tr
     sidebar.getByRole('button', { name: '工作区 B', exact: true, expanded: false }),
   ).toBeVisible();
   const switchedProjects = await openSidebarProjects(sidebar);
-  await expect(
-    switchedProjects.getByRole('button', { name: '工作区 A', exact: true }),
-  ).toBeVisible();
+  await expect(switchedProjects.getByRole('button', { name: /^工作区 A/ })).toBeVisible();
+  await expect(switchedProjects.getByText(workspaceA, { exact: true })).toBeVisible();
   await expect(page.getByRole('tab')).toHaveCount(0);
   await expect(
     sidebar.getByRole('group', { name: zhCommon.workspace.fileTree }).getByRole('button', {
@@ -359,7 +368,7 @@ test('sidebar switch to a project bound to another window focuses it and keeps c
   await focusPageWindow(app, page);
   await expect.poll(() => isPageWindowFocused(app, page)).toBe(true);
   const projectsA = await openSidebarProjects(sidebarA);
-  await projectsA.getByRole('button', { name: '工作区 B', exact: true }).click();
+  await projectsA.getByRole('button', { name: /^工作区 B/ }).click();
 
   await expect.poll(() => isPageWindowFocused(app, pageB)).toBe(true);
   await expect(page.getByRole('dialog', { name: zhCommon.unsaved.title })).toHaveCount(0);

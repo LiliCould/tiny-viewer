@@ -31,11 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   recovery and single-page flows, with isolated temporary user data and `yarn verify` gate.
 - Light, dark and system-following appearance themes built on shared `--tv-*` design tokens,
   with the choice persisted in app settings.
-- Export the current resolved theme tokens as a standalone CSS file from the settings dialog,
+- Export the current resolved theme token set as a standalone CSS file from the settings dialog,
   including cancel handling and localized write-failure feedback.
-- Refined application layout: collapsible project switcher in the workspace sidebar, tab bar
-  with an inline three-state mode control, document header and status bar for single-file
-  windows, and updated welcome page actions.
+- Refined application layout: collapsible project switcher with project paths in the workspace
+  sidebar, active-file highlighting in the file tree, tab bar with an inline three-state mode
+  control, document header and status bar for single-file windows, and updated welcome page
+  actions.
 - End-to-end coverage for theme switching, system theme following, theme CSS export and
   conflict prompt layout.
 

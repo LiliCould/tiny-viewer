@@ -23,6 +23,7 @@
     --tv-line-height-ui: 1.45;
     --tv-line-height-code: 1.65;
     --tv-line-height-body: 1.8;
+    --tv-letter-spacing-tight: -0.01em;
 
     /* primitive：间距 */
     --tv-spacing-0: 0;
@@ -58,6 +59,7 @@
     --tv-size-tree-row-height: 1.75rem;
     --tv-size-tab-max-width: 14rem;
     --tv-size-visually-hidden: 1px;
+    --tv-size-dirty-indicator: 0.375rem;
 
     /* primitive：圆角、边框与焦点 */
     --tv-radius-sm: 0.375rem;
@@ -68,7 +70,7 @@
     --tv-focus-ring-width: 2px;
     --tv-focus-ring-offset: 2px;
 
-    /* semantic：方向 D 浅色主题 */
+    /* semantic：浅色主题 */
     --tv-color-bg: #fbfaf7;
     --tv-color-bg-canvas: #fbfaf7;
     --tv-color-surface: #fffefb;
@@ -77,7 +79,7 @@
     --tv-color-border-strong: #c9d6cc;
     --tv-color-text: #1f2a24;
     --tv-color-text-secondary: #55645c;
-    --tv-color-text-muted: #6b7a72;
+    --tv-color-text-muted: #5c6b63;
     --tv-color-accent: #2f6b5b;
     --tv-color-accent-hover: #275a4d;
     --tv-color-accent-subtle: #e3eee9;
@@ -99,6 +101,8 @@
 
     /* semantic：阴影、动效与层级 */
     --tv-shadow-dialog: 0 24px 64px rgb(31 42 36 / 18%), 0 2px 8px rgb(31 42 36 / 8%);
+    --tv-shadow-control: 0 1px 2px rgb(31 42 36 / 10%);
+    --tv-shadow-banner: 0 1px 2px rgb(31 42 36 / 4%);
     --tv-duration-fast: 120ms;
     --tv-duration-standard: 160ms;
     --tv-duration-reduced: 0.01ms;
@@ -135,7 +139,7 @@
   :root[data-theme='dark'] {
     color-scheme: dark;
 
-    /* semantic：方向 D 深色主题 */
+    /* semantic：深色主题 */
     --tv-color-bg: #171c19;
     --tv-color-bg-canvas: #171c19;
     --tv-color-surface: #1e2521;
@@ -144,7 +148,7 @@
     --tv-color-border-strong: #405147;
     --tv-color-text: #e8eeea;
     --tv-color-text-secondary: #b3c0b9;
-    --tv-color-text-muted: #8e9d95;
+    --tv-color-text-muted: #9aa9a1;
     --tv-color-accent: #6faf9b;
     --tv-color-accent-hover: #82bfae;
     --tv-color-accent-subtle: #223b33;
@@ -164,5 +168,7 @@
     --tv-color-overlay: rgb(0 0 0 / 50%);
     --tv-color-code: #1c2420;
     --tv-shadow-dialog: 0 24px 64px rgb(0 0 0 / 45%), 0 2px 8px rgb(0 0 0 / 30%);
+    --tv-shadow-control: 0 1px 2px rgb(0 0 0 / 35%);
+    --tv-shadow-banner: 0 1px 2px rgb(0 0 0 / 20%);
   }
 }

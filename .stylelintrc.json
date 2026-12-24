@@ -3,6 +3,11 @@
   "rules": {
     "color-no-hex": true,
     "color-named": "never",
+    "function-disallowed-list": ["rgb", "rgba", "hsl", "hsla"],
+    "declaration-property-value-disallowed-list": {
+      "box-shadow": ["/^\\s*(?!var\\()/"],
+      "letter-spacing": ["/^\\s*(?!var\\()/"]
+    },
     "selector-class-pattern": [
       "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
       {
@@ -15,7 +20,9 @@
       "files": ["src/renderer/styles/tokens.css", "src/renderer/styles/themes/**/*.css"],
       "rules": {
         "color-no-hex": null,
-        "color-named": null
+        "color-named": null,
+        "function-disallowed-list": null,
+        "declaration-property-value-disallowed-list": null
       }
     }
   ]

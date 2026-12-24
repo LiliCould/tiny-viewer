@@ -15,7 +15,7 @@
   .tv-document h3 {
     color: var(--tv-color-text);
     font-weight: var(--tv-font-weight-semibold);
-    letter-spacing: -0.01em;
+    letter-spacing: var(--tv-letter-spacing-tight);
   }
 
   .tv-document h1 {

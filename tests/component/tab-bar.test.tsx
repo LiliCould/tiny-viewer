@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it, vi } from 'vitest';
 import { AppShell } from '../../src/renderer/app/AppShell';
+import { ModeSwitch } from '../../src/renderer/components/ModeSwitch';
 import { EditorController } from '../../src/renderer/editor/EditorController';
 import { SourceEditor } from '../../src/renderer/editor/SourceEditor';
 import { TabBar, type TabBarProps } from '../../src/renderer/features/tabs/TabBar';
@@ -83,6 +84,25 @@ describe('TabBar', () => {
     });
     expect(screen.getByTestId('mode-slot')).toBeInTheDocument();
     expect(screen.getByRole('tablist', { name: i18n.t('tabs.list') })).toBeInTheDocument();
+  });
+
+  it('keeps trailing controls outside the tablist and does not intercept their arrow keys', () => {
+    const onSelect = vi.fn();
+    const onModeChange = vi.fn();
+    const { i18n } = renderTabBar({
+      onSelect,
+      trailing: <ModeSwitch value="source" onChange={onModeChange} disabledModes={['read']} />,
+    });
+    const tabList = screen.getByRole('tablist', { name: i18n.t('tabs.list') });
+    const modeGroup = screen.getByRole('radiogroup', { name: i18n.t('editor.modeLegend') });
+
+    expect(within(tabList).queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(tabList).not.toContainElement(modeGroup);
+    fireEvent.keyDown(modeGroup, { key: 'ArrowRight' });
+    expect(onSelect).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(screen.getByRole('tab', { name: '笔记.md' }), { key: 'ArrowRight' });
+    expect(onSelect).toHaveBeenCalledWith('b');
   });
 
   it('shows a visible dirty dot with accessible unsaved text only on dirty tabs', () => {

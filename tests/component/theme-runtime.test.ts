@@ -107,4 +107,19 @@ describe('theme runtime', () => {
 
     unmount();
   });
+
+  it('stops updating the document after unmounting in system mode', () => {
+    const media = mockMatchMedia(false);
+    const { unmount } = renderHook(() => useAppTheme('system'));
+    expect(document.documentElement.dataset.theme).toBe('light');
+
+    act(() => media.setMatches(true));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(media.listenerCount()).toBe(1);
+
+    unmount();
+    expect(media.listenerCount()).toBe(0);
+    act(() => media.setMatches(false));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+  });
 });

@@ -37,7 +37,7 @@
     background-color: var(--tv-color-surface);
     color: var(--tv-color-accent);
     font-weight: var(--tv-font-weight-semibold);
-    box-shadow: 0 1px 2px rgb(31 42 36 / 10%);
+    box-shadow: var(--tv-shadow-control);
   }
 
   .option-disabled {

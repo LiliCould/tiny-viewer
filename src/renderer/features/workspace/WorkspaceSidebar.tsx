@@ -9,12 +9,14 @@ import {
 import type { ProjectWithExists } from '../../../shared/types';
 import { useTinyViewerApi } from '../../hooks/useTinyViewerApi';
 import { FileTree } from './FileTree';
+import { normalizePathForCompare } from './pathCompare';
 import { useWorkspaceTree } from './useWorkspaceTree';
 import styles from './WorkspaceSidebar.module.css';
 
 export interface WorkspaceSidebarProps {
   workspacePath: string;
   projects: ProjectWithExists[];
+  activeFilePath?: string | null;
   onOpenFile(filePath: string): void;
   onOpenFolder(): void;
   onRemoveProject(project: ProjectWithExists): void;
@@ -22,15 +24,11 @@ export interface WorkspaceSidebarProps {
   onSwitchProject?(project: ProjectWithExists): void | Promise<void>;
 }
 
-/** 大小写不敏感、忽略尾部分隔符的路径比较，用于匹配当前项目。 */
-function normalizePathForCompare(value: string): string {
-  return value.replace(/[\\/]+$/u, '').toLowerCase();
-}
-
 /** 工作区侧栏：顶部项目切换/列表与移除入口，下方虚拟化 Markdown 文件树。 */
 export function WorkspaceSidebar({
   workspacePath,
   projects,
+  activeFilePath = null,
   onOpenFile,
   onOpenFolder,
   onRemoveProject,
@@ -121,11 +119,13 @@ export function WorkspaceSidebar({
                     type="button"
                     className={styles['project-button']}
                     aria-current={isCurrent ? 'true' : undefined}
+                    title={project.path}
                     onClick={() => {
                       void handleSwitchProject(project);
                     }}
                   >
                     <span className={styles['project-name']}>{project.name}</span>
+                    <span className={styles['project-path']}>{project.path}</span>
                     {project.exists ? null : (
                       <span className={styles.missing}>
                         <AlertTriangle className={styles['missing-icon']} aria-hidden="true" />
@@ -185,7 +185,12 @@ export function WorkspaceSidebar({
         ) : null}
 
         {tree.length > 0 ? (
-          <FileTree key={workspacePath} nodes={tree} onOpenFile={onOpenFile} />
+          <FileTree
+            key={workspacePath}
+            nodes={tree}
+            activeFilePath={activeFilePath}
+            onOpenFile={onOpenFile}
+          />
         ) : null}
       </section>
     </aside>

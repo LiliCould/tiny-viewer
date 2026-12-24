@@ -164,6 +164,7 @@ describe('App theme integration', () => {
 
     unmount();
     expect(() => media.change(false)).not.toThrow();
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
   it('exports the current theme CSS through the preload API', async () => {

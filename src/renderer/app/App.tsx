@@ -557,6 +557,7 @@ function AppContent() {
       <WorkspaceSidebar
         workspacePath={workspacePath}
         projects={projects}
+        activeFilePath={activeDoc?.kind === 'file' ? activeDoc.filePath : null}
         onOpenFile={(filePath) => {
           void handleOpenTreeFile(filePath);
         }}

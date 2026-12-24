@@ -77,8 +77,8 @@
 
   .dirty-dot {
     flex: var(--tv-flex-fixed);
-    width: 0.375rem;
-    height: 0.375rem;
+    width: var(--tv-size-dirty-indicator);
+    height: var(--tv-size-dirty-indicator);
     border-radius: var(--tv-radius-pill);
     background-color: var(--tv-color-accent);
   }

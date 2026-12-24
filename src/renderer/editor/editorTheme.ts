@@ -33,7 +33,7 @@ export const editorTheme = EditorView.theme({
   },
 });
 
-/** Plan 1 源码模式共享扩展；Plan 2 再接入 Markdown 语言与 live preview 装饰。 */
+/** 源码模式共享扩展；后续阶段再接入 Markdown 语言与即时渲染装饰。 */
 export const sourceEditorBaseExtensions: readonly Extension[] = [
   history(),
   drawSelection(),

@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   decodeTinyViewerError,
@@ -55,34 +55,45 @@ export function SettingsDialog({
   const groupPrefix = useId();
   const [error, setError] = useState<ErrorPayload | null>(null);
   const [exportStatus, setExportStatus] = useState<'idle' | 'exporting' | 'success'>('idle');
+  const requestGenerationRef = useRef(0);
   const languageGroupName = `${groupPrefix}-language`;
   const pageModeGroupName = `${groupPrefix}-page-mode`;
   const themeGroupName = `${groupPrefix}-theme`;
 
   useEffect(() => {
-    if (!open) {
-      setError(null);
-      setExportStatus('idle');
-    }
+    requestGenerationRef.current += 1;
+    setError(null);
+    setExportStatus('idle');
   }, [open]);
 
   async function handleUpdate(patch: Partial<Settings>): Promise<void> {
+    const generation = (requestGenerationRef.current += 1);
     setError(null);
     setExportStatus('idle');
     try {
       await onUpdate(patch);
     } catch (caught) {
+      if (requestGenerationRef.current !== generation) {
+        return;
+      }
       setError(decodeTinyViewerError(caught).toPayload());
     }
   }
 
   async function handleExportTheme(): Promise<void> {
+    const generation = (requestGenerationRef.current += 1);
     setError(null);
     setExportStatus('exporting');
     try {
       const exported = await onExportTheme();
+      if (requestGenerationRef.current !== generation) {
+        return;
+      }
       setExportStatus(exported ? 'success' : 'idle');
     } catch (caught) {
+      if (requestGenerationRef.current !== generation) {
+        return;
+      }
       setExportStatus('idle');
       setError(decodeTinyViewerError(caught).toPayload());
     }

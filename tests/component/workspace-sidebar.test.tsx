@@ -265,6 +265,30 @@ describe('WorkspaceSidebar', () => {
     expect(props.onOpenFile).toHaveBeenCalledWith(`${WORKSPACE_PATH}\\readme.md`);
   });
 
+  it('marks the active file row and follows active file changes with normalized paths', async () => {
+    const fake = createFakeApi();
+    window.tinyViewer = fake.api;
+    const user = userEvent.setup();
+    const { props, rerender, i18n } = renderSidebar({
+      activeFilePath: `${WORKSPACE_PATH}\\README.MD`,
+    });
+
+    const readme = await screen.findByRole('button', { name: 'readme.md' });
+    expect(readme).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'docs' })).not.toHaveAttribute('aria-current');
+
+    await user.click(screen.getByRole('button', { name: 'docs' }));
+    const guide = await screen.findByRole('button', { name: 'guide.md' });
+    rerender(
+      <I18nextProvider i18n={i18n}>
+        <WorkspaceSidebar {...props} activeFilePath={`${WORKSPACE_PATH}\\docs\\guide.md`} />
+      </I18nextProvider>,
+    );
+
+    expect(guide).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'readme.md' })).not.toHaveAttribute('aria-current');
+  });
+
   it('supports Enter/Space toggling and arrow-key roving focus', async () => {
     const fake = createFakeApi();
     window.tinyViewer = fake.api;
@@ -317,6 +341,9 @@ describe('WorkspaceSidebar', () => {
     ).not.toBeInTheDocument();
     await user.click(switcher);
     expect(switcher).toHaveAttribute('aria-expanded', 'true');
+
+    expect(await screen.findByText(WORKSPACE_PATH)).toBeInTheDocument();
+    expect(screen.getByText('D:\\Archive')).toBeInTheDocument();
 
     const removeFirst = await screen.findByRole('button', { name: '移除项目 工作笔记' });
     expect(removeFirst).toHaveAccessibleName(

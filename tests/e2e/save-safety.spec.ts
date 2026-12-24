@@ -102,9 +102,12 @@ test('dirty document enters conflict on external change and keep-mine save requi
   await expect(
     banner.getByRole('button', { name: zhCommon.conflict.loadDisk, exact: true }),
   ).toBeVisible();
-  await expect(
-    banner.getByRole('button', { name: zhCommon.conflict.keepMine, exact: true }),
-  ).toBeVisible();
+  const keepMineButton = banner.getByRole('button', {
+    name: zhCommon.conflict.keepMine,
+    exact: true,
+  });
+  await expect(keepMineButton).toBeVisible();
+  expect((await keepMineButton.boundingBox())?.height).toBeCloseTo(28, 0);
 
   // 窄窗口下横幅仍不横向溢出，且与标签栏保持间距。
   await resizePageWindow(app, page, 900, 700);
@@ -136,7 +139,7 @@ test('dirty document enters conflict on external change and keep-mine save requi
   );
   expect(narrowBannerBox.height).toBeLessThanOrEqual(64);
 
-  await banner.getByRole('button', { name: zhCommon.conflict.keepMine, exact: true }).click();
+  await keepMineButton.click();
 
   // 第一次保存：出现覆盖确认，取消后不写盘且保留冲突/脏状态。
   await mockMessageBox(app, [1]);
@@ -161,6 +164,62 @@ test('dirty document enters conflict on external change and keep-mine save requi
     expectedOverwrite,
     expectedOverwrite,
   ]);
+});
+
+test('conflict banner wraps a long title without horizontal overflow in a narrow window', async () => {
+  const longName = '这是一个很长很长用于验证冲突提示在窄窗口下换行与按钮可用的文档标题.md';
+  const workspace = createTempWorkspace({ [longName]: '原始内容' }, { name: '长标题冲突' });
+  const targetPath = path.join(workspace, longName);
+  const userDataDir = createTempDir();
+  const { app, page } = await launchApp({ userDataDir, args: [workspace] });
+  apps.push(app);
+
+  await openFileFromTree(page, longName);
+  await waitForEditor(page);
+  await appendEditorText(page, '本地修改');
+  await expect.poll(() => isTabDirty(page, longName)).toBe(true);
+
+  writeFileSync(targetPath, '外部修改', 'utf8');
+  const banner = page.getByRole('alert').filter({ hasText: zhCommon.conflict.bannerTitle });
+  await expect(banner).toBeVisible();
+  await resizePageWindow(app, page, 900, 700);
+  await expect
+    .poll(() => page.evaluate(() => (globalThis as unknown as { innerWidth: number }).innerWidth))
+    .toBeLessThanOrEqual(900);
+
+  const viewport = await page.evaluate(() => {
+    const scope = globalThis as unknown as {
+      innerWidth: number;
+      document: { documentElement: { scrollWidth: number } };
+    };
+    return {
+      innerWidth: scope.innerWidth,
+      scrollWidth: scope.document.documentElement.scrollWidth,
+    };
+  });
+  expect(viewport.scrollWidth).toBeLessThanOrEqual(viewport.innerWidth);
+  const bannerBox = await banner.boundingBox();
+  const tabBarBox = await page.getByRole('tablist', { name: zhCommon.tabs.list }).boundingBox();
+  if (bannerBox === null || tabBarBox === null) {
+    throw new Error('Expected conflict banner and tab bar to remain visible in narrow window');
+  }
+  expect(bannerBox.x).toBeGreaterThanOrEqual(0);
+  expect(bannerBox.x + bannerBox.width).toBeLessThanOrEqual(viewport.innerWidth + 1);
+  expect(bannerBox.y - (tabBarBox.y + tabBarBox.height)).toBeGreaterThanOrEqual(16);
+
+  const loadDisk = banner.getByRole('button', {
+    name: zhCommon.conflict.loadDisk,
+    exact: true,
+  });
+  await expect(loadDisk).toBeVisible();
+  await loadDisk.click();
+  const confirm = page.getByRole('alertdialog', {
+    name: zhCommon.conflict.loadDiskConfirmTitle,
+  });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: zhCommon.conflict.cancel, exact: true }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  expect(await getEditorText(page)).toContain('本地修改');
 });
 
 test('loading disk version replaces text, clears dirty state and clears recovery draft', async () => {

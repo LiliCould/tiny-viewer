@@ -130,13 +130,13 @@ export function TabBar({ tabs, activeId, onSelect, onRequestClose, trailing }: T
   }
 
   return (
-    <div
-      role="tablist"
-      className={styles['tab-bar']}
-      aria-label={t('tabs.list')}
-      onKeyDown={handleTabListKeyDown}
-    >
-      <div className={styles['tabs-scroll']}>
+    <div className={styles['tab-bar']}>
+      <div
+        role="tablist"
+        className={styles['tabs-scroll']}
+        aria-label={t('tabs.list')}
+        onKeyDown={handleTabListKeyDown}
+      >
         {tabs.map((tab, index) => {
           const isActive = tab.id === activeId;
           return (

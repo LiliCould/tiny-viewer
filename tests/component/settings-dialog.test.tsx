@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
 import { I18nextProvider } from 'react-i18next';
@@ -132,6 +132,74 @@ describe('SettingsDialog', () => {
 
     rerender(createUi(settings));
     expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it('ignores an export result that resolves after the dialog closes and reopens', async () => {
+    const user = userEvent.setup();
+    const i18n = initRendererI18n('zh-CN', 'zh-CN');
+    let resolveExport: (exported: boolean) => void = () => {};
+    const onExportTheme = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveExport = resolve;
+        }),
+    );
+    const settings: Settings = { language: 'system', pageMode: 'multi-tab', theme: 'system' };
+    const createUi = (open: boolean) => (
+      <I18nextProvider i18n={i18n}>
+        <SettingsDialog
+          open={open}
+          settings={settings}
+          onOpenChange={vi.fn()}
+          onUpdate={vi.fn(async () => {})}
+          onExportTheme={onExportTheme}
+        />
+      </I18nextProvider>
+    );
+    const { rerender } = render(createUi(true));
+
+    await user.click(screen.getByRole('button', { name: i18n.t('settings.exportThemeCss') }));
+    rerender(createUi(false));
+    await act(async () => {
+      resolveExport(true);
+    });
+    rerender(createUi(true));
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('ignores an export failure that rejects after the dialog closes and reopens', async () => {
+    const user = userEvent.setup();
+    const i18n = initRendererI18n('zh-CN', 'zh-CN');
+    let rejectExport: (error: unknown) => void = () => {};
+    const onExportTheme = vi.fn(
+      () =>
+        new Promise<boolean>((_resolve, reject) => {
+          rejectExport = reject;
+        }),
+    );
+    const settings: Settings = { language: 'system', pageMode: 'multi-tab', theme: 'system' };
+    const createUi = (open: boolean) => (
+      <I18nextProvider i18n={i18n}>
+        <SettingsDialog
+          open={open}
+          settings={settings}
+          onOpenChange={vi.fn()}
+          onUpdate={vi.fn(async () => {})}
+          onExportTheme={onExportTheme}
+        />
+      </I18nextProvider>
+    );
+    const { rerender } = render(createUi(true));
+
+    await user.click(screen.getByRole('button', { name: i18n.t('settings.exportThemeCss') }));
+    rerender(createUi(false));
+    rerender(createUi(true));
+    await act(async () => {
+      rejectExport(createBridgeError({ code: 'SAVE_FAILED', params: { path: 'C:\\theme.css' } }));
+    });
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('calls onUpdate for each language and page mode change and reflects saved selections', async () => {
