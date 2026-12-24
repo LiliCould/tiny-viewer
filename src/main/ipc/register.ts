@@ -109,9 +109,32 @@ interface TreeSubscription {
  */
 export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
   const { services, windows, ui, openService } = deps;
-  const approvedSavePaths = new Set<string>();
+  const approvedSavePaths = new Map<string, Set<string>>();
   const treeSubscriptions = new Map<string, TreeSubscription>();
   const lastLogAt = new Map<string, number>();
+
+  const approveSavePath = (windowId: string, filePath: string): void => {
+    let paths = approvedSavePaths.get(windowId);
+    if (!paths) {
+      paths = new Set<string>();
+      approvedSavePaths.set(windowId, paths);
+    }
+    paths.add(pathKey(filePath));
+  };
+
+  const isSavePathApproved = (windowId: string, filePath: string): boolean =>
+    approvedSavePaths.get(windowId)?.has(pathKey(filePath)) ?? false;
+
+  const consumeSavePathApproval = (windowId: string, filePath: string): void => {
+    const paths = approvedSavePaths.get(windowId);
+    if (!paths) {
+      return;
+    }
+    paths.delete(pathKey(filePath));
+    if (paths.size === 0) {
+      approvedSavePaths.delete(windowId);
+    }
+  };
 
   const handle = <TReq, TRes>(
     channel: IpcChannel,
@@ -342,8 +365,14 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
   handle(IPC.fileSave, fileSaveRequestSchema, async (request, sender) => {
     const normalized = assertAllowedPath(sender, request.filePath);
     const existing = services.openFiles.findByFile(normalized);
-    if (existing && existing.windowId !== sender.windowId) {
-      throw new AppError('FILE_ALREADY_OPEN', { path: normalized });
+    if (existing) {
+      const isActiveDocument =
+        existing.windowId === sender.windowId &&
+        sender.filePath !== null &&
+        pathKey(existing.filePath) === pathKey(sender.filePath);
+      if (!isActiveDocument) {
+        throw new AppError('FILE_ALREADY_OPEN', { path: normalized });
+      }
     }
     const outcome = await services.files.save({
       filePath: normalized,
@@ -366,9 +395,8 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
 
   handle(IPC.fileSaveAs, fileSaveAsRequestSchema, async (request, sender) => {
     const normalized = normalizePath(request.filePath);
-    const key = pathKey(normalized);
     const withinAllowed = sender.allowedRoots.some((root) => isPathInside(root, normalized));
-    if (!withinAllowed && !approvedSavePaths.has(key)) {
+    if (!withinAllowed && !isSavePathApproved(sender.windowId, normalized)) {
       throw new AppError('PATH_OUTSIDE_ALLOWED_ROOTS', { path: normalized });
     }
     if (services.openFiles.isPathOpen(normalized)) {
@@ -386,7 +414,7 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
       recreate: true,
     });
     if (outcome.status === 'saved') {
-      approvedSavePaths.delete(key);
+      consumeSavePathApproval(sender.windowId, normalized);
       if (activeEntry && activeEntry.windowId === sender.windowId) {
         services.openFiles.rebind(activeEntry.windowId, activeEntry.tabId, normalized);
       } else {
@@ -415,10 +443,10 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
     deps.dialogs.openFile(request),
   );
 
-  handle(IPC.dialogSaveFile, dialogSaveFileRequestSchema, async (request) => {
+  handle(IPC.dialogSaveFile, dialogSaveFileRequestSchema, async (request, sender) => {
     const result = await deps.dialogs.saveFile(request);
     if (!result.canceled) {
-      approvedSavePaths.add(pathKey(result.path));
+      approveSavePath(sender.windowId, result.path);
     }
     return result;
   });
@@ -510,6 +538,7 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
   const unsubscribeClosed = windows.onClosed((windowId) => {
     releaseTreeSubscription(windowId);
     lastLogAt.delete(windowId);
+    approvedSavePaths.delete(windowId);
     services.openFiles.releaseWindow(windowId);
   });
 

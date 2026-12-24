@@ -207,6 +207,12 @@ export function createOpenService(deps: OpenServiceDeps): OpenService {
       throw new AppError('INVALID_PATH', { path: target.path });
     }
     const plan = planNewWindow(target, pageMode);
+    if (plan.filePath) {
+      const normalized = normalizePath(plan.filePath);
+      if (openFiles.findByFile(normalized)) {
+        throw new AppError('FILE_ALREADY_OPEN', { path: normalized });
+      }
+    }
     const created = ui.createWindow({
       kind: plan.patch.kind ?? 'workspace',
       workspacePath: plan.patch.workspacePath ?? null,

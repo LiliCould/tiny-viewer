@@ -485,6 +485,39 @@ describe('handleOpenRequest', () => {
     expect(harness.registry.get(focusedId)?.filePaths).toEqual([path.resolve(fileOther)]);
   });
 
+  it('refuses to create a new window for an already-open file without leaving an orphan window', async () => {
+    const harness = createHarness();
+    const ownerId = harness.addWindow({
+      kind: 'workspace',
+      workspacePath: workspaceDir,
+      filePath: fileB,
+      allowedRoots: [workspaceDir],
+    });
+    harness.openFiles.claim({ windowId: ownerId, tabId: pathKey(fileB), filePath: fileB });
+    const senderId = harness.addWindow({
+      kind: 'workspace',
+      workspacePath: otherDir,
+      filePath: fileOther,
+      allowedRoots: [otherDir],
+    });
+    const target: OpenTarget = { kind: 'file', path: fileB };
+
+    let caught: unknown;
+    try {
+      await harness.service.handleOpenTargetRequest({ target, choice: 'new-window' }, senderId);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(AppError);
+    expect((caught as AppError).code).toBe('FILE_ALREADY_OPEN');
+    expect(harness.ui.createdContexts).toHaveLength(0);
+    expect(harness.ui.sent).toHaveLength(0);
+    expect(harness.registry.list()).toHaveLength(2);
+    expect(harness.registry.get(ownerId)?.filePaths).toEqual([path.resolve(fileB)]);
+    expect(harness.registry.get(senderId)?.filePaths).toEqual([path.resolve(fileOther)]);
+  });
+
   it('requires unsaved confirmation before replacing the focused window with current-window', async () => {
     const harness = createHarness();
     const windowId = harness.addWindow({
