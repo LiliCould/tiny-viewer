@@ -1,0 +1,19 @@
+@layer components {
+  .statusbar {
+    display: flex;
+    flex: var(--tv-flex-fixed);
+    align-items: center;
+    gap: var(--tv-spacing-4);
+    height: var(--tv-size-statusbar-height);
+    padding: var(--tv-spacing-0) var(--tv-spacing-4);
+    border-top: var(--tv-border-width) solid var(--tv-color-border);
+    background-color: var(--tv-color-bg-subtle);
+    color: var(--tv-color-text-muted);
+    font-size: var(--tv-font-size-2xs);
+    line-height: var(--tv-line-height-tight);
+  }
+
+  .right {
+    margin-left: auto;
+  }
+}

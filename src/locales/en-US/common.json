@@ -143,6 +143,13 @@
   "drop": {
     "overlayHint": "Drop to open a file or workspace"
   },
+  "status": {
+    "saved": "Saved",
+    "unsaved": "Unsaved",
+    "conflict": "Conflict",
+    "missing": "Missing",
+    "markdown": "Markdown"
+  },
   "settings": {
     "title": "Settings",
     "description": "Adjust appearance theme, interface language, and default page mode.",

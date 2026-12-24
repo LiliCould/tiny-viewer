@@ -143,6 +143,13 @@
   "drop": {
     "overlayHint": "松开以打开文件或工作区"
   },
+  "status": {
+    "saved": "已保存",
+    "unsaved": "未保存",
+    "conflict": "冲突",
+    "missing": "缺失",
+    "markdown": "Markdown"
+  },
   "settings": {
     "title": "设置",
     "description": "调整外观主题、界面语言与默认页面模式。",

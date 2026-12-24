@@ -28,6 +28,7 @@ import { ActionErrorBanner, FatalErrorView } from '../features/errors/AppError';
 import { RecoveryDialog } from '../features/recovery/RecoveryDialog';
 import { useRecoveryRestore } from '../features/recovery/useRecoveryRestore';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
+import { DocumentHeader } from '../features/tabs/DocumentHeader';
 import { TabBar } from '../features/tabs/TabBar';
 import { WelcomePage } from '../features/welcome/WelcomePage';
 import { useRemoveProject } from '../features/workspace/useRemoveProject';
@@ -42,6 +43,7 @@ import { createDocumentStore, type DocumentMeta } from '../stores/documentStore'
 import { useUiStore } from '../stores/uiStore';
 import { AppShell } from './AppShell';
 import { ErrorBoundary } from './ErrorBoundary';
+import { StatusBar } from './StatusBar';
 
 function AppContent() {
   const api = useTinyViewerApi();
@@ -577,12 +579,27 @@ function AppContent() {
         }}
       />
     ) : undefined;
+  const documentHeader =
+    context.kind === 'single-file' && activeDoc ? (
+      <DocumentHeader title={activeDoc.title} mode="source" disabledModes={['read', 'live']} />
+    ) : undefined;
+  const topBar = context.kind === 'single-file' ? documentHeader : tabBar;
+  const statusBar = activeDoc ? (
+    <StatusBar
+      encoding={activeDoc.encoding}
+      eol={activeDoc.eol}
+      dirty={activeDoc.dirty}
+      conflict={activeDoc.conflict !== null}
+      missing={activeDoc.missing}
+    />
+  ) : undefined;
 
   return (
     <>
       <AppShell
         sidebar={sidebar}
-        topBar={tabBar}
+        topBar={topBar}
+        statusBar={statusBar}
         windowKind={context.kind}
         onDropError={reportError}
         onOpenDroppedPath={handleOpenDroppedPath}
