@@ -18,6 +18,7 @@ export const IPC = {
   workspaceAddProject: 'workspace:add-project',
   workspaceRemoveProject: 'workspace:remove-project',
   workspaceSwitch: 'workspace:switch',
+  workspaceFindBinding: 'workspace:find-binding',
   workspaceGetTree: 'workspace:get-tree',
   fileRead: 'file:read',
   fileSave: 'file:save',

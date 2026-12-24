@@ -78,6 +78,8 @@ import type {
   WindowSyncDocumentsResponse,
   WorkspaceAddProjectRequest,
   WorkspaceAddProjectResponse,
+  WorkspaceFindBindingRequest,
+  WorkspaceFindBindingResponse,
   WorkspaceGetTreeRequest,
   WorkspaceGetTreeResponse,
   WorkspaceListProjectsResponse,
@@ -187,6 +189,7 @@ export interface TinyViewerApi {
     addProject(request: WorkspaceAddProjectRequest): Promise<WorkspaceAddProjectResponse>;
     removeProject(request: WorkspaceRemoveProjectRequest): Promise<WorkspaceRemoveProjectResponse>;
     switch(request: WorkspaceSwitchRequest): Promise<WorkspaceSwitchResponse>;
+    findBinding(request: WorkspaceFindBindingRequest): Promise<WorkspaceFindBindingResponse>;
     getTree(request: WorkspaceGetTreeRequest): Promise<WorkspaceGetTreeResponse>;
     onChanged(listener: EventListener<WorkspaceOnChangedEvent>): Unsubscribe;
     onRemoveRequest(listener: EventListener<WorkspaceOnRemoveRequestEvent>): Unsubscribe;

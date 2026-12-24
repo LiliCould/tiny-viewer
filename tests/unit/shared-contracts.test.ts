@@ -64,6 +64,7 @@ describe('shared constants', () => {
         'workspaceAddProject',
         'workspaceRemoveProject',
         'workspaceSwitch',
+        'workspaceFindBinding',
         'workspaceGetTree',
         'fileRead',
         'fileSave',

@@ -348,6 +348,12 @@ describe('openTargetInThisWindow', () => {
     expect(documentStore.getState()).toMatchObject({ docs: {}, tabOrder: [], activeId: null });
     expect(setContext).not.toHaveBeenCalled();
     expect(setTitle).not.toHaveBeenCalled();
+    expect(fake.syncDocuments).toHaveBeenLastCalledWith({
+      filePaths: [],
+      activeFilePath: null,
+      hasLocalDocuments: false,
+      initialState: true,
+    });
   });
 
   it('focuses the existing session when file.read reports FILE_ALREADY_OPEN', async () => {

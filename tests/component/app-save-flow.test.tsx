@@ -119,6 +119,7 @@ function createFakeApi() {
       addProject: vi.fn(async () => PROJECT),
       removeProject: vi.fn(async () => ({ status: 'removed' as const })),
       switch: vi.fn(),
+      findBinding: vi.fn(async () => ({ windowId: null })),
       getTree: vi.fn(async () => []),
       onChanged: vi.fn(() => () => {}),
       onRemoveRequest: vi.fn(() => () => {}),

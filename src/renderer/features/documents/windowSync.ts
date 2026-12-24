@@ -3,10 +3,16 @@ import type { TinyViewerApi } from '../../../shared/types';
 import type { DocumentMeta, DocumentStoreApi } from '../../stores/documentStore';
 import { samePath } from './pathUtils';
 
+export interface SyncWindowDocumentsOverrides {
+  activeFilePath?: string | null;
+  /** 初次打开/恢复处理完成后的最终状态报告；为空也覆盖主进程预占。 */
+  initialState?: boolean;
+}
+
 /** 根据本地文档元数据构造同步到主进程的窗口文档状态。 */
 export function buildWindowDocumentState(
   documentStore: DocumentStoreApi,
-  overrides: { activeFilePath?: string | null } = {},
+  overrides: SyncWindowDocumentsOverrides = {},
 ): WindowSyncDocumentsRequest {
   const state = documentStore.getState();
   const ordered = state.tabOrder
@@ -31,6 +37,7 @@ export function buildWindowDocumentState(
     filePaths,
     activeFilePath,
     hasLocalDocuments: ordered.length > 0,
+    ...(overrides.initialState === undefined ? {} : { initialState: overrides.initialState }),
   };
 }
 
@@ -45,7 +52,7 @@ export interface SyncDocumentsDeps {
  */
 export async function syncWindowDocuments(
   deps: SyncDocumentsDeps,
-  overrides: { activeFilePath?: string | null } = {},
+  overrides: SyncWindowDocumentsOverrides = {},
 ): Promise<void> {
   await deps.api.window.syncDocuments(buildWindowDocumentState(deps.documentStore, overrides));
 }

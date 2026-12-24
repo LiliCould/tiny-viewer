@@ -273,6 +273,11 @@ export function useOpenFlow(deps: OpenFlowDeps): OpenFlow {
         const context = await resolveContext(current);
         if (!context) {
           current.setError?.({ code: 'INVALID_PAYLOAD' });
+          try {
+            await syncWindowDocuments(current, { initialState: true });
+          } catch {
+            // 上下文获取失败时尽力上报初始空状态以释放可能的主进程预占。
+          }
           return;
         }
         // 防御：direct 目标若会替换本地文档且存在未保存内容，仍先走统一未保存守护；

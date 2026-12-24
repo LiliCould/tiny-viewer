@@ -32,6 +32,7 @@ import {
   workspaceGetTreeRequestSchema,
   workspaceListProjectsRequestSchema,
   workspaceRemoveProjectRequestSchema,
+  workspaceFindBindingRequestSchema,
   workspaceSwitchRequestSchema,
   type AppConfirmCloseWindowResponse,
   type DialogMessageRequest,
@@ -364,8 +365,12 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
       request.filePaths.length === 0 &&
       request.activeFilePath === null &&
       !request.hasLocalDocuments;
-    if (isEmptySync && !rendererSyncedWindows.has(sender.windowId)) {
-      // 新窗口可能在渲染层处理缓冲的打开请求前发出挂载期空同步；
+    if (
+      isEmptySync &&
+      request.initialState !== true &&
+      !rendererSyncedWindows.has(sender.windowId)
+    ) {
+      // 新窗口可能在渲染层处理缓冲的打开请求前发出空同步（如重置中间态）；
       // 若主进程已预占文件，忽略这次空同步以免释放预占与注册表绑定。
       const provisioned =
         record.filePaths.length > 0 || services.openFiles.listByWindow(sender.windowId).length > 0;
@@ -374,6 +379,7 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
       }
       rendererSyncedWindows.add(sender.windowId);
     } else {
+      // initialState 显式报告渲染层已完成初始处理（即使为空，如初始打开失败）必须生效。
       rendererSyncedWindows.add(sender.windowId);
     }
     const normalizedFiles: string[] = [];
@@ -494,6 +500,12 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
       return { status: 'removed' as const };
     },
   );
+
+  handle(IPC.workspaceFindBinding, workspaceFindBindingRequestSchema, async (request) => {
+    const normalized = normalizePath(request.workspacePath);
+    const bound = services.windows.findByWorkspace(normalized);
+    return { windowId: bound?.id ?? null };
+  });
 
   handle(IPC.workspaceSwitch, workspaceSwitchRequestSchema, async (request, sender) => {
     const normalized = await services.workspace.validateFolder(request.workspacePath);

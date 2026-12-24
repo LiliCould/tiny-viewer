@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  appendEditorText,
   cleanup,
   clickMenuItem,
   closeWindowByTitle,
@@ -260,6 +261,8 @@ test('switches to an unbound project from the sidebar and loads its workspace tr
     .getByRole('button', { name: 'a.md', exact: true })
     .click();
   await waitForEditor(page);
+  await appendEditorText(page, 'dirty-before-switch');
+  await expect.poll(() => isTabDirty(page, 'a.md')).toBe(true);
 
   // 先让 B 成为独立绑定窗口并关闭，使 B 留在项目列表但未绑定任何窗口。
   await secondInstanceOpen(getElectronExecutablePath(), getAppDir(), path.join(workspaceB, 'b.md'));
@@ -273,7 +276,21 @@ test('switches to an unbound project from the sidebar and loads its workspace tr
   await closeWindowByTitle(app, 'b.md');
   await waitForWindowCount(app, 1);
 
+  // 目标项目未绑定：切换会替换当前内容，必须先弹未保存确认；取消保持原状。
   await sidebar.getByRole('button', { name: '工作区 B', exact: true }).click();
+  const unsaved = page.getByRole('dialog', { name: zhCommon.unsaved.title });
+  await expect(unsaved).toBeVisible();
+  await unsaved.getByRole('button', { name: zhCommon.unsaved.cancel, exact: true }).click();
+  await expect(page.getByRole('dialog', { name: zhCommon.unsaved.title })).toHaveCount(0);
+  await expect(sidebar.getByRole('heading', { name: '工作区 A', exact: true })).toBeVisible();
+  await expect.poll(() => isTabDirty(page, 'a.md')).toBe(true);
+
+  await sidebar.getByRole('button', { name: '工作区 B', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: zhCommon.unsaved.title })).toBeVisible();
+  await page
+    .getByRole('dialog', { name: zhCommon.unsaved.title })
+    .getByRole('button', { name: zhCommon.unsaved.discard, exact: true })
+    .click();
   await expect(sidebar.getByRole('heading', { name: '工作区 B', exact: true })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: '工作区 A', exact: true })).toBeVisible();
   await expect(page.getByRole('tab')).toHaveCount(0);
@@ -296,6 +313,8 @@ test('sidebar switch to a project bound to another window focuses it and keeps c
   const treeA = sidebarA.getByRole('group', { name: zhCommon.workspace.fileTree });
   await treeA.getByRole('button', { name: 'a.md', exact: true }).click();
   await waitForEditor(page);
+  await appendEditorText(page, 'dirty-in-A');
+  await expect.poll(() => isTabDirty(page, 'a.md')).toBe(true);
   await expect(tabByTitle(page, 'a.md')).toHaveAttribute('aria-selected', 'true');
 
   await secondInstanceOpen(getElectronExecutablePath(), getAppDir(), path.join(workspaceB, 'b.md'));
@@ -307,15 +326,17 @@ test('sidebar switch to a project bound to another window focuses it and keeps c
   await waitForEditor(pageB);
   await waitForWindowCount(app, 2);
 
-  // B 已绑定窗口 B；在窗口 A 侧栏点击项目 B 只聚焦窗口 B，不改变 A 的工作区与标签。
+  // B 已绑定窗口 B；在窗口 A 侧栏点击项目 B 只聚焦窗口 B，不弹未保存确认且不改变 A 的工作区/脏标签。
   await focusPageWindow(app, page);
   await expect.poll(() => isPageWindowFocused(app, page)).toBe(true);
   await sidebarA.getByRole('button', { name: '工作区 B', exact: true }).click();
 
   await expect.poll(() => isPageWindowFocused(app, pageB)).toBe(true);
+  await expect(page.getByRole('dialog', { name: zhCommon.unsaved.title })).toHaveCount(0);
   await expect(sidebarA.getByRole('heading', { name: '工作区 A', exact: true })).toBeVisible();
   await expect(tabByTitle(page, 'a.md')).toHaveAttribute('aria-selected', 'true');
-  await expect.poll(() => getEditorText(page)).toBe('# A\n');
+  await expect.poll(() => getEditorText(page)).toBe('# A\ndirty-in-A');
+  await expect.poll(() => isTabDirty(page, 'a.md')).toBe(true);
   const sidebarB = pageB.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel });
   await expect(sidebarB.getByRole('heading', { name: '工作区 B', exact: true })).toBeVisible();
   await expect.poll(() => getWindowCount(app)).toBe(2);

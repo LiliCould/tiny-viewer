@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   appendEditorText,
@@ -27,6 +27,7 @@ import {
   waitForEditor,
   waitForWindowCount,
   zhCommon,
+  zhErrors,
 } from './helpers';
 
 const apps: ElectronApplication[] = [];
@@ -319,6 +320,41 @@ test('closing a window with dirty tabs cancels or discards before closing', asyn
   await pageClosed;
   await waitForAppExit(app);
   expect(readFileSync(path.join(workspace, 'a.md'), 'utf8')).toBe('# A\n');
+});
+
+test('failed initial open releases the provisioned claim so the same file can be reopened', async () => {
+  const workspaceA = createTempWorkspace({ 'a.md': '# A\n' }, { name: '工作区 A' });
+  const badWorkspace = createTempWorkspace(
+    { 'bad.md': { content: Buffer.from([0xff]) } },
+    { name: '坏文件 工作区' },
+  );
+  const badPath = path.join(badWorkspace, 'bad.md');
+  const userDataDir = createTempDir();
+  const { app, page } = await launchApp({ userDataDir, args: [workspaceA] });
+  apps.push(app);
+
+  await secondInstanceOpen(getElectronExecutablePath(), getAppDir(), badPath);
+  await expect(openChoiceDialog(page)).toBeVisible();
+  const windowPromise = app.waitForEvent('window');
+  await openChoiceDialog(page)
+    .getByRole('button', { name: zhCommon.open.newWindow, exact: true })
+    .click();
+  const pageBad = await windowPromise;
+  await waitForWindowCount(app, 2);
+
+  const expectedError = zhErrors.UNSUPPORTED_ENCODING.replace('{{path}}', badPath);
+  await expect(pageBad.getByRole('alert')).toContainText(expectedError);
+  await expect(pageBad.getByRole('tab')).toHaveCount(0);
+
+  // 文件修复后再次打开同一路径：若首次失败的空状态已释放预占，应在该窗口直接重新读取并打开标签。
+  writeFileSync(badPath, '# Recovered\n', 'utf8');
+  await secondInstanceOpen(getElectronExecutablePath(), getAppDir(), badPath);
+  await waitForEditor(pageBad);
+  await expect.poll(() => pageBad.title()).toBe('bad.md');
+  await expect.poll(() => getEditorText(pageBad)).toBe('# Recovered\n');
+  await expect(tabByTitle(pageBad, 'bad.md')).toHaveAttribute('aria-selected', 'true');
+  await expect(pageBad.getByRole('alert')).toHaveCount(0);
+  await expect.poll(() => getWindowCount(app)).toBe(2);
 });
 
 test('single-page mode opens single-file windows, rejects folder open, guards replacement and supports new-window choice', async () => {

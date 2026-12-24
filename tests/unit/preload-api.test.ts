@@ -99,6 +99,14 @@ describe('preload tinyViewer bridge', () => {
       workspacePath: 'C:\\Notes',
     });
 
+    mocks.invoke.mockResolvedValueOnce({ ok: true, data: { windowId: 'window-2' } });
+    await expect(api.workspace.findBinding({ workspacePath: 'C:\\Notes' })).resolves.toEqual({
+      windowId: 'window-2',
+    });
+    expect(mocks.invoke).toHaveBeenLastCalledWith(IPC.workspaceFindBinding, {
+      workspacePath: 'C:\\Notes',
+    });
+
     mocks.invoke.mockResolvedValueOnce({ ok: true, data: { status: 'restored' } });
     await expect(api.app.restoreDraft({ draftId: 'draft-1' })).resolves.toEqual({
       status: 'restored',

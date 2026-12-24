@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
@@ -109,6 +109,7 @@ function createFakeApi() {
       addProject: vi.fn(async () => PROJECT),
       removeProject: vi.fn(async () => ({ status: 'removed' as const })),
       switch: vi.fn(),
+      findBinding: vi.fn(async () => ({ windowId: null })),
       getTree,
       onChanged: vi.fn(() => () => {}),
       onRemoveRequest: (listener) => {
@@ -309,6 +310,79 @@ describe('App open/close command wiring', () => {
     expect(await screen.findByRole('tab', { name: /a\.md/ })).toBeInTheDocument();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       rendererI18n.t('errors:FILE_ALREADY_OPEN', { path: targetPath }),
+    );
+  });
+
+  it('reports explicit empty initial state when initial direct open fails and can reopen afterwards', async () => {
+    const fake = createFakeApi();
+    window.tinyViewer = fake.api;
+    render(<App />);
+    await waitFor(() => {
+      expect(fake.listenerCounts().open).toBe(1);
+    });
+
+    const targetPath = `${WORKSPACE_PATH}\\a.md`;
+    fake.read.mockRejectedValueOnce(
+      createBridgeError({ code: 'UNSUPPORTED_ENCODING', params: { path: targetPath } }),
+    );
+    fake.emitOpen({ target: { kind: 'file', path: targetPath }, mode: 'direct' });
+
+    await waitFor(() => {
+      expect(fake.syncDocuments).toHaveBeenCalledWith({
+        filePaths: [],
+        activeFilePath: null,
+        hasLocalDocuments: false,
+        initialState: true,
+      });
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      rendererI18n.t('errors:UNSUPPORTED_ENCODING', { path: targetPath }),
+    );
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+
+    // 文件修复后再次打开同一路径应正常创建标签并同步非空状态。
+    fake.emitOpen({ target: { kind: 'file', path: targetPath }, mode: 'direct' });
+    expect(await screen.findByRole('tab', { name: /a\.md/ })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(fake.syncDocuments).toHaveBeenCalledWith({
+        filePaths: [targetPath],
+        activeFilePath: targetPath,
+        hasLocalDocuments: true,
+      });
+    });
+  });
+
+  it('does not emit a transient empty sync while replacing documents via current-window open', async () => {
+    const fake = createFakeApi();
+    window.tinyViewer = fake.api;
+    const user = userEvent.setup();
+    render(<App />);
+    await waitFor(() => {
+      expect(fake.listenerCounts().open).toBe(1);
+    });
+
+    const firstPath = `${WORKSPACE_PATH}\\a.md`;
+    const secondPath = `${WORKSPACE_PATH}\\b.md`;
+    fake.openTarget.mockResolvedValueOnce({ status: 'opened-current' });
+    fake.emitOpen({ target: { kind: 'file', path: firstPath }, mode: 'direct' });
+    expect(await screen.findByRole('tab', { name: /a\.md/ })).toBeInTheDocument();
+
+    fake.syncDocuments.mockClear();
+    fake.emitOpen({ target: { kind: 'file', path: secondPath }, mode: 'ask' });
+    const dialog = await screen.findByRole('dialog', { name: '打开目标' });
+    await user.click(
+      within(dialog).getByRole('button', { name: rendererI18n.t('open.currentWindow') }),
+    );
+    expect(await screen.findByRole('tab', { name: /b\.md/ })).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(fake.syncDocuments).toHaveBeenCalledWith(
+        expect.objectContaining({ filePaths: [secondPath], activeFilePath: secondPath }),
+      );
+    });
+    // resetWindowDocuments 触发的中间空状态不得被同步给主进程（会瞬时释放刚预占的目标）。
+    expect(fake.syncDocuments).not.toHaveBeenCalledWith(
+      expect.objectContaining({ filePaths: [], activeFilePath: null }),
     );
   });
 

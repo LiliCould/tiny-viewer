@@ -176,6 +176,8 @@ export const windowSyncDocumentsRequestSchema = z.object({
   filePaths: z.array(nonBlankString),
   activeFilePath: nonBlankString.nullable(),
   hasLocalDocuments: z.boolean(),
+  /** 渲染层完成初次打开/恢复处理后的最终状态报告；为空时也覆盖主进程预占。 */
+  initialState: z.boolean().optional(),
 });
 export type WindowSyncDocumentsRequest = z.infer<typeof windowSyncDocumentsRequestSchema>;
 export const windowSyncDocumentsResponseSchema = z.object({ synced: z.boolean() });
@@ -235,6 +237,15 @@ export const workspaceSwitchRequestSchema = z.object({
 export type WorkspaceSwitchRequest = z.infer<typeof workspaceSwitchRequestSchema>;
 export const workspaceSwitchResponseSchema = WindowContextSchema;
 export type WorkspaceSwitchResponse = z.infer<typeof workspaceSwitchResponseSchema>;
+
+export const workspaceFindBindingRequestSchema = z.object({
+  workspacePath: nonBlankString,
+});
+export type WorkspaceFindBindingRequest = z.infer<typeof workspaceFindBindingRequestSchema>;
+export const workspaceFindBindingResponseSchema = z.object({
+  windowId: nonBlankString.nullable(),
+});
+export type WorkspaceFindBindingResponse = z.infer<typeof workspaceFindBindingResponseSchema>;
 
 export const workspaceGetTreeRequestSchema = z.object({
   workspacePath: nonBlankString,
@@ -456,6 +467,10 @@ export const IPC_SCHEMAS = {
   workspaceSwitch: {
     request: workspaceSwitchRequestSchema,
     response: workspaceSwitchResponseSchema,
+  },
+  workspaceFindBinding: {
+    request: workspaceFindBindingRequestSchema,
+    response: workspaceFindBindingResponseSchema,
   },
   workspaceGetTree: {
     request: workspaceGetTreeRequestSchema,

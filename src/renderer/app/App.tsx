@@ -14,11 +14,9 @@ import { useOpenFlow } from '../features/dialogs/useOpenFlow';
 import { createUnsavedGuard, createWindowCloseHandler } from '../features/dialogs/useUnsavedGuard';
 import {
   closeDocumentInWindow,
-  resetWindowDocuments,
   syncWindowDocuments,
   type DocumentActionDeps,
 } from '../features/documents/documentActions';
-import { samePath } from '../features/documents/pathUtils';
 import { resolveConflict } from '../features/documents/resolveConflict';
 import {
   saveDocument,
@@ -32,6 +30,7 @@ import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { TabBar } from '../features/tabs/TabBar';
 import { WelcomePage } from '../features/welcome/WelcomePage';
 import { useRemoveProject } from '../features/workspace/useRemoveProject';
+import { useSwitchProject } from '../features/workspace/useSwitchProject';
 import { WorkspaceSidebar } from '../features/workspace/WorkspaceSidebar';
 import { useRecoveryDraft } from '../hooks/useRecoveryDraft';
 import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
@@ -293,8 +292,22 @@ function AppContent() {
       store.getState().setError(nextError);
     },
   });
+  const switchFlow = useSwitchProject({
+    api,
+    controller,
+    documentStore,
+    guard,
+    getWindowId: () => store.getState().context?.windowId ?? null,
+    setContext: (nextContext) => {
+      store.getState().setContext(nextContext);
+    },
+    setError: (nextError) => {
+      store.getState().setError(nextError);
+    },
+  });
   const { handleNewUntitled } = openFlow;
   const { confirmRemovalById } = removeFlow;
+  const handleSwitchProject = switchFlow.switchProject;
 
   const handleOpenFolder = useCallback(async (): Promise<void> => {
     store.getState().setError(null);
@@ -363,31 +376,6 @@ function AppContent() {
     [actionDeps, guard, reportError, store],
   );
 
-  const handleSwitchProject = useCallback(
-    async (project: ProjectWithExists): Promise<void> => {
-      store.getState().setError(null);
-      const result = await guard();
-      if (result !== 'proceed') {
-        return;
-      }
-      try {
-        const switched = await api.workspace.switch({ workspacePath: project.path });
-        if (switched.workspacePath === null || !samePath(switched.workspacePath, project.path)) {
-          // 目标工作区已绑定其他窗口：主进程只聚焦该窗口且不修改本窗口状态。
-          store.getState().setContext(switched);
-          return;
-        }
-        resetWindowDocuments(controller, documentStore);
-        await syncWindowDocuments(actionDeps);
-        const nextContext = await api.window.getContext();
-        store.getState().setContext(nextContext);
-      } catch (caught) {
-        reportError(caught);
-      }
-    },
-    [actionDeps, api, controller, documentStore, guard, reportError, store],
-  );
-
   const handleSettingsUpdate = useCallback(
     async (patch: Partial<Settings>): Promise<void> => {
       const updated = await api.config.update(patch);
@@ -426,6 +414,10 @@ function AppContent() {
       return;
     }
     const sync = (): void => {
+      if (documentStore.getState().tabOrder.length === 0) {
+        // 空状态同步由显式操作路径负责；跳过 reset 中间态，避免瞬时释放主进程预占目标。
+        return;
+      }
       void syncWindowDocuments(actionDeps).catch(reportError);
     };
     // 仅在真实文档状态变化时同步；挂载期不发送空同步，避免覆盖主进程预占的打开目标。

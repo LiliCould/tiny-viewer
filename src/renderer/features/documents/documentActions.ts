@@ -3,7 +3,11 @@ import type { OpenTarget, TinyViewerApi, WindowContext } from '../../../shared/t
 import type { DocumentStoreApi } from '../../stores/documentStore';
 import { baseName, isPathWithin, parentFolder, samePath } from './pathUtils';
 import { saveDocument, type SaveDocumentOptions } from './saveDocument';
-import { buildWindowDocumentState, syncWindowDocuments } from './windowSync';
+import {
+  buildWindowDocumentState,
+  syncWindowDocuments,
+  type SyncWindowDocumentsOverrides,
+} from './windowSync';
 
 export { buildWindowDocumentState, syncWindowDocuments };
 
@@ -53,7 +57,7 @@ function createDocumentId(): string {
 
 async function trySyncWindowDocuments(
   deps: DocumentActionDeps,
-  overrides: { activeFilePath?: string | null } = {},
+  overrides: SyncWindowDocumentsOverrides = {},
 ): Promise<void> {
   try {
     await syncWindowDocuments(deps, overrides);
@@ -224,7 +228,8 @@ export async function openTargetInThisWindow(
     await trySyncWindowDocuments(deps);
     return { status: 'opened', docId };
   } catch (caught) {
-    await trySyncWindowDocuments(deps);
+    // 初始打开失败时也必须把空状态作为最终报告同步给主进程，释放服务端预占。
+    await trySyncWindowDocuments(deps, { initialState: true });
     const appError = decodeTinyViewerError(caught);
     if (appError.code === 'FILE_ALREADY_OPEN') {
       try {

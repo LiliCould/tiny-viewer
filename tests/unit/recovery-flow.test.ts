@@ -431,5 +431,11 @@ describe('restoreDraftInWindow', () => {
       error: { code: 'RECOVERY_INVALID' },
     });
     expect(harness.documentStore.getState().tabOrder).toEqual([]);
+    expect(harness.syncDocuments).toHaveBeenCalledWith({
+      filePaths: [],
+      activeFilePath: null,
+      hasLocalDocuments: false,
+      initialState: true,
+    });
   });
 });

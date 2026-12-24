@@ -1449,6 +1449,25 @@ describe('registerIpcHandlers', () => {
         filePath: openFile,
       });
 
+      expect(
+        expectOk<{ windowId: string | null }>(
+          await harness.invoke(IPC.workspaceFindBinding, 831, { workspacePath: otherDir }),
+        ),
+      ).toEqual({ windowId: 'win-b' });
+      expect(
+        expectOk<{ windowId: string | null }>(
+          await harness.invoke(IPC.workspaceFindBinding, 831, { workspacePath: workspaceDir }),
+        ),
+      ).toEqual({ windowId: 'win-a' });
+      expect(
+        expectOk<{ windowId: string | null }>(
+          await harness.invoke(IPC.workspaceFindBinding, 831, {
+            workspacePath: path.join(tempDir, 'unbound-workspace'),
+          }),
+        ),
+      ).toEqual({ windowId: null });
+      expect(harness.services.windows.focusedId).toBeNull();
+
       const response = expectOk<WindowContext>(
         await harness.invoke(IPC.workspaceSwitch, 831, { workspacePath: otherDir }),
       );
@@ -1581,6 +1600,74 @@ describe('registerIpcHandlers', () => {
         hasLocalDocuments: false,
       });
       expect(harness.services.openFiles.isPathOpen(activeFile)).toBe(false);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('releases a server-provisioned claim when renderer explicitly reports an empty initial state', async () => {
+    const harness = createHarness();
+    try {
+      harness.addWindow(
+        'provisioned-failed',
+        {
+          kind: 'single-file',
+          workspacePath: null,
+          filePath: activeFile,
+          allowedRoots: [workspaceDir],
+          filePaths: [activeFile],
+        },
+        842,
+      );
+      harness.services.openFiles.claim({
+        windowId: 'provisioned-failed',
+        tabId: 'tab-active',
+        filePath: activeFile,
+      });
+
+      // 重置中间态等非显式空同步仍被忽略，不能提前释放预占。
+      const incidentalEmpty = await harness.invoke(IPC.windowSyncDocuments, 842, {
+        filePaths: [],
+        activeFilePath: null,
+        hasLocalDocuments: false,
+      });
+      expect(expectOk(incidentalEmpty)).toEqual({ synced: true });
+      expect(harness.services.openFiles.findByFile(activeFile)?.windowId).toBe(
+        'provisioned-failed',
+      );
+
+      // 初始打开失败后渲染层显式上报空状态，必须释放注册表绑定与 openFiles 占用。
+      const failedInitialReport = await harness.invoke(IPC.windowSyncDocuments, 842, {
+        filePaths: [],
+        activeFilePath: null,
+        hasLocalDocuments: false,
+        initialState: true,
+      });
+      expect(expectOk(failedInitialReport)).toEqual({ synced: true });
+      expect(harness.services.windows.get('provisioned-failed')).toMatchObject({
+        filePaths: [],
+        activeFilePath: null,
+        hasLocalDocuments: false,
+      });
+      expect(harness.services.openFiles.isPathOpen(activeFile)).toBe(false);
+
+      // 占用释放后同一文件可被重新打开并重新登记占用与版本读取。
+      const reopened = await harness.invoke<{ text: string }>(IPC.fileRead, 842, {
+        filePath: activeFile,
+      });
+      expect(expectOk(reopened).text).toBe('active-original');
+      expect(harness.services.openFiles.findByFile(activeFile)?.windowId).toBe(
+        'provisioned-failed',
+      );
+      const resync = await harness.invoke(IPC.windowSyncDocuments, 842, {
+        filePaths: [activeFile],
+        activeFilePath: activeFile,
+        hasLocalDocuments: true,
+      });
+      expect(expectOk(resync)).toEqual({ synced: true });
+      expect(harness.services.windows.get('provisioned-failed')?.filePaths).toEqual([
+        normalizePath(activeFile),
+      ]);
     } finally {
       harness.dispose();
     }

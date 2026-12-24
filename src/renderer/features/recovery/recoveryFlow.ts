@@ -168,6 +168,18 @@ export async function restoreDraftInWindow(
     });
     return { status: 'restored', docId: meta.id };
   } catch (caught) {
+    try {
+      // 恢复失败时仍上报当前真实状态（通常为空），避免服务端预占的文件永久残留。
+      await syncWindowDocuments(
+        {
+          api: { window: deps.api.window },
+          documentStore: deps.documentStore,
+        },
+        { initialState: true },
+      );
+    } catch {
+      // 同步失败不覆盖原始恢复错误。
+    }
     return { status: 'failed', error: decodeTinyViewerError(caught).toPayload() };
   }
 }

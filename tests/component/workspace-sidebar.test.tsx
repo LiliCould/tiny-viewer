@@ -122,6 +122,7 @@ function createFakeApi(options: { context?: WindowContext; tree?: FileTreeNode[]
     filePath: null,
     allowedRoots: ['D:\\Archive'],
   }));
+  const findBinding = vi.fn(async (): Promise<{ windowId: string | null }> => ({ windowId: null }));
   const onWorkspaceChanged = vi.fn(
     (listener: (payload: WorkspaceOnChangedEvent) => void): (() => void) => {
       workspaceSubscription.listeners.add(listener);
@@ -165,6 +166,7 @@ function createFakeApi(options: { context?: WindowContext; tree?: FileTreeNode[]
       addProject,
       removeProject: vi.fn(async () => ({ status: 'removed' as const })),
       switch: switchWorkspace,
+      findBinding,
       getTree,
       onChanged: onWorkspaceChanged,
       onRemoveRequest: vi.fn(() => () => {}),
@@ -200,6 +202,7 @@ function createFakeApi(options: { context?: WindowContext; tree?: FileTreeNode[]
     openTarget,
     message,
     switchWorkspace,
+    findBinding,
     onWorkspaceChanged,
     getDroppedPath,
   };
@@ -448,6 +451,7 @@ describe('App workspace sidebar integration', () => {
 
   it('does not reset or sync the current window when switch targets an already bound workspace', async () => {
     const fake = createFakeApi();
+    fake.findBinding.mockResolvedValueOnce({ windowId: 'window-2' });
     fake.switchWorkspace.mockResolvedValueOnce({
       windowId: 'window-1',
       kind: 'workspace',
@@ -462,6 +466,7 @@ describe('App workspace sidebar integration', () => {
     await screen.findByRole('button', { name: 'readme.md' });
     await user.click(await screen.findByRole('button', { name: /^归档/ }));
     await waitFor(() => {
+      expect(fake.findBinding).toHaveBeenCalledWith({ workspacePath: 'D:\\Archive' });
       expect(fake.switchWorkspace).toHaveBeenCalledWith({ workspacePath: 'D:\\Archive' });
     });
     expect(fake.api.window.syncDocuments).not.toHaveBeenCalled();
