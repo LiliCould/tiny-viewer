@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IPC, IPC_EVENTS } from '../../src/shared/constants/ipc';
+import { AppError, decodeTinyViewerError } from '../../src/shared/errors';
 import type { TinyViewerApi } from '../../src/shared/types';
 
 const mocks = vi.hoisted(() => ({
@@ -30,6 +31,23 @@ function getExposedApi(): TinyViewerApi {
   expect(exposedCall).toBeDefined();
   expect(exposedName).toBe('tinyViewer');
   return exposedApi as TinyViewerApi;
+}
+
+/**
+ * Emulate Electron's contextBridge copy semantics: rejected Error values lose
+ * custom prototypes and properties, preserving only message/stack.
+ */
+function copyAcrossContextBridge(error: unknown): Error {
+  return new Error(error instanceof Error ? error.message : String(error));
+}
+
+async function captureBridgeRejection(promise: Promise<unknown>): Promise<Error> {
+  try {
+    await promise;
+  } catch (error) {
+    return copyAcrossContextBridge(error);
+  }
+  throw new Error('Expected promise to reject');
 }
 
 describe('preload tinyViewer bridge', () => {
@@ -79,14 +97,14 @@ describe('preload tinyViewer bridge', () => {
     });
   });
 
-  it('throws an error carrying the ErrorPayload on failed invoke envelopes', async () => {
+  it('carries ErrorPayload across contextBridge Error copies', async () => {
     const api = getExposedApi();
     mocks.invoke.mockResolvedValueOnce({
       ok: false,
       error: { code: 'SAVE_FAILED', params: { path: 'C:\\Notes\\a.md' } },
     });
 
-    await expect(
+    const bridgeCopy = await captureBridgeRejection(
       api.file.save({
         filePath: 'C:\\Notes\\a.md',
         text: 'hello',
@@ -94,17 +112,40 @@ describe('preload tinyViewer bridge', () => {
         eol: 'lf',
         baseline: { exists: false },
       }),
-    ).rejects.toMatchObject({
+    );
+    expect(bridgeCopy).toBeInstanceOf(Error);
+    expect(Reflect.get(bridgeCopy, 'code')).toBeUndefined();
+    expect(Reflect.get(bridgeCopy, 'params')).toBeUndefined();
+
+    const restored = decodeTinyViewerError(bridgeCopy);
+    expect(restored).toBeInstanceOf(AppError);
+    expect(restored).toMatchObject({
       code: 'SAVE_FAILED',
       params: { path: 'C:\\Notes\\a.md' },
     });
   });
 
-  it('maps malformed responses to UNKNOWN_ERROR', async () => {
+  it('maps malformed responses and invalid error payloads to UNKNOWN_ERROR', async () => {
     const api = getExposedApi();
     mocks.invoke.mockResolvedValueOnce({ nope: true });
 
-    await expect(api.config.get()).rejects.toMatchObject({ code: 'UNKNOWN_ERROR' });
+    const malformed = decodeTinyViewerError(await captureBridgeRejection(api.config.get()));
+    expect(malformed).toBeInstanceOf(AppError);
+    expect(malformed).toMatchObject({ code: 'UNKNOWN_ERROR' });
+
+    mocks.invoke.mockResolvedValueOnce({ ok: false, error: { code: 'NOT_A_REAL_CODE' } });
+    const invalidError = decodeTinyViewerError(await captureBridgeRejection(api.app.getInfo()));
+    expect(invalidError).toMatchObject({ code: 'UNKNOWN_ERROR' });
+  });
+
+  it('normalizes rejected ipcRenderer.invoke calls to UNKNOWN_ERROR', async () => {
+    const api = getExposedApi();
+    mocks.invoke.mockRejectedValueOnce(new Error('channel unavailable'));
+
+    const bridgeCopy = await captureBridgeRejection(api.window.getContext());
+    const restored = decodeTinyViewerError(bridgeCopy);
+    expect(restored).toBeInstanceOf(AppError);
+    expect(restored).toMatchObject({ code: 'UNKNOWN_ERROR' });
   });
 
   it('subscribes to events and returns an unsubscribe function', () => {

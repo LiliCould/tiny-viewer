@@ -5,6 +5,7 @@ import {
   type ErrorParams,
   type ErrorPayload,
 } from './constants/errors';
+import { decodeErrorPayload } from './ipc-error';
 
 export { ERROR_CODES };
 export type { ErrorCode, ErrorParams, ErrorPayload };
@@ -63,4 +64,22 @@ export class AppError extends Error {
       ? { code: this.code }
       : { code: this.code, params: this.params };
   }
+}
+
+/**
+ * Decode an error thrown across contextBridge into a structured AppError.
+ * Bridge-copied errors are plain Error values whose message embeds the JSON
+ * payload; anything unrecognized maps to UNKNOWN_ERROR with the cause kept.
+ */
+export function decodeTinyViewerError(error: unknown): AppError {
+  if (error instanceof AppError) {
+    return error;
+  }
+  if (error instanceof Error) {
+    const payload = decodeErrorPayload(error.message);
+    if (payload) {
+      return new AppError(payload.code, payload.params, error);
+    }
+  }
+  return new AppError('UNKNOWN_ERROR', undefined, error);
 }

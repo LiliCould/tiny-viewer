@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { pathToFileURL } from 'node:url';
 import {
   createWindowManager,
+  resolveRendererEntry,
   type BrowserWindowLike,
   type WebContentsLike,
   type WillNavigateEventLike,
@@ -13,6 +13,7 @@ import type {
 } from '../../src/main/window/csp';
 import { WindowRegistry } from '../../src/main/window/registry';
 import { AppError } from '../../src/shared/errors';
+import { DEV_SERVER_URL_ENV } from '../../src/shared/constants/dev';
 import { IPC_EVENTS } from '../../src/shared/constants/ipc';
 import type { WindowContext } from '../../src/shared/types';
 
@@ -86,7 +87,16 @@ class FakeWindow implements BrowserWindowLike {
   }
 }
 
-function createHarness(entryUrl = pathToFileURL('C:\\app\\renderer\\index.html').href) {
+const builtEntryUrl = resolveRendererEntry({ env: {}, isPackaged: true }).url;
+
+interface HarnessOptions {
+  /** `null` omits entryUrl so the manager resolves it from options/env. */
+  entryUrl?: string | null;
+  isDev?: boolean;
+  isPackaged?: boolean;
+}
+
+function createHarnessWith(options: HarnessOptions = {}) {
   const registry = new WindowRegistry();
   const createdWindows: FakeWindow[] = [];
   const loadUrl = vi.fn(async () => undefined);
@@ -101,10 +111,19 @@ function createHarness(entryUrl = pathToFileURL('C:\\app\\renderer\\index.html')
     registry,
     preloadPath: 'C:\\app\\out\\preload\\index.cjs',
     loadUrl,
-    entryUrl,
     onWindowClosed,
+    ...(options.entryUrl === null || options.entryUrl === undefined
+      ? {}
+      : { entryUrl: options.entryUrl }),
+    ...(options.isDev === undefined ? {} : { isDev: options.isDev }),
+    ...(options.isPackaged === undefined ? {} : { isPackaged: options.isPackaged }),
   });
+  const entryUrl = options.entryUrl ?? builtEntryUrl;
   return { manager, registry, createdWindows, loadUrl, createWindow, onWindowClosed, entryUrl };
+}
+
+function createHarness(entryUrl: string = builtEntryUrl) {
+  return createHarnessWith({ entryUrl });
 }
 
 const workspaceContext: Omit<WindowContext, 'windowId'> = {
@@ -275,5 +294,190 @@ describe('createWindowManager', () => {
     harness.manager.close(context.windowId);
     expect(harness.createdWindows[0].close).toHaveBeenCalled();
     expect(harness.registry.get(context.windowId)).toBeUndefined();
+  });
+
+  it('preserves background tabs when switching the active file in a workspace window', () => {
+    const harness = createHarness();
+    const context = harness.manager.create({
+      kind: 'workspace',
+      workspacePath: null,
+      filePath: null,
+      allowedRoots: ['C:\\Notes'],
+    });
+
+    const first = harness.manager.updateContext(context.windowId, { filePath: 'C:\\Notes\\a.md' });
+    expect(first.filePath).toBe('C:\\Notes\\a.md');
+
+    const second = harness.manager.updateContext(context.windowId, { filePath: 'C:\\Notes\\b.md' });
+    expect(second.filePath).toBe('C:\\Notes\\b.md');
+    expect(harness.registry.get(context.windowId)?.filePaths).toEqual([
+      'C:\\Notes\\b.md',
+      'C:\\Notes\\a.md',
+    ]);
+    expect(harness.registry.findByFile('c:/notes/A.MD')?.id).toBe(context.windowId);
+
+    const switched = harness.manager.updateContext(context.windowId, {
+      filePath: 'C:\\Notes\\a.md',
+    });
+    expect(switched.filePath).toBe('C:\\Notes\\a.md');
+    expect(harness.registry.get(context.windowId)?.filePaths).toEqual([
+      'C:\\Notes\\a.md',
+      'C:\\Notes\\b.md',
+    ]);
+
+    const synced = harness.manager.setOpenFiles(context.windowId, [
+      'C:\\Notes\\b.md',
+      'C:\\Notes\\c.md',
+    ]);
+    expect(synced.filePath).toBe('C:\\Notes\\b.md');
+    expect(harness.registry.get(context.windowId)?.filePaths).toEqual([
+      'C:\\Notes\\b.md',
+      'C:\\Notes\\c.md',
+    ]);
+    expect(harness.registry.findByFile('C:\\Notes\\a.md')).toBeUndefined();
+
+    const added = harness.manager.addOpenFile(context.windowId, 'C:\\Notes\\d.md');
+    expect(added.filePath).toBe('C:\\Notes\\b.md');
+    expect(harness.registry.get(context.windowId)?.filePaths).toEqual([
+      'C:\\Notes\\b.md',
+      'C:\\Notes\\c.md',
+      'C:\\Notes\\d.md',
+    ]);
+
+    const removed = harness.manager.removeOpenFile(context.windowId, 'c:\\notes\\C.MD');
+    expect(removed.filePath).toBe('C:\\Notes\\b.md');
+    expect(harness.registry.get(context.windowId)?.filePaths).toEqual([
+      'C:\\Notes\\b.md',
+      'C:\\Notes\\d.md',
+    ]);
+  });
+
+  it('keeps single-file windows limited to one file when its context updates', () => {
+    const harness = createHarness();
+    const context = harness.manager.create({
+      kind: 'single-file',
+      workspacePath: null,
+      filePath: 'C:\\Notes\\a.md',
+      allowedRoots: ['C:\\Notes'],
+    });
+
+    const replaced = harness.manager.updateContext(context.windowId, {
+      filePath: 'C:\\Notes\\b.md',
+    });
+    expect(replaced.filePath).toBe('C:\\Notes\\b.md');
+    expect(harness.registry.get(context.windowId)?.filePaths).toEqual(['C:\\Notes\\b.md']);
+    expect(() => harness.manager.addOpenFile(context.windowId, 'C:\\Notes\\c.md')).toThrowError(
+      AppError,
+    );
+  });
+
+  it('resolves trusted dev URLs only when development is allowed', () => {
+    expect(
+      resolveRendererEntry({
+        env: { [DEV_SERVER_URL_ENV]: 'http://localhost:5173' },
+        isPackaged: true,
+      }),
+    ).toEqual({ url: builtEntryUrl, isDev: false });
+    expect(
+      resolveRendererEntry({
+        env: { [DEV_SERVER_URL_ENV]: 'http://localhost:5173' },
+        isPackaged: false,
+      }),
+    ).toEqual({ url: 'http://localhost:5173', isDev: true });
+    expect(
+      resolveRendererEntry({
+        env: { [DEV_SERVER_URL_ENV]: 'https://evil.example' },
+        isPackaged: false,
+      }),
+    ).toEqual({ url: builtEntryUrl, isDev: false });
+    expect(
+      resolveRendererEntry({
+        env: { [DEV_SERVER_URL_ENV]: 'http://localhost:5173' },
+        isPackaged: false,
+        isDev: false,
+      }),
+    ).toEqual({ url: builtEntryUrl, isDev: false });
+    expect(resolveRendererEntry({ env: {}, isPackaged: false, isDev: true })).toEqual({
+      url: builtEntryUrl,
+      isDev: true,
+    });
+  });
+
+  it('ignores dev server env in packaged builds and rejects untrusted explicit entry URLs', async () => {
+    const original = process.env[DEV_SERVER_URL_ENV];
+    process.env[DEV_SERVER_URL_ENV] = 'https://evil.example/app';
+    try {
+      const production = createHarnessWith({ entryUrl: null, isPackaged: true });
+      production.manager.create(workspaceContext);
+      await Promise.resolve();
+      expect(production.loadUrl).toHaveBeenCalledWith(expect.anything(), builtEntryUrl);
+
+      const nonPackagedInvalidEnv = createHarnessWith({ entryUrl: null, isPackaged: false });
+      nonPackagedInvalidEnv.manager.create(workspaceContext);
+      await Promise.resolve();
+      expect(nonPackagedInvalidEnv.loadUrl).toHaveBeenCalledWith(expect.anything(), builtEntryUrl);
+
+      expect(() => createHarnessWith({ entryUrl: 'https://evil.example/app' })).toThrowError(
+        AppError,
+      );
+    } finally {
+      if (original === undefined) {
+        delete process.env[DEV_SERVER_URL_ENV];
+      } else {
+        process.env[DEV_SERVER_URL_ENV] = original;
+      }
+    }
+  });
+
+  it('loads the trusted loopback dev URL in development and honors isDev overrides', async () => {
+    const original = process.env[DEV_SERVER_URL_ENV];
+    process.env[DEV_SERVER_URL_ENV] = 'http://localhost:5173';
+    try {
+      const dev = createHarnessWith({ entryUrl: null, isPackaged: false });
+      dev.manager.create(workspaceContext);
+      await Promise.resolve();
+      expect(dev.loadUrl).toHaveBeenCalledWith(expect.anything(), 'http://localhost:5173');
+
+      const productionOverride = createHarnessWith({
+        entryUrl: null,
+        isPackaged: false,
+        isDev: false,
+      });
+      productionOverride.manager.create(workspaceContext);
+      await Promise.resolve();
+      expect(productionOverride.loadUrl).toHaveBeenCalledWith(expect.anything(), builtEntryUrl);
+
+      const forcedDevWithoutEnv = createHarnessWith({
+        entryUrl: null,
+        isPackaged: true,
+        isDev: true,
+      });
+      forcedDevWithoutEnv.manager.create(workspaceContext);
+      await Promise.resolve();
+      expect(forcedDevWithoutEnv.loadUrl).toHaveBeenCalledWith(expect.anything(), builtEntryUrl);
+    } finally {
+      if (original === undefined) {
+        delete process.env[DEV_SERVER_URL_ENV];
+      } else {
+        process.env[DEV_SERVER_URL_ENV] = original;
+      }
+    }
+  });
+
+  it('uses dev CSP when isDev is explicitly enabled without entryUrl', async () => {
+    const dev = createHarnessWith({ entryUrl: null, isPackaged: false, isDev: true });
+    dev.manager.create(workspaceContext);
+    await Promise.resolve();
+
+    const headersListener = dev.createdWindows[0].webContents.headersListener;
+    expect(headersListener).not.toBeNull();
+    const callback = vi.fn();
+    headersListener?.({ responseHeaders: { 'X-Test': ['1'] } }, callback);
+    expect(callback).toHaveBeenCalledWith({
+      responseHeaders: expect.objectContaining({
+        'X-Test': ['1'],
+        'Content-Security-Policy': [expect.stringContaining('http://localhost:5173')],
+      }),
+    });
   });
 });

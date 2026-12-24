@@ -1,11 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
-import {
-  ERROR_CODES,
-  type ErrorCode,
-  type ErrorParams,
-  type ErrorPayload,
-} from '../shared/constants/errors';
 import { IPC, IPC_EVENTS, type IpcChannel, type IpcEventChannel } from '../shared/constants/ipc';
+import { createBridgeError, parseErrorPayload } from '../shared/ipc-error';
 import type {
   AppConfirmCloseWindowRequest,
   AppConfirmCloseWindowResponse,
@@ -68,59 +63,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function isErrorCode(value: unknown): value is ErrorCode {
-  return typeof value === 'string' && (ERROR_CODES as readonly string[]).includes(value);
-}
-
-function parseErrorPayload(value: unknown): ErrorPayload | null {
-  if (!isRecord(value) || !isErrorCode(value['code'])) {
-    return null;
-  }
-  const params = value['params'];
-  if (params === undefined) {
-    return { code: value['code'] };
-  }
-  if (!isRecord(params)) {
-    return null;
-  }
-  const validatedParams: ErrorParams = {};
-  for (const [key, paramValue] of Object.entries(params)) {
-    if (typeof paramValue !== 'string' && typeof paramValue !== 'number') {
-      return null;
-    }
-    validatedParams[key] = paramValue;
-  }
-  return { code: value['code'], params: validatedParams };
-}
-
-/** Error thrown by the preload bridge, carrying the structured ErrorPayload. */
-export class TinyViewerIpcError extends Error {
-  readonly code: ErrorCode;
-  readonly params?: ErrorParams;
-  readonly payload: ErrorPayload;
-
-  constructor(payload: ErrorPayload) {
-    super(payload.code);
-    this.name = 'TinyViewerIpcError';
-    this.code = payload.code;
-    this.params = payload.params;
-    this.payload = payload;
-  }
-
-  toPayload(): ErrorPayload {
-    return this.payload;
-  }
-}
-
 /**
  * Invoke a main-process handler and unwrap the shared result envelope.
- * Failures reject with a TinyViewerIpcError carrying the structured payload.
+ * Failures throw a plain Error whose message embeds the structured payload so
+ * it survives contextBridge copying; the renderer restores it with
+ * decodeTinyViewerError. Transport-level rejections map to UNKNOWN_ERROR.
  */
 async function invoke<T>(channel: IpcChannel, payload?: unknown): Promise<T> {
-  const response: unknown =
-    payload === undefined
-      ? await ipcRenderer.invoke(channel)
-      : await ipcRenderer.invoke(channel, payload);
+  let response: unknown;
+  try {
+    response =
+      payload === undefined
+        ? await ipcRenderer.invoke(channel)
+        : await ipcRenderer.invoke(channel, payload);
+  } catch {
+    throw createBridgeError({ code: 'UNKNOWN_ERROR' });
+  }
 
   if (isRecord(response) && response['ok'] === true && 'data' in response) {
     return response['data'] as T;
@@ -128,10 +86,10 @@ async function invoke<T>(channel: IpcChannel, payload?: unknown): Promise<T> {
   if (isRecord(response) && response['ok'] === false) {
     const errorPayload = parseErrorPayload(response['error']);
     if (errorPayload) {
-      throw new TinyViewerIpcError(errorPayload);
+      throw createBridgeError(errorPayload);
     }
   }
-  throw new TinyViewerIpcError({ code: 'UNKNOWN_ERROR' });
+  throw createBridgeError({ code: 'UNKNOWN_ERROR' });
 }
 
 /** Subscribe to a main-to-renderer event and return an unsubscribe function. */

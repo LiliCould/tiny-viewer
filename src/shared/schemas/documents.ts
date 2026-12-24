@@ -36,13 +36,7 @@ export const WindowContextSchema = z
     allowedRoots: z.array(nonBlankString),
   })
   .superRefine((value, ctx) => {
-    if (value.kind === 'workspace' && value.workspacePath === null) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['workspacePath'],
-        message: 'workspacePath is required for workspace windows',
-      });
-    }
+    // Workspace windows may be on the welcome page (workspacePath === null).
     if (value.kind === 'single-file' && value.workspacePath !== null) {
       ctx.addIssue({
         code: 'custom',

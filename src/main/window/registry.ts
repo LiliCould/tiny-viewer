@@ -14,7 +14,9 @@ const nonBlankString = z
 /**
  * Runtime invariants for registry records:
  * - workspace windows may have a null workspacePath (welcome page) and any
- *   number of opened tab files;
+ *   number of opened tab files, ordered with the active file first. Window
+ *   managers keep this list in sync through updateContext/setOpenFiles/
+ *   addOpenFile/removeOpenFile for the OpenCoordinator;
  * - single-file windows never bind a workspace and hold at most one file.
  */
 export const WindowRecordSchema = z

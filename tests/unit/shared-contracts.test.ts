@@ -9,7 +9,9 @@ import {
   ERROR_CODES,
   ERROR_MESSAGE_KEYS,
   ErrorPayloadSchema,
+  decodeTinyViewerError,
 } from '../../src/shared/errors';
+import { encodeErrorPayload } from '../../src/shared/ipc-error';
 import {
   IPC_EVENT_SCHEMAS,
   IPC_SCHEMAS,
@@ -18,6 +20,8 @@ import {
   fileSaveResponseSchema,
   ipcResultSchema,
   recoveryWriteDraftRequestSchema,
+  windowGetContextResponseSchema,
+  windowOnContextChangedEventSchema,
 } from '../../src/shared/schemas/ipc';
 import { ProjectSchema, WindowContextSchema } from '../../src/shared/schemas/documents';
 import { SettingsSchema } from '../../src/shared/schemas/config';
@@ -170,6 +174,30 @@ describe('error contracts', () => {
       params: { path: 'C:\\docs\\a.md' },
     });
   });
+
+  it('restores structured errors from bridge-safe plain Error copies', () => {
+    const encoded = encodeErrorPayload({
+      code: 'FILE_NOT_FOUND',
+      params: { path: 'C:\\docs\\a.md' },
+    });
+    // contextBridge copies Error values with message/stack only; simulate both
+    // a bare copy and Electron wrapping the message with a remote-method prefix.
+    const bareCopy = new Error(encoded);
+    const prefixedCopy = new Error(`Error invoking remote method: ${encoded}`);
+
+    for (const copy of [bareCopy, prefixedCopy]) {
+      const restored = decodeTinyViewerError(copy);
+      expect(restored).toBeInstanceOf(AppError);
+      expect(restored).toMatchObject({
+        code: 'FILE_NOT_FOUND',
+        params: { path: 'C:\\docs\\a.md' },
+      });
+    }
+
+    expect(decodeTinyViewerError(new Error('plain transport failure'))).toMatchObject({
+      code: 'UNKNOWN_ERROR',
+    });
+  });
 });
 
 describe('window context and domain schemas', () => {
@@ -195,16 +223,26 @@ describe('window context and domain schemas', () => {
     ).toBe(true);
   });
 
-  it('rejects a workspace window without workspacePath', () => {
+  it('accepts welcome workspace windows while still rejecting malformed bindings', () => {
+    const welcome = {
+      windowId: 'window-1',
+      kind: 'workspace',
+      workspacePath: null,
+      filePath: null,
+      allowedRoots: [],
+    };
+    expect(WindowContextSchema.safeParse(welcome).success).toBe(true);
+    expect(windowGetContextResponseSchema.safeParse(welcome).success).toBe(true);
+    expect(windowOnContextChangedEventSchema.safeParse(welcome).success).toBe(true);
     expect(
       WindowContextSchema.safeParse({
-        windowId: 'window-1',
+        windowId: 'window-3',
         kind: 'workspace',
         workspacePath: null,
-        filePath: null,
-        allowedRoots: [],
+        filePath: 'C:\\notes\\a.md',
+        allowedRoots: ['C:\\notes'],
       }).success,
-    ).toBe(false);
+    ).toBe(true);
 
     expect(
       WindowContextSchema.safeParse({

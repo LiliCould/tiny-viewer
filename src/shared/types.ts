@@ -110,8 +110,9 @@ export type { AppInfo, DialogPickResult, SaveOutcome, VersionCheck };
 /**
  * Main-process window registry record.
  * Workspace windows can be on the welcome page (`workspacePath === null`), and
- * carry their open tab files in `filePaths`. Single-file windows never bind a
- * workspace and hold at most one file.
+ * carry their open tab files in `filePaths` ordered with the active file first
+ * (`filePaths[0]`), matching `WindowContext.filePath`. Single-file windows
+ * never bind a workspace and hold at most one file.
  */
 export interface WindowRecord {
   id: string;
