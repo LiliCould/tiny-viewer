@@ -25,6 +25,7 @@ import {
   recoveryListRequestSchema,
   recoveryLoadRequestSchema,
   recoveryWriteDraftRequestSchema,
+  themeExportCssRequestSchema,
   windowCloseRequestSchema,
   windowGetContextRequestSchema,
   windowSyncDocumentsRequestSchema,
@@ -43,6 +44,8 @@ import {
   type DialogOpenFolderResponse,
   type DialogSaveFileRequest,
   type DialogSaveFileResponse,
+  type ThemeExportCssRequest,
+  type ThemeExportCssResponse,
   type WindowCloseResponse,
 } from '../../shared/schemas/ipc';
 import type { RecoveryDraft } from '../../shared/schemas/recovery';
@@ -70,6 +73,7 @@ export interface IpcDialogPort {
   openFile(request: DialogOpenFileRequest): Promise<DialogOpenFileResponse>;
   saveFile(request: DialogSaveFileRequest): Promise<DialogSaveFileResponse>;
   message(request: DialogMessageRequest): Promise<DialogMessageResponse>;
+  exportCss(request: ThemeExportCssRequest): Promise<ThemeExportCssResponse>;
 }
 
 /** 窗口关闭拦截端口（由主进程管理真实 BrowserWindow 关闭）。 */
@@ -750,6 +754,12 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
 
   handle(IPC.dialogMessage, dialogMessageRequestSchema, async (request) =>
     deps.dialogs.message(request),
+  );
+
+  /* ----------------------------- theme ----------------------------- */
+
+  handle(IPC.themeExportCss, themeExportCssRequestSchema, async (request) =>
+    deps.dialogs.exportCss(request),
   );
 
   /* ---------------------------- recovery --------------------------- */

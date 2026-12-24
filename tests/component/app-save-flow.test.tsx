@@ -140,6 +140,7 @@ function createFakeApi() {
       saveFile,
       message,
     },
+    theme: { exportCss: vi.fn(async () => ({ canceled: true as const })) },
     recovery: {
       list: vi.fn(async () => []),
       load: vi.fn(),

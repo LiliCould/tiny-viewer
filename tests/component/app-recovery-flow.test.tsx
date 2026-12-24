@@ -186,6 +186,7 @@ function createFakeApi(options: FakeApiOptions = {}) {
       saveFile,
       message,
     },
+    theme: { exportCss: vi.fn(async () => ({ canceled: true as const })) },
     recovery: { list, load, discard, writeDraft, clearDraft },
     getDroppedPath: vi.fn(() => ''),
   };

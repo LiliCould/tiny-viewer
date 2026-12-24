@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { render, act } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
 import { rendererI18n } from '../../src/renderer/i18n';
+import type { ThemeExportCssRequest } from '../../src/shared/schemas/ipc';
 import type {
   ProjectWithExists,
   Settings,
@@ -20,6 +22,10 @@ const WELCOME_CONTEXT: WindowContext = {
 };
 
 function createFakeApi(settings: Settings) {
+  const exportCss = vi.fn(async (_request: ThemeExportCssRequest) => ({
+    canceled: false as const,
+    path: 'C:\\theme.css',
+  }));
   const api: TinyViewerApi = {
     app: {
       getInfo: vi.fn(async () => ({ name: 'tiny-viewer', version: '0.1.0', isDev: true })),
@@ -77,9 +83,12 @@ function createFakeApi(settings: Settings) {
       writeDraft: vi.fn(),
       clearDraft: vi.fn(),
     },
+    theme: {
+      exportCss,
+    },
     getDroppedPath: vi.fn(() => ''),
   };
-  return api;
+  return { api, exportCss };
 }
 
 function mockMatchMedia(initialMatches: boolean) {
@@ -128,7 +137,7 @@ describe('App theme integration', () => {
       language: 'zh-CN',
       pageMode: 'multi-tab',
       theme: 'dark',
-    });
+    }).api;
     render(<App />);
 
     await vi.waitFor(() => {
@@ -143,7 +152,7 @@ describe('App theme integration', () => {
       language: 'zh-CN',
       pageMode: 'multi-tab',
       theme: 'system',
-    });
+    }).api;
     const { unmount } = render(<App />);
 
     await vi.waitFor(() => {
@@ -155,5 +164,42 @@ describe('App theme integration', () => {
 
     unmount();
     expect(() => media.change(false)).not.toThrow();
+  });
+
+  it('exports the current theme CSS through the preload API', async () => {
+    mockMatchMedia(false);
+    const user = userEvent.setup();
+    const fake = createFakeApi({
+      language: 'zh-CN',
+      pageMode: 'multi-tab',
+      theme: 'dark',
+    });
+    const style = {
+      getPropertyValue: (name: string) =>
+        name === '--tv-color-bg' ? '#171C19' : name === '--tv-color-accent' ? '#6FAF9B' : '',
+    } as CSSStyleDeclaration;
+    const styleSpy = vi.spyOn(window, 'getComputedStyle').mockReturnValue(style);
+    window.tinyViewer = fake.api;
+    render(<App />);
+
+    await vi.waitFor(() => {
+      expect(document.documentElement.dataset.theme).toBe('dark');
+    });
+
+    await user.click(
+      await screen.findByRole('button', { name: rendererI18n.t('common.settings') }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: rendererI18n.t('settings.exportThemeCss') }),
+    );
+
+    await vi.waitFor(() => {
+      expect(fake.exportCss).toHaveBeenCalledWith({
+        css: expect.stringContaining('--tv-color-bg: #171C19;'),
+        suggestedName: 'tiny-viewer-theme.css',
+      });
+    });
+    expect(fake.exportCss.mock.calls[0]?.[0].css).toContain('/* tiny-viewer theme: dark */');
+    styleSpy.mockRestore();
   });
 });

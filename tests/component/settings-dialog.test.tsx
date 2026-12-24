@@ -14,6 +14,7 @@ function renderDialog(
   options: {
     settings?: Settings;
     onUpdate?: (patch: Partial<Settings>) => Promise<void>;
+    onExportTheme?: () => Promise<boolean>;
     onOpenChange?: (open: boolean) => void;
     locale?: LanguageSetting;
     open?: boolean;
@@ -21,6 +22,7 @@ function renderDialog(
 ) {
   const i18n = initRendererI18n(options.locale ?? 'zh-CN', 'zh-CN');
   const onUpdate = options.onUpdate ?? vi.fn(async () => {});
+  const onExportTheme = options.onExportTheme ?? vi.fn(async () => true);
   const onOpenChange = options.onOpenChange ?? vi.fn();
   const settings = options.settings ?? {
     language: 'system',
@@ -36,12 +38,13 @@ function renderDialog(
         settings={nextSettings}
         onOpenChange={onOpenChange}
         onUpdate={onUpdate}
+        onExportTheme={onExportTheme}
       />
     </I18nextProvider>
   );
 
   const result = render(createUi(settings));
-  return { ...result, i18n, onUpdate, onOpenChange, settings, createUi };
+  return { ...result, i18n, onUpdate, onExportTheme, onOpenChange, settings, createUi };
 }
 
 describe('SettingsDialog', () => {
@@ -82,6 +85,55 @@ describe('SettingsDialog', () => {
     expect(screen.getByText('只影响之后启动、新窗口和新打开的目标')).toBeInTheDocument();
   });
 
+  it('renders theme choices and updates the selected theme', async () => {
+    const user = userEvent.setup();
+    const { i18n, onUpdate } = renderDialog({
+      settings: { language: 'system', pageMode: 'multi-tab', theme: 'light' },
+    });
+
+    expect(screen.getByText(i18n.t('settings.appearanceLegend'))).toBeInTheDocument();
+    const themeGroup = screen.getByRole('group', { name: i18n.t('settings.themeLegend') });
+    const system = within(themeGroup).getByRole('radio', {
+      name: new RegExp(`^${i18n.t('settings.themeSystem')}`),
+    });
+    const light = within(themeGroup).getByRole('radio', {
+      name: new RegExp(`^${i18n.t('settings.themeLight')}`),
+    });
+    const dark = within(themeGroup).getByRole('radio', {
+      name: new RegExp(`^${i18n.t('settings.themeDark')}`),
+    });
+    expect(within(themeGroup).getAllByRole('radio')).toHaveLength(3);
+    expect(light).toBeChecked();
+    expect(system).not.toBeChecked();
+    expect(dark).not.toBeChecked();
+
+    await user.click(dark);
+    expect(onUpdate).toHaveBeenCalledWith({ theme: 'dark' });
+  });
+
+  it('exports the current theme CSS and reports success or localized failure', async () => {
+    const user = userEvent.setup();
+    const onExportTheme = vi.fn(async () => true);
+    const { i18n, rerender, onUpdate, settings, createUi } = renderDialog({ onExportTheme });
+
+    await user.click(screen.getByRole('button', { name: i18n.t('settings.exportThemeCss') }));
+    expect(onExportTheme).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      i18n.t('settings.exportThemeSuccess'),
+    );
+
+    onExportTheme.mockRejectedValueOnce(
+      createBridgeError({ code: 'SAVE_FAILED', params: { path: 'C:\\theme.css' } }),
+    );
+    await user.click(screen.getByRole('button', { name: i18n.t('settings.exportThemeCss') }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      i18n.t('errors:SAVE_FAILED', { path: 'C:\\theme.css' }),
+    );
+
+    rerender(createUi(settings));
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
   it('calls onUpdate for each language and page mode change and reflects saved selections', async () => {
     const user = userEvent.setup();
     const i18n = initRendererI18n('zh-CN', 'zh-CN');
@@ -104,6 +156,7 @@ describe('SettingsDialog', () => {
               await onUpdate(patch);
               setSettings((previous) => ({ ...previous, ...patch }));
             }}
+            onExportTheme={async () => true}
           />
         </I18nextProvider>
       );

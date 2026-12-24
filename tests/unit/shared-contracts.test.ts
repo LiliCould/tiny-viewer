@@ -25,6 +25,8 @@ import {
   windowGetContextResponseSchema,
   windowOnContextChangedEventSchema,
   windowOnRestoreDraftEventSchema,
+  themeExportCssRequestSchema,
+  themeExportCssResponseSchema,
 } from '../../src/shared/schemas/ipc';
 import { ProjectSchema, WindowContextSchema } from '../../src/shared/schemas/documents';
 import { SettingsPatchSchema, SettingsSchema } from '../../src/shared/schemas/config';
@@ -74,6 +76,7 @@ describe('shared constants', () => {
         'dialogOpenFile',
         'dialogSaveFile',
         'dialogMessage',
+        'themeExportCss',
         'recoveryList',
         'recoveryLoad',
         'recoveryDiscard',
@@ -273,6 +276,23 @@ describe('window context and domain schemas', () => {
         allowedRoots: ['C:\\notes'],
       }).success,
     ).toBe(false);
+  });
+
+  it('validates theme export payloads and responses', () => {
+    expect(themeExportCssRequestSchema.safeParse({ css: ':root {}' }).success).toBe(true);
+    expect(
+      themeExportCssRequestSchema.safeParse({
+        css: ':root {}',
+        suggestedName: 'tiny-viewer-theme.css',
+      }).success,
+    ).toBe(true);
+    expect(themeExportCssRequestSchema.safeParse({ css: '' }).success).toBe(false);
+    expect(themeExportCssRequestSchema.safeParse({ css: 'x'.repeat(70_000) }).success).toBe(false);
+    expect(themeExportCssResponseSchema.safeParse({ canceled: true }).success).toBe(true);
+    expect(
+      themeExportCssResponseSchema.safeParse({ canceled: false, path: 'C:\\theme.css' }).success,
+    ).toBe(true);
+    expect(themeExportCssResponseSchema.safeParse({ canceled: false }).success).toBe(false);
   });
 
   it('applies SettingsSchema defaults', () => {

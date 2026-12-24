@@ -3,6 +3,7 @@ import { I18nextProvider, useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
 import { COMMANDS, type CommandId } from '../../shared/constants/commands';
 import { decodeTinyViewerError } from '../../shared/errors';
+import { buildThemeCss } from '../../shared/theme';
 import type { OpenChoice, ProjectWithExists, Settings } from '../../shared/types';
 import { EditorController } from '../editor/EditorController';
 import { SourceEditor } from '../editor/SourceEditor';
@@ -386,6 +387,18 @@ function AppContent() {
     [api, store],
   );
 
+  const handleExportTheme = useCallback(async (): Promise<boolean> => {
+    const resolvedTheme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    const css = buildThemeCss(resolvedTheme, (name) =>
+      getComputedStyle(document.documentElement).getPropertyValue(name),
+    );
+    const result = await api.theme.exportCss({
+      css,
+      suggestedName: 'tiny-viewer-theme.css',
+    });
+    return !result.canceled;
+  }, [api]);
+
   const handleSelectTab = useCallback(
     (id: string): void => {
       documentStore.getState().activate(id);
@@ -618,6 +631,7 @@ function AppContent() {
           settings={settings}
           onOpenChange={setSettingsOpen}
           onUpdate={handleSettingsUpdate}
+          onExportTheme={handleExportTheme}
         />
       ) : null}
       <RecoveryDialog

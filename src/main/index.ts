@@ -24,10 +24,13 @@ import type {
   DialogPickResult,
   DialogSaveFileRequest,
   DialogSaveFileResponse,
+  ThemeExportCssRequest,
+  ThemeExportCssResponse,
 } from '../shared/schemas/ipc';
 import type { OpenTarget, Settings, WindowContext } from '../shared/types';
 import { createAppServices, type AppServices } from './app-services';
 import type { KeyValueStore } from './config/store';
+import { atomicWriteFile } from './files/atomic-write';
 import { setMainLanguage, getMainT } from './i18n/instance';
 import { bindIpcSender, configureIpcGuards, unbindIpcSender } from './ipc/guards';
 import {
@@ -135,6 +138,21 @@ function createDialogPort(): IpcDialogPort {
         ...(request.confirm ? { defaultId: 0, cancelId: 1 } : {}),
       });
       return { confirmed: result.response === 0 };
+    },
+
+    async exportCss(request: ThemeExportCssRequest): Promise<ThemeExportCssResponse> {
+      const defaultPath = request.defaultPath ?? request.suggestedName;
+      const options: SaveDialogOptions = {
+        title: getMainT('dialog.cssFilter'),
+        filters: [{ name: getMainT('dialog.cssFilter'), extensions: ['css'] }],
+        ...(defaultPath === undefined ? {} : { defaultPath }),
+      };
+      const result = await dialog.showSaveDialog(options);
+      if (result.canceled || result.filePath === undefined) {
+        return { canceled: true };
+      }
+      await atomicWriteFile(result.filePath, Buffer.from(request.css, 'utf8'));
+      return { canceled: false, path: result.filePath };
     },
   };
 }

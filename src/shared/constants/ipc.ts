@@ -28,6 +28,7 @@ export const IPC = {
   dialogOpenFile: 'dialog:open-file',
   dialogSaveFile: 'dialog:save-file',
   dialogMessage: 'dialog:message',
+  themeExportCss: 'theme:export-css',
   recoveryList: 'recovery:list',
   recoveryLoad: 'recovery:load',
   recoveryDiscard: 'recovery:discard',

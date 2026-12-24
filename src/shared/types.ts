@@ -75,6 +75,8 @@ import type {
   RecoveryWriteDraftRequest,
   RecoveryWriteDraftResponse,
   SaveOutcome,
+  ThemeExportCssRequest,
+  ThemeExportCssResponse,
   VersionCheck,
   WindowCloseResponse,
   WindowOnCloseRequestEvent,
@@ -220,6 +222,9 @@ export interface TinyViewerApi {
     discard(request: RecoveryDiscardRequest): Promise<RecoveryDiscardResponse>;
     writeDraft(request: RecoveryWriteDraftRequest): Promise<RecoveryWriteDraftResponse>;
     clearDraft(id: string): Promise<RecoveryClearDraftResponse>;
+  };
+  theme: {
+    exportCss(request: ThemeExportCssRequest): Promise<ThemeExportCssResponse>;
   };
   /** Resolve the real path of a dropped file inside the sandboxed preload. */
   getDroppedPath(file: File): string;
