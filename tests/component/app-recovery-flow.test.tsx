@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
@@ -239,6 +239,16 @@ async function waitForListeners(fake: ReturnType<typeof createFakeApi>) {
   });
 }
 
+function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 describe('App startup recovery dialog', () => {
   it('opens the recovery dialog on startup only when drafts exist and reopens from the menu', async () => {
     const empty = createFakeApi({ items: [] });
@@ -272,6 +282,62 @@ describe('App startup recovery dialog', () => {
       expect(fake.list).toHaveBeenCalledTimes(2);
     });
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('suppresses startup auto-open in a window that receives a restore event while still loading drafts', async () => {
+    const draft = makeDraft();
+    const items = [toListItem(draft, 'conflict')];
+    const fake = createFakeApi({ items });
+    const pendingList = deferred<RecoveryListItem[]>();
+    fake.list.mockImplementationOnce(() => pendingList.promise);
+    fake.load.mockResolvedValueOnce({ draft, state: 'conflict', currentVersion: 'v-disk' });
+    window.tinyViewer = fake.api;
+    render(<App />);
+    await waitForListeners(fake);
+    await waitFor(() => {
+      expect(fake.list).toHaveBeenCalledTimes(1);
+    });
+
+    fake.emitRestoreDraft({ draftId: draft.id });
+    expect(await screen.findByRole('alert')).toHaveTextContent('计划.md');
+    await waitFor(() => {
+      expect(fake.writeDraft).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await act(async () => {
+      pendingList.resolve(items);
+      await pendingList.promise;
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    const user = userEvent.setup();
+    fake.emitMenu('app:recovery');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('计划.md')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: '关闭' }));
+  });
+
+  it('closes an already open recovery dialog in the target window when a restore event is handled', async () => {
+    const draft = makeDraft();
+    const fake = createFakeApi({ items: [toListItem(draft, 'normal-dirty')] });
+    fake.load.mockResolvedValueOnce({ draft, state: 'conflict', currentVersion: 'v-disk' });
+    window.tinyViewer = fake.api;
+    render(<App />);
+    await waitForListeners(fake);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    fake.emitRestoreDraft({ draftId: draft.id });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('计划.md');
+    await waitFor(() => {
+      expect(fake.writeDraft).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('asks for confirmation and discards a draft from the dialog', async () => {

@@ -51,6 +51,7 @@ export function useRecoveryRestore(deps: UseRecoveryRestoreDeps): RecoveryRestor
   const [busyId, setBusyId] = useState<string | null>(null);
   const busyRef = useRef<string | null>(null);
   const startupScannedRef = useRef(false);
+  const restoreEventReceivedRef = useRef(false);
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const depsRef = useRef(deps);
@@ -74,8 +75,12 @@ export function useRecoveryRestore(deps: UseRecoveryRestoreDeps): RecoveryRestor
       return;
     }
     startupScannedRef.current = true;
+    // 目标窗口收到恢复事件时不得再用启动扫描把恢复对话框盖在刚恢复的文档上。
+    if (restoreEventReceivedRef.current) {
+      return;
+    }
     const next = await refreshItems();
-    if (next.length > 0) {
+    if (next.length > 0 && !restoreEventReceivedRef.current) {
       setOpen(true);
     }
   }, [refreshItems]);
@@ -145,6 +150,10 @@ export function useRecoveryRestore(deps: UseRecoveryRestoreDeps): RecoveryRestor
 
   useEffect(() => {
     const unsubscribe = deps.api.window.onRestoreDraft(({ draftId }) => {
+      // 同步置位：无论启动扫描是否仍在等待列表，或本窗口已打开恢复对话框，
+      // 收到恢复事件后都关闭对话框且不再自动弹出。
+      restoreEventReceivedRef.current = true;
+      setOpen(false);
       void (async () => {
         const current = depsRef.current;
         const result = await restoreDraftInWindow(draftId, {
