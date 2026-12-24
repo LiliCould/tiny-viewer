@@ -956,7 +956,7 @@ describe('registerIpcHandlers', () => {
       });
       const settings = expectOk(result);
 
-      expect(settings).toEqual({ language: 'system', pageMode: 'single-page' });
+      expect(settings).toEqual({ language: 'system', pageMode: 'single-page', theme: 'system' });
       expect(harness.services.config.get()).toEqual(settings);
       expect(harness.ui.broadcasts).toContainEqual({
         event: IPC_EVENTS.configOnChanged,

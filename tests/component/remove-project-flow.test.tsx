@@ -43,7 +43,7 @@ const PROJECT: ProjectWithExists = {
   addedAt: 1,
   exists: true,
 };
-const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab' };
+const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab', theme: 'system' };
 
 interface FakeOptions {
   removeResult?:

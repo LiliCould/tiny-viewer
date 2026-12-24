@@ -101,10 +101,12 @@
     "confirmDiscard": "确认丢弃"
   },
   "dialog": {
-    "markdownFilter": "Markdown 文件"
+    "markdownFilter": "Markdown 文件",
+    "cssFilter": "CSS 文件"
   },
   "welcome": {
     "title": "欢迎使用 tiny-viewer",
+    "subtitle": "本地优先的 Markdown 阅读与写作工作台。",
     "openFolder": "打开文件夹",
     "openFile": "打开文件",
     "singlePageHint": "单页模式每次只打开一个 Markdown 文件，窗口内不显示项目列表。"
@@ -131,11 +133,31 @@
     "unsaved": "未保存"
   },
   "editor": {
-    "label": "源码编辑器"
+    "label": "源码编辑器",
+    "modeLegend": "编辑模式",
+    "modeSource": "源码",
+    "modeLive": "即时渲染",
+    "modeRead": "阅读",
+    "modeUnavailable": "将在三态编辑阶段提供"
+  },
+  "drop": {
+    "overlayHint": "松开以打开文件或工作区"
   },
   "settings": {
     "title": "设置",
-    "description": "调整界面语言与默认页面模式。",
+    "description": "调整外观主题、界面语言与默认页面模式。",
+    "appearanceLegend": "外观",
+    "themeLegend": "主题",
+    "themeSystem": "跟随系统",
+    "themeLight": "浅色",
+    "themeDark": "深色",
+    "themeSystemDescription": "跟随系统设置自动切换浅色与深色",
+    "themeLightDescription": "暖纸白底，适合白天与明亮环境",
+    "themeDarkDescription": "深墨绿底，降低夜间阅读亮度",
+    "exportThemeCss": "导出当前主题 CSS",
+    "exportThemeHint": "导出为单个 CSS 文件（含当前主题令牌）",
+    "exportThemeSuccess": "主题 CSS 已导出",
+    "exportThemeFailed": "导出主题 CSS 失败",
     "languageLegend": "界面语言",
     "languageSystem": "跟随系统",
     "languageZhCn": "简体中文",

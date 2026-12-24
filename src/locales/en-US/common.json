@@ -101,10 +101,12 @@
     "confirmDiscard": "Discard Draft"
   },
   "dialog": {
-    "markdownFilter": "Markdown Files"
+    "markdownFilter": "Markdown Files",
+    "cssFilter": "CSS Files"
   },
   "welcome": {
     "title": "Welcome to tiny-viewer",
+    "subtitle": "A local-first Markdown reading and writing workspace.",
     "openFolder": "Open Folder",
     "openFile": "Open File",
     "singlePageHint": "Single-page mode opens one Markdown file at a time and does not show the project list."
@@ -131,11 +133,31 @@
     "unsaved": "Unsaved"
   },
   "editor": {
-    "label": "Source editor"
+    "label": "Source editor",
+    "modeLegend": "Editing mode",
+    "modeSource": "Source",
+    "modeLive": "Live preview",
+    "modeRead": "Reading",
+    "modeUnavailable": "Available in the three-mode editing milestone"
+  },
+  "drop": {
+    "overlayHint": "Drop to open a file or workspace"
   },
   "settings": {
     "title": "Settings",
-    "description": "Adjust the interface language and default page mode.",
+    "description": "Adjust appearance theme, interface language, and default page mode.",
+    "appearanceLegend": "Appearance",
+    "themeLegend": "Theme",
+    "themeSystem": "Follow system",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystemDescription": "Switch between light and dark automatically with the system",
+    "themeLightDescription": "Warm paper background for daytime and bright rooms",
+    "themeDarkDescription": "Deep ink-green background for comfortable night reading",
+    "exportThemeCss": "Export current theme CSS",
+    "exportThemeHint": "Export a single CSS file with the current theme tokens",
+    "exportThemeSuccess": "Theme CSS exported",
+    "exportThemeFailed": "Failed to export theme CSS",
     "languageLegend": "Interface language",
     "languageSystem": "Follow system",
     "languageZhCn": "简体中文",

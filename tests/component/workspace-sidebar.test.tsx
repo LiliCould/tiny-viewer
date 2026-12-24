@@ -75,7 +75,7 @@ const NEXT_TREE: FileTreeNode[] = [
   { type: 'file', name: 'added-later.md', path: `${WORKSPACE_PATH}\\added-later.md` },
 ];
 
-const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab' };
+const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab', theme: 'system' };
 
 interface WorkspaceSubscription {
   listeners: Set<(payload: WorkspaceOnChangedEvent) => void>;

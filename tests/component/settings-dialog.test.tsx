@@ -22,7 +22,11 @@ function renderDialog(
   const i18n = initRendererI18n(options.locale ?? 'zh-CN', 'zh-CN');
   const onUpdate = options.onUpdate ?? vi.fn(async () => {});
   const onOpenChange = options.onOpenChange ?? vi.fn();
-  const settings = options.settings ?? { language: 'system', pageMode: 'multi-tab' };
+  const settings = options.settings ?? {
+    language: 'system',
+    pageMode: 'multi-tab',
+    theme: 'system',
+  };
   const open = options.open ?? true;
 
   const createUi = (nextSettings: Settings): ReactElement => (
@@ -43,7 +47,7 @@ function renderDialog(
 describe('SettingsDialog', () => {
   it('renders three language choices and two page modes with current selections', () => {
     const { i18n } = renderDialog({
-      settings: { language: 'zh-CN', pageMode: 'single-page' },
+      settings: { language: 'zh-CN', pageMode: 'single-page', theme: 'system' },
     });
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -88,6 +92,7 @@ describe('SettingsDialog', () => {
       const [settings, setSettings] = useState<Settings>({
         language: 'system',
         pageMode: 'multi-tab',
+        theme: 'system',
       });
       return (
         <I18nextProvider i18n={i18n}>

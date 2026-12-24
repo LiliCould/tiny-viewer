@@ -27,7 +27,7 @@ import {
   windowOnRestoreDraftEventSchema,
 } from '../../src/shared/schemas/ipc';
 import { ProjectSchema, WindowContextSchema } from '../../src/shared/schemas/documents';
-import { SettingsSchema } from '../../src/shared/schemas/config';
+import { SettingsPatchSchema, SettingsSchema } from '../../src/shared/schemas/config';
 import zhCnErrors from '../../src/locales/zh-CN/errors.json';
 import enUsErrors from '../../src/locales/en-US/errors.json';
 
@@ -276,10 +276,17 @@ describe('window context and domain schemas', () => {
   });
 
   it('applies SettingsSchema defaults', () => {
-    expect(SettingsSchema.parse({})).toEqual({ language: 'system', pageMode: 'multi-tab' });
-    expect(SettingsSchema.parse({ language: 'en-US', pageMode: 'single-page' })).toEqual({
+    expect(SettingsSchema.parse({})).toEqual({
+      language: 'system',
+      pageMode: 'multi-tab',
+      theme: 'system',
+    });
+    expect(
+      SettingsSchema.parse({ language: 'en-US', pageMode: 'single-page', theme: 'dark' }),
+    ).toEqual({
       language: 'en-US',
       pageMode: 'single-page',
+      theme: 'dark',
     });
     expect(SettingsSchema.safeParse({ language: 'fr-FR', pageMode: 'multi-tab' }).success).toBe(
       false,
@@ -287,6 +294,9 @@ describe('window context and domain schemas', () => {
     expect(SettingsSchema.safeParse({ language: 'system', pageMode: 'columns' }).success).toBe(
       false,
     );
+    expect(SettingsSchema.safeParse({ language: 'system', theme: 'blue' }).success).toBe(false);
+    expect(SettingsPatchSchema.safeParse({ theme: 'light' }).success).toBe(true);
+    expect(SettingsPatchSchema.safeParse({ theme: 'auto' }).success).toBe(false);
   });
 
   it('rejects projects with an empty path and accepts a valid project', () => {

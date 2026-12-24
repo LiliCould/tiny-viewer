@@ -53,7 +53,7 @@ test('launches a visible window with isolated userData, preload bridge and local
       }
     ).tinyViewer.config.get(),
   );
-  expect(settings).toEqual({ language: 'system', pageMode: 'multi-tab' });
+  expect(settings).toEqual({ language: 'system', pageMode: 'multi-tab', theme: 'system' });
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
 
   // 默认多标签欢迎页：标题、打开文件夹入口与项目区域。

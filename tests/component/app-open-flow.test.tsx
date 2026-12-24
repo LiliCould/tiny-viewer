@@ -26,7 +26,7 @@ const CONTEXT: WindowContext = {
   filePath: null,
   allowedRoots: [WORKSPACE_PATH],
 };
-const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab' };
+const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab', theme: 'system' };
 const PROJECT: ProjectWithExists = {
   id: 'project-1',
   name: 'Notes',
