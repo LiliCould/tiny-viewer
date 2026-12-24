@@ -10,12 +10,10 @@ import {
   OpenTargetSchema,
   ProjectSchema,
   ProjectWithExistsSchema,
-  RecoveryDraftSchema,
-  RecoveryListItemSchema,
-  RecoveryStateSchema,
   TextEncodingSchema,
   WindowContextSchema,
 } from './documents';
+import { RecoveryDraftSchema, RecoveryListItemSchema, RecoveryStateSchema } from './recovery';
 
 const nonBlankString = z
   .string()

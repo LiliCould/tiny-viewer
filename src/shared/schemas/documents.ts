@@ -95,31 +95,6 @@ export const FileTreeNodeSchema: z.ZodType<FileTreeNode> = z.lazy(() =>
   ]),
 );
 
-export const RecoveryDraftSchema = z.object({
-  schemaVersion: z.number().int().positive(),
-  id: nonBlankString,
-  filePath: nonBlankString.nullable(),
-  title: z.string(),
-  text: z.string(),
-  encoding: TextEncodingSchema,
-  eol: EolSchema,
-  baselineVersion: nonBlankString.nullable(),
-  updatedAt: z.number().finite(),
-});
-export type RecoveryDraft = z.infer<typeof RecoveryDraftSchema>;
-
-export const RecoveryStateSchema = z.enum(['unsaved', 'normal-dirty', 'conflict', 'missing']);
-export type RecoveryState = z.infer<typeof RecoveryStateSchema>;
-
-export const RecoveryListItemSchema = z.object({
-  id: nonBlankString,
-  title: z.string(),
-  filePath: nonBlankString.nullable(),
-  updatedAt: z.number().finite(),
-  state: RecoveryStateSchema,
-});
-export type RecoveryListItem = z.infer<typeof RecoveryListItemSchema>;
-
 export const FileChangeEventSchema = z.object({
   filePath: nonBlankString,
   kind: z.enum(['changed', 'deleted']),

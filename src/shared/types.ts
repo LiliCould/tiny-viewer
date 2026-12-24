@@ -14,13 +14,17 @@ export type {
   OpenTarget,
   Project,
   ProjectWithExists,
-  RecoveryDraft,
-  RecoveryListItem,
-  RecoveryState,
   TextEncoding,
   WindowContext,
   WindowKind,
 } from './schemas/documents';
+
+export type {
+  RecoveryDraft,
+  RecoveryId,
+  RecoveryListItem,
+  RecoveryState,
+} from './schemas/recovery';
 
 export type { ErrorCode, ErrorMessageKey, ErrorParams, ErrorPayload } from './errors';
 export type { CommandId } from './constants/commands';
