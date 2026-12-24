@@ -38,6 +38,7 @@ test('launches a visible window with isolated userData, preload bridge and local
     'file',
     'getDroppedPath',
     'recovery',
+    'theme',
     'window',
     'workspace',
   ]);
@@ -55,16 +56,18 @@ test('launches a visible window with isolated userData, preload bridge and local
   );
   expect(settings).toEqual({ language: 'system', pageMode: 'multi-tab', theme: 'system' });
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', /^(light|dark)$/);
 
-  // 默认多标签欢迎页：标题、打开文件夹入口与项目区域。
+  // 默认多标签欢迎页：标题、副标题、打开文件夹/文件入口与项目区域。
   await expect(page.getByRole('heading', { name: zhCommon.welcome.title })).toBeVisible();
+  await expect(page.getByText(zhCommon.welcome.subtitle)).toBeVisible();
   await expect(
     page.getByRole('button', { name: zhCommon.welcome.openFolder, exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole('heading', { name: zhCommon.projects.title })).toBeVisible();
-  await expect(page.getByText(zhCommon.projects.empty)).toBeVisible();
   await expect(
     page.getByRole('button', { name: zhCommon.welcome.openFile, exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: zhCommon.projects.title })).toBeVisible();
+  await expect(page.getByText(zhCommon.projects.empty)).toBeVisible();
   await expect(page.getByRole('tablist')).toHaveCount(0);
 });

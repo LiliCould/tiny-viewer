@@ -19,10 +19,10 @@ export const editorTheme = EditorView.theme({
     overflow: 'auto',
     fontFamily: 'var(--tv-font-mono)',
     fontSize: 'var(--tv-font-size-md)',
-    lineHeight: 'var(--tv-line-height-ui)',
+    lineHeight: 'var(--tv-line-height-code)',
   },
   '.cm-content': {
-    padding: 'var(--tv-spacing-4)',
+    padding: 'var(--tv-spacing-10) var(--tv-spacing-0) var(--tv-spacing-12)',
     caretColor: 'var(--tv-color-text)',
   },
   '.cm-cursor, .cm-dropCursor': {

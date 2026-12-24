@@ -29,15 +29,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   app settings (language and page mode).
 - Playwright Electron end-to-end suite covering workspace/documents, open flows, save safety,
   recovery and single-page flows, with isolated temporary user data and `yarn verify` gate.
+- Light, dark and system-following appearance themes built on shared `--tv-*` design tokens,
+  with the choice persisted in app settings.
+- Export the current resolved theme tokens as a standalone CSS file from the settings dialog,
+  including cancel handling and localized write-failure feedback.
+- Refined application layout: collapsible project switcher in the workspace sidebar, tab bar
+  with an inline three-state mode control, document header and status bar for single-file
+  windows, and updated welcome page actions.
+- End-to-end coverage for theme switching, system theme following, theme CSS export and
+  conflict prompt layout.
 
 ### Fixed
 
 - Main windows now appear after their first frame is ready (`ready-to-show`/`did-finish-load`)
   instead of staying hidden forever with `show: false`.
+- External-change conflict prompts now render as an inline notice aligned with the document
+  column, keeping clear spacing below the tab bar and staying within narrow windows.
 
 ### Changed
 
 - `TINY_VIEWER_USER_DATA_DIR` is only honored in unpackaged development/test runs and is
   ignored by packaged builds.
+- Dialogs, recovery lists, error views and editor typography now share the unified design
+  tokens, including dark theme contrast across all surfaces.
 
 [Unreleased]: https://github.com/LiliCould/tiny-viewer/commits/main

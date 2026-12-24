@@ -1,4 +1,9 @@
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
+import {
+  _electron as electron,
+  type ElectronApplication,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import {
   existsSync,
@@ -111,12 +116,21 @@ interface LocaleCommon {
     discardConfirmDescription: string;
     confirmDiscard: string;
   };
-  dialog: { markdownFilter: string };
+  dialog: { markdownFilter: string; cssFilter: string };
   welcome: {
     title: string;
+    subtitle: string;
     openFolder: string;
     openFile: string;
     singlePageHint: string;
+  };
+  drop: { overlayHint: string };
+  status: {
+    saved: string;
+    unsaved: string;
+    conflict: string;
+    missing: string;
+    markdown: string;
   };
   projects: {
     title: string;
@@ -135,10 +149,29 @@ interface LocaleCommon {
     emptyTree: string;
   };
   tabs: { list: string; close: string; unsaved: string };
-  editor: { label: string };
+  editor: {
+    label: string;
+    modeLegend: string;
+    modeSource: string;
+    modeLive: string;
+    modeRead: string;
+    modeUnavailable: string;
+  };
   settings: {
     title: string;
     description: string;
+    appearanceLegend: string;
+    themeLegend: string;
+    themeSystem: string;
+    themeLight: string;
+    themeDark: string;
+    themeSystemDescription: string;
+    themeLightDescription: string;
+    themeDarkDescription: string;
+    exportThemeCss: string;
+    exportThemeHint: string;
+    exportThemeSuccess: string;
+    exportThemeFailed: string;
     languageLegend: string;
     languageSystem: string;
     languageZhCn: string;
@@ -654,6 +687,40 @@ export async function clickMenuItem(app: ElectronApplication, label: string): Pr
 
 export async function getWindowCount(app: ElectronApplication): Promise<number> {
   return app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+}
+
+/** 展开工作区侧栏的项目切换器并返回项目列表区域；已展开时直接返回。 */
+export async function openSidebarProjects(sidebar: Locator): Promise<Locator> {
+  const switcher = sidebar.locator('button[aria-expanded]');
+  if ((await switcher.getAttribute('aria-expanded')) === 'false') {
+    await switcher.click();
+  }
+  const list = sidebar.getByRole('region', { name: zhCommon.workspace.projects });
+  await list.waitFor({ state: 'visible' });
+  return list;
+}
+
+/** 调整指定页面所属窗口尺寸，用于验证窄窗口布局。 */
+export async function resizePageWindow(
+  app: ElectronApplication,
+  page: Page,
+  width: number,
+  height: number,
+): Promise<void> {
+  const handle = await app.browserWindow(page);
+  try {
+    await handle.evaluate(
+      (target, size) => {
+        const window = target as unknown as {
+          setSize(width: number, height: number): void;
+        };
+        window.setSize(size.width, size.height);
+      },
+      { width, height },
+    );
+  } finally {
+    await handle.dispose();
+  }
 }
 
 export async function getWindowStates(

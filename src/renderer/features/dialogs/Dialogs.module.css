@@ -149,22 +149,14 @@
     box-shadow: 0 1px 2px rgb(31 42 36 / 4%);
   }
 
-  .conflict-icon {
-    flex: var(--tv-flex-fixed);
-    width: var(--tv-icon-size-sm);
-    height: var(--tv-icon-size-sm);
-  }
-
   .conflict-text {
-    display: flex;
     flex: var(--tv-flex-fill);
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--tv-spacing-1) var(--tv-spacing-2);
     min-width: var(--tv-spacing-0);
+    overflow-wrap: anywhere;
   }
 
   .conflict-title {
+    margin-right: var(--tv-spacing-2);
     font-weight: var(--tv-font-weight-semibold);
   }
 

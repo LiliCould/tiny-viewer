@@ -15,6 +15,7 @@ import {
   mockMessageBox,
   mockSaveDialog,
   pressMenuShortcut,
+  resizePageWindow,
   tabByTitle,
   waitFor,
   waitForDraft,
@@ -83,7 +84,59 @@ test('dirty document enters conflict on external change and keep-mine save requi
   expect(await getEditorText(page)).toBe('原始内容本地修改');
   await expect.poll(() => isTabDirty(page, 'keep.md')).toBe(true);
 
-  await page.getByRole('button', { name: zhCommon.conflict.keepMine, exact: true }).click();
+  // 冲突内联提示在常规窗口下与正文列同宽（上限 780px），距标签栏不少于 16px，按钮可操作。
+  const banner = page.getByRole('alert').filter({ hasText: zhCommon.conflict.bannerTitle });
+  const tabBar = page.getByRole('tablist', { name: zhCommon.tabs.list });
+  await resizePageWindow(app, page, 1200, 800);
+  await expect
+    .poll(async () => (await banner.boundingBox())?.width ?? Number.POSITIVE_INFINITY)
+    .toBeLessThanOrEqual(780 + 1);
+  const bannerBox = await banner.boundingBox();
+  const tabBarBox = await tabBar.boundingBox();
+  if (bannerBox === null || tabBarBox === null) {
+    throw new Error('Expected conflict banner and tab bar to have layout boxes');
+  }
+  expect(bannerBox.y - (tabBarBox.y + tabBarBox.height)).toBeGreaterThanOrEqual(16);
+  expect(bannerBox.width).toBeLessThanOrEqual(780 + 1);
+  expect(bannerBox.height).toBeLessThanOrEqual(64);
+  await expect(
+    banner.getByRole('button', { name: zhCommon.conflict.loadDisk, exact: true }),
+  ).toBeVisible();
+  await expect(
+    banner.getByRole('button', { name: zhCommon.conflict.keepMine, exact: true }),
+  ).toBeVisible();
+
+  // 窄窗口下横幅仍不横向溢出，且与标签栏保持间距。
+  await resizePageWindow(app, page, 900, 700);
+  await expect
+    .poll(() => page.evaluate(() => (globalThis as unknown as { innerWidth: number }).innerWidth))
+    .toBeLessThanOrEqual(900);
+  const narrowViewport = await page.evaluate(() => {
+    const scope = globalThis as unknown as {
+      innerWidth: number;
+      document: { documentElement: { scrollWidth: number } };
+    };
+    return {
+      innerWidth: scope.innerWidth,
+      scrollWidth: scope.document.documentElement.scrollWidth,
+    };
+  });
+  expect(narrowViewport.scrollWidth).toBeLessThanOrEqual(narrowViewport.innerWidth);
+  const narrowBannerBox = await banner.boundingBox();
+  const narrowTabBarBox = await tabBar.boundingBox();
+  if (narrowBannerBox === null || narrowTabBarBox === null) {
+    throw new Error('Expected conflict banner and tab bar to remain visible in narrow window');
+  }
+  expect(narrowBannerBox.x).toBeGreaterThanOrEqual(0);
+  expect(narrowBannerBox.x + narrowBannerBox.width).toBeLessThanOrEqual(
+    narrowViewport.innerWidth + 1,
+  );
+  expect(narrowBannerBox.y - (narrowTabBarBox.y + narrowTabBarBox.height)).toBeGreaterThanOrEqual(
+    16,
+  );
+  expect(narrowBannerBox.height).toBeLessThanOrEqual(64);
+
+  await banner.getByRole('button', { name: zhCommon.conflict.keepMine, exact: true }).click();
 
   // 第一次保存：出现覆盖确认，取消后不写盘且保留冲突/脏状态。
   await mockMessageBox(app, [1]);

@@ -1,5 +1,4 @@
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
-import { AlertTriangle } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import styles from './Dialogs.module.css';
@@ -23,13 +22,12 @@ export function ConflictBanner({ title, onLoadDisk, onKeepMine }: ConflictBanner
 
   return (
     <div className={styles['conflict-banner']} role="alert">
-      <AlertTriangle className={styles['conflict-icon']} aria-hidden="true" />
-      <div className={styles['conflict-text']}>
-        <p className={styles['conflict-title']}>{t('conflict.bannerTitle')}</p>
-        <p className={styles['conflict-description']}>
+      <p className={styles['conflict-text']}>
+        <span className={styles['conflict-title']}>{t('conflict.bannerTitle')}</span>
+        <span className={styles['conflict-description']}>
           {t('conflict.bannerDescription', { title })}
-        </p>
-      </div>
+        </span>
+      </p>
       <div className={styles['conflict-actions']}>
         <button type="button" className={styles.button} onClick={() => setConfirmOpen(true)}>
           {t('conflict.loadDisk')}

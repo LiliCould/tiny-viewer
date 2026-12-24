@@ -1,6 +1,10 @@
 @layer components {
   .editor {
+    width: var(--tv-size-full);
+    max-width: var(--tv-size-doc-max-width);
     height: var(--tv-size-full);
     min-height: var(--tv-spacing-0);
+    margin: var(--tv-spacing-0) auto;
+    padding: var(--tv-spacing-0) var(--tv-size-doc-padding-inline);
   }
 }

@@ -19,6 +19,7 @@ import {
   isTabDirty,
   killApp,
   launchApp,
+  openSidebarProjects,
   pressMenuShortcut,
   secondInstanceOpen,
   tabByTitle,
@@ -60,7 +61,9 @@ test('shows markdown-only tree, opens files as tabs without duplicates and saves
 
   const sidebar = page.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel });
   await expect(sidebar).toBeVisible();
-  await expect(sidebar.getByRole('heading', { name: '工作区 项目', exact: true })).toBeVisible();
+  await expect(
+    sidebar.getByRole('button', { name: '工作区 项目', exact: true, expanded: false }),
+  ).toBeVisible();
   const tree = sidebar.getByRole('group', { name: zhCommon.workspace.fileTree });
   await expect(tree).toBeVisible();
 
@@ -91,6 +94,23 @@ test('shows markdown-only tree, opens files as tabs without duplicates and saves
   await expect(tabByTitle(page, 'readme.md')).toBeVisible();
   await expect(page.getByRole('tab')).toHaveCount(1);
   expect(await getEditorText(page)).toBe('初始内容\n');
+
+  // 工作区文档布局：标签栏 40px、尾部三态控件（非源码态禁用）、底部状态栏。
+  const tabList = page.getByRole('tablist', { name: zhCommon.tabs.list });
+  const tabListBox = await tabList.boundingBox();
+  expect(tabListBox?.height).toBeCloseTo(40, 0);
+  const modeGroup = tabList.getByRole('radiogroup', { name: zhCommon.editor.modeLegend });
+  await expect(
+    modeGroup.getByRole('radio', { name: zhCommon.editor.modeSource, exact: true }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await expect(
+    modeGroup.getByRole('radio', { name: zhCommon.editor.modeLive, exact: true }),
+  ).toBeDisabled();
+  await expect(
+    modeGroup.getByRole('radio', { name: zhCommon.editor.modeRead, exact: true }),
+  ).toBeDisabled();
+  await expect(page.getByText(zhCommon.status.saved, { exact: true })).toBeVisible();
+  await expect(page.getByText(zhCommon.status.markdown, { exact: true })).toBeVisible();
 
   await tree.getByRole('button', { name: 'readme.md', exact: true }).click();
   await page.waitForTimeout(300);
@@ -141,9 +161,10 @@ test('removes an unopened project without touching disk and remembers remaining 
   apps.push(app);
 
   const sidebar = page.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel });
-  await expect(sidebar.getByRole('heading', { name: '工作区 A', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: '工作区 A', exact: true })).toBeVisible();
+  const projectList = await openSidebarProjects(sidebar);
   await expect(
-    sidebar.getByRole('button', { name: '移除项目 工作区 A', exact: true }),
+    projectList.getByRole('button', { name: '移除项目 工作区 A', exact: true }),
   ).toBeVisible();
 
   // 打开工作区 B 的文件并选择新建窗口，使 B 成为独立绑定窗口，随后关闭该窗口留下未打开项目 B。
@@ -156,7 +177,7 @@ test('removes an unopened project without touching disk and remembers remaining 
   await openChoice.getByRole('button', { name: zhCommon.open.newWindow, exact: true }).click();
   const pageB = await windowPromise;
   await waitForEditor(pageB);
-  await expect(pageB.getByRole('heading', { name: '工作区 B', exact: true })).toBeVisible();
+  await expect(pageB.getByRole('button', { name: '工作区 B', exact: true })).toBeVisible();
   expect(await pageB.title()).toBe('b.md');
   await waitForWindowCount(app, 2);
 
@@ -164,7 +185,7 @@ test('removes an unopened project without touching disk and remembers remaining 
   await waitForWindowCount(app, 1);
 
   // B 现在未绑定任何窗口：移除应直接成功，不修改磁盘文件，并从列表消失。
-  const removeB = sidebar.getByRole('button', { name: '移除项目 工作区 B', exact: true });
+  const removeB = projectList.getByRole('button', { name: '移除项目 工作区 B', exact: true });
   await expect(removeB).toBeVisible();
   await removeB.click();
   await expect(removeB).toHaveCount(0);
@@ -210,7 +231,7 @@ test('opens a dragged markdown file as a tab without invalid payload error', asy
   await expect(tabByTitle(page, 'drop.md')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('alert')).toHaveCount(0);
   const sidebar = page.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel });
-  await expect(sidebar.getByRole('heading', { name: '拖入 文件', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: '拖入 文件', exact: true })).toBeVisible();
   await expect(
     sidebar.getByRole('group', { name: zhCommon.workspace.fileTree }).getByRole('button', {
       name: 'drop.md',
@@ -277,22 +298,30 @@ test('switches to an unbound project from the sidebar and loads its workspace tr
   await waitForWindowCount(app, 1);
 
   // 目标项目未绑定：切换会替换当前内容，必须先弹未保存确认；取消保持原状。
-  await sidebar.getByRole('button', { name: '工作区 B', exact: true }).click();
+  const projects = await openSidebarProjects(sidebar);
+  await projects.getByRole('button', { name: '工作区 B', exact: true }).click();
   const unsaved = page.getByRole('dialog', { name: zhCommon.unsaved.title });
   await expect(unsaved).toBeVisible();
   await unsaved.getByRole('button', { name: zhCommon.unsaved.cancel, exact: true }).click();
   await expect(page.getByRole('dialog', { name: zhCommon.unsaved.title })).toHaveCount(0);
-  await expect(sidebar.getByRole('heading', { name: '工作区 A', exact: true })).toBeVisible();
+  await expect(
+    sidebar.getByRole('button', { name: '工作区 A', exact: true, expanded: true }),
+  ).toBeVisible();
   await expect.poll(() => isTabDirty(page, 'a.md')).toBe(true);
 
-  await sidebar.getByRole('button', { name: '工作区 B', exact: true }).click();
+  await projects.getByRole('button', { name: '工作区 B', exact: true }).click();
   await expect(page.getByRole('dialog', { name: zhCommon.unsaved.title })).toBeVisible();
   await page
     .getByRole('dialog', { name: zhCommon.unsaved.title })
     .getByRole('button', { name: zhCommon.unsaved.discard, exact: true })
     .click();
-  await expect(sidebar.getByRole('heading', { name: '工作区 B', exact: true })).toBeVisible();
-  await expect(sidebar.getByRole('button', { name: '工作区 A', exact: true })).toBeVisible();
+  await expect(
+    sidebar.getByRole('button', { name: '工作区 B', exact: true, expanded: false }),
+  ).toBeVisible();
+  const switchedProjects = await openSidebarProjects(sidebar);
+  await expect(
+    switchedProjects.getByRole('button', { name: '工作区 A', exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('tab')).toHaveCount(0);
   await expect(
     sidebar.getByRole('group', { name: zhCommon.workspace.fileTree }).getByRole('button', {
@@ -329,16 +358,19 @@ test('sidebar switch to a project bound to another window focuses it and keeps c
   // B 已绑定窗口 B；在窗口 A 侧栏点击项目 B 只聚焦窗口 B，不弹未保存确认且不改变 A 的工作区/脏标签。
   await focusPageWindow(app, page);
   await expect.poll(() => isPageWindowFocused(app, page)).toBe(true);
-  await sidebarA.getByRole('button', { name: '工作区 B', exact: true }).click();
+  const projectsA = await openSidebarProjects(sidebarA);
+  await projectsA.getByRole('button', { name: '工作区 B', exact: true }).click();
 
   await expect.poll(() => isPageWindowFocused(app, pageB)).toBe(true);
   await expect(page.getByRole('dialog', { name: zhCommon.unsaved.title })).toHaveCount(0);
-  await expect(sidebarA.getByRole('heading', { name: '工作区 A', exact: true })).toBeVisible();
+  await expect(
+    sidebarA.getByRole('button', { name: '工作区 A', exact: true, expanded: true }),
+  ).toBeVisible();
   await expect(tabByTitle(page, 'a.md')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => getEditorText(page)).toBe('# A\ndirty-in-A');
   await expect.poll(() => isTabDirty(page, 'a.md')).toBe(true);
   const sidebarB = pageB.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel });
-  await expect(sidebarB.getByRole('heading', { name: '工作区 B', exact: true })).toBeVisible();
+  await expect(sidebarB.getByRole('button', { name: '工作区 B', exact: true })).toBeVisible();
   await expect.poll(() => getWindowCount(app)).toBe(2);
 });
 
@@ -353,7 +385,7 @@ test('opens a dragged workspace folder and registers it as a project', async () 
 
   const sidebar = page.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel });
   await expect(sidebar).toBeVisible();
-  await expect(sidebar.getByRole('heading', { name: '拖入 工作区', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: '拖入 工作区', exact: true })).toBeVisible();
   await expect(
     sidebar.getByRole('group', { name: zhCommon.workspace.fileTree }).getByRole('button', {
       name: 'drop.md',
