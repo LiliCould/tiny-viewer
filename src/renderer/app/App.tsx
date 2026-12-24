@@ -32,6 +32,7 @@ import { WelcomePage } from '../features/welcome/WelcomePage';
 import { useRemoveProject } from '../features/workspace/useRemoveProject';
 import { useSwitchProject } from '../features/workspace/useSwitchProject';
 import { WorkspaceSidebar } from '../features/workspace/WorkspaceSidebar';
+import { useAppTheme } from '../hooks/useAppTheme';
 import { useRecoveryDraft } from '../hooks/useRecoveryDraft';
 import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
 import { rendererI18n, resolveLocale } from '../i18n';
@@ -59,6 +60,7 @@ function AppContent() {
   const { i18n } = useTranslation();
   const ready = useStore(store, (state) => state.ready);
   const settings = useStore(store, (state) => state.settings);
+  useAppTheme(settings?.theme);
   const projects = useStore(store, (state) => state.projects);
   const context = useStore(store, (state) => state.context);
   const error = useStore(store, (state) => state.error);
