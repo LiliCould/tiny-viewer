@@ -64,17 +64,13 @@ async function clearDraftQuietly(api: SaveDocumentApi, docId: string): Promise<v
   }
 }
 
-/**
- * 冲突安全的保存流程：
- * - untitled / 另存为：先弹保存对话框，再调用 file.saveAs（主进程校验目标未被其他标签打开）；
- * - 已有文件：携带原始基线调用 file.save；keep-mine 冲突在保存前确认覆盖；
- * - 只有 `saved` 才更新基线/清除脏标记/清理恢复草稿；
- * - `conflict` 写入冲突元数据但保留脏状态，`missing` 只标记缺失而不重建文件。
- */
-export async function saveDocument(
+/** 同一窗口文档 store 上按 docId 串行化保存，避免并发保存使用旧基线互相冲突。 */
+const inFlightSaves = new WeakMap<DocumentStoreApi, Map<string, Promise<SaveDocumentResult>>>();
+
+async function saveDocumentInternal(
   docId: string,
   deps: SaveDocumentDeps,
-  options: SaveDocumentOptions = {},
+  options: SaveDocumentOptions,
 ): Promise<SaveDocumentResult> {
   const meta = deps.store.getState().docs[docId];
   if (!meta) {
@@ -143,7 +139,9 @@ export async function saveDocument(
         ? ({ exists: false } as const)
         : ({ exists: true, version: meta.baselineVersion } as const);
 
-    await trySyncWindow(deps.api, deps.store, { activeFilePath: filePath });
+    if (deps.api.window) {
+      await trySyncWindow(deps.api, deps.store, { activeFilePath: filePath });
+    }
     let outcome;
     try {
       outcome = await deps.api.file.save({
@@ -156,7 +154,9 @@ export async function saveDocument(
         ...(recreate ? { recreate: true } : {}),
       });
     } finally {
-      await trySyncWindow(deps.api, deps.store);
+      if (deps.api.window) {
+        await trySyncWindow(deps.api, deps.store);
+      }
     }
 
     if (outcome.status === 'saved') {
@@ -180,4 +180,40 @@ export async function saveDocument(
   } catch (caught) {
     return { status: 'failed', error: decodeTinyViewerError(caught).toPayload() };
   }
+}
+
+/**
+ * 冲突安全的保存流程：
+ * - untitled / 另存为：先弹保存对话框，再调用 file.saveAs（主进程校验目标未被其他标签打开）；
+ * - 已有文件：携带原始基线调用 file.save；keep-mine 冲突在保存前确认覆盖；
+ * - 只有 `saved` 才更新基线/清除脏标记/清理恢复草稿；
+ * - `conflict` 写入冲突元数据但保留脏状态，`missing` 只标记缺失而不重建文件。
+ * 同一文档已有保存在途时复用该 Promise，保证按键重复触发不会用旧基线并发写盘。
+ */
+export function saveDocument(
+  docId: string,
+  deps: SaveDocumentDeps,
+  options: SaveDocumentOptions = {},
+): Promise<SaveDocumentResult> {
+  const existing = inFlightSaves.get(deps.store)?.get(docId);
+  if (existing) {
+    return existing;
+  }
+  let pending = inFlightSaves.get(deps.store);
+  if (!pending) {
+    pending = new Map<string, Promise<SaveDocumentResult>>();
+    inFlightSaves.set(deps.store, pending);
+  }
+  const task = saveDocumentInternal(docId, deps, options).finally(() => {
+    const current = inFlightSaves.get(deps.store);
+    if (!current) {
+      return;
+    }
+    current.delete(docId);
+    if (current.size === 0) {
+      inFlightSaves.delete(deps.store);
+    }
+  });
+  pending.set(docId, task);
+  return task;
 }

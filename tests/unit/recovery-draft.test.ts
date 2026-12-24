@@ -150,6 +150,68 @@ describe('useRecoveryDraft', () => {
     unmount();
   });
 
+  it('discardDirty clears the draft, cancels the timer and suppresses blur/unmount writes for discarded text', async () => {
+    const fake = createFakeApi();
+    const texts = new Map<string, string>([['doc-1', 'discarded text']]);
+    const controller = createController(texts);
+    const docs: Record<string, DocumentMeta> = { 'doc-1': createMeta() };
+    const { result, unmount } = renderHook(
+      ({ currentDocs }: { currentDocs: Record<string, DocumentMeta> }) =>
+        useRecoveryDraft({ api: fake.api, docs: currentDocs, controller }),
+      { initialProps: { currentDocs: docs } },
+    );
+
+    await act(async () => {
+      vi.advanceTimersByTime(RECOVERY_DEBOUNCE_MS / 2);
+    });
+    act(() => {
+      result.current.discardDirty();
+    });
+    expect(fake.clearDraft).toHaveBeenCalledWith('doc-1');
+
+    await act(async () => {
+      vi.advanceTimersByTime(RECOVERY_DEBOUNCE_MS);
+      await Promise.resolve();
+    });
+    act(() => {
+      dispatchWindowEvent('blur');
+    });
+    expect(fake.writeDraft).not.toHaveBeenCalled();
+
+    unmount();
+    expect(fake.writeDraft).not.toHaveBeenCalled();
+  });
+
+  it('allows a new draft after discarded text changes', async () => {
+    const fake = createFakeApi();
+    const texts = new Map<string, string>([['doc-1', 'discarded text']]);
+    const controller = createController(texts);
+    const docs: Record<string, DocumentMeta> = { 'doc-1': createMeta() };
+    const { result, rerender, unmount } = renderHook(
+      ({ currentDocs }: { currentDocs: Record<string, DocumentMeta> }) =>
+        useRecoveryDraft({ api: fake.api, docs: currentDocs, controller }),
+      { initialProps: { currentDocs: docs } },
+    );
+
+    act(() => {
+      result.current.discardDirty();
+    });
+    texts.set('doc-1', 'new edit');
+    rerender({ currentDocs: { 'doc-1': { ...docs['doc-1'], dirty: true } } });
+    await act(async () => {
+      vi.advanceTimersByTime(RECOVERY_DEBOUNCE_MS);
+      await Promise.resolve();
+    });
+
+    expect(fake.writeDraft).toHaveBeenCalledTimes(1);
+    expect(fake.writeDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'doc-1', text: 'new edit' }),
+    );
+
+    rerender({ currentDocs: { 'doc-1': { ...docs['doc-1'], dirty: false } } });
+    unmount();
+  });
+
   it('writes immediately on window blur, beforeunload and unmount with the latest text', async () => {
     const fake = createFakeApi();
     const texts = new Map<string, string>([['doc-1', 'latest']]);

@@ -127,6 +127,19 @@ export async function handleExternalFileChange(
   if (!latest) {
     return;
   }
+  // IPC 往返期间文档可能被用户编辑、切换路径或进入冲突/缺失：不得用旧磁盘内容覆盖新状态。
+  if (latest.filePath === null || !samePath(latest.filePath, afterCheck.filePath)) {
+    return;
+  }
+  if (latest.dirty) {
+    deps.store.getState().updateDocument(initial.id, {
+      conflict: { currentVersion: disk.version, keepMine: false },
+    });
+    return;
+  }
+  if (latest.conflict !== null || latest.missing) {
+    return;
+  }
   try {
     if (deps.controller.resetText) {
       deps.controller.resetText(initial.id, disk.text);

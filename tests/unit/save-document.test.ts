@@ -219,6 +219,46 @@ describe('saveDocument', () => {
     expect(harness.clearDraft).toHaveBeenCalledWith('doc-1');
   });
 
+  it('serializes overlapping saves of the same document and resolves both as saved without conflict', async () => {
+    const harness = createHarness();
+    let resolveSave:
+      ((value: Awaited<ReturnType<SaveDocumentApi['file']['save']>>) => void) | undefined;
+    harness.save.mockImplementationOnce(
+      () =>
+        new Promise<Awaited<ReturnType<SaveDocumentApi['file']['save']>>>((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+
+    const first = saveDocument('doc-1', harness.deps);
+    const second = saveDocument('doc-1', harness.deps);
+    expect(second).toBe(first);
+    expect(harness.save).toHaveBeenCalledTimes(1);
+
+    resolveSave?.({ status: 'saved', version: 'v2', mtimeMs: 20 });
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      { status: 'saved' },
+      { status: 'saved' },
+    ]);
+
+    expect(harness.save).toHaveBeenCalledTimes(1);
+    expect(harness.store.getState().docs['doc-1']).toMatchObject({
+      baselineVersion: 'v2',
+      dirty: false,
+      conflict: null,
+      missing: false,
+    });
+    expect(harness.clearDraft).toHaveBeenCalledWith('doc-1');
+
+    // 保存完成后允许下一次保存，并使用更新后的基线
+    harness.save.mockResolvedValueOnce({ status: 'saved', version: 'v3', mtimeMs: 21 });
+    const third = await saveDocument('doc-1', harness.deps);
+    expect(third).toEqual({ status: 'saved' });
+    expect(harness.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({ baseline: { exists: true, version: 'v2' } }),
+    );
+  });
+
   it('returns failed and keeps dirty state when file.save rejects', async () => {
     const harness = createHarness();
     harness.save.mockRejectedValueOnce(new AppError('SAVE_FAILED', { path: 'C:\\Notes\\a.md' }));

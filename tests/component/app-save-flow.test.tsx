@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
 import { rendererI18n } from '../../src/renderer/i18n';
 import { useUiStore } from '../../src/renderer/stores/uiStore';
+import { RECOVERY_DEBOUNCE_MS } from '../../src/shared/constants/limits';
 import type {
   AppOnOpenRequestEvent,
   FileOnExternalChangeEvent,
@@ -39,6 +40,7 @@ function createFakeApi() {
   const openListeners = new Set<(event: AppOnOpenRequestEvent) => void>();
   const menuListeners = new Set<(event: { commandId: string }) => void>();
   const externalListeners = new Set<(event: FileOnExternalChangeEvent) => void>();
+  const closeListeners = new Set<(event: { windowId: string }) => void>();
 
   const read = vi.fn<TinyViewerApi['file']['read']>(async ({ filePath }) => ({
     filePath,
@@ -72,13 +74,16 @@ function createFakeApi() {
     cleared: true,
   }));
   const logWrite = vi.fn<TinyViewerApi['app']['logWrite']>(async () => ({ logged: true }));
+  const confirmCloseWindow = vi.fn<TinyViewerApi['app']['confirmCloseWindow']>(async () => ({
+    closed: true,
+  }));
 
   const api: TinyViewerApi = {
     app: {
       getInfo: vi.fn(async () => ({ name: 'tiny-viewer', version: '0.1.0', isDev: true })),
       openTarget: vi.fn(async () => ({ status: 'opened-current' as const })),
       newWindow: vi.fn(async () => CONTEXT),
-      confirmCloseWindow: vi.fn(async () => ({ closed: true })),
+      confirmCloseWindow,
       confirmRemoveProject: vi.fn(async () => ({ removed: true })),
       logWrite,
       onOpenRequest: (listener) => {
@@ -96,7 +101,10 @@ function createFakeApi() {
       syncDocuments: vi.fn(async () => ({ synced: true })),
       close: vi.fn(async () => ({ status: 'closing' as const })),
       onContextChanged: vi.fn(() => () => {}),
-      onCloseRequest: vi.fn(() => () => {}),
+      onCloseRequest: (listener) => {
+        closeListeners.add(listener);
+        return () => closeListeners.delete(listener);
+      },
       onFocusFile: vi.fn(() => () => {}),
     },
     config: {
@@ -149,9 +157,15 @@ function createFakeApi() {
     message,
     writeDraft,
     clearDraft,
+    confirmCloseWindow,
     emitOpen(event: AppOnOpenRequestEvent) {
       for (const listener of [...openListeners]) {
         listener(event);
+      }
+    },
+    emitCloseRequest(windowId: string) {
+      for (const listener of [...closeListeners]) {
+        listener({ windowId });
       }
     },
     emitMenu(commandId: string) {
@@ -177,7 +191,7 @@ function createFakeApi() {
 async function renderWithOpenFile() {
   const fake = createFakeApi();
   window.tinyViewer = fake.api;
-  render(<App />);
+  const view = render(<App />);
   await waitFor(() => {
     expect(fake.listenerCounts().open).toBe(1);
     expect(fake.listenerCounts().menu).toBe(1);
@@ -185,7 +199,12 @@ async function renderWithOpenFile() {
   });
   fake.emitOpen({ target: { kind: 'file', path: FILE_PATH }, mode: 'direct' });
   expect(await screen.findByRole('tab', { name: /a\.md/ })).toBeInTheDocument();
-  return fake;
+  return { ...fake, unmount: view.unmount };
+}
+
+function dispatchWindowEvent(type: string): void {
+  const host = globalThis as unknown as { dispatchEvent?: (event: Event) => boolean };
+  host.dispatchEvent?.(new Event(type));
 }
 
 beforeEach(async () => {
@@ -395,5 +414,73 @@ describe('App save conflict and missing wiring', () => {
     fake.save.mockResolvedValueOnce({ status: 'missing' });
     fake.emitMenu('file:save');
     expect(await screen.findByRole('dialog')).toHaveTextContent('a.md');
+  });
+
+  it('serializes overlapping file:save commands so a double trigger stays clean without conflict', async () => {
+    const fake = await renderWithOpenFile();
+    let resolveSave:
+      ((value: Awaited<ReturnType<TinyViewerApi['file']['save']>>) => void) | undefined;
+    fake.save.mockImplementationOnce(
+      () =>
+        new Promise<Awaited<ReturnType<TinyViewerApi['file']['save']>>>((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+
+    fake.emitMenu('file:save');
+    fake.emitMenu('file:save');
+    await waitFor(() => {
+      expect(fake.save).toHaveBeenCalledTimes(1);
+    });
+    resolveSave?.({ status: 'saved', version: 'v2', mtimeMs: 2 });
+    await waitFor(() => {
+      expect(fake.clearDraft).toHaveBeenCalledWith(expect.any(String));
+    });
+    expect(fake.save).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    fake.emitMenu('file:save');
+    await waitFor(() => {
+      expect(fake.save).toHaveBeenCalledTimes(2);
+    });
+    expect(fake.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({ baseline: { exists: true, version: 'v2' } }),
+    );
+  });
+
+  it('clears discarded drafts on close proceed and suppresses draft writes on blur/unmount', async () => {
+    const fake = await renderWithOpenFile();
+    const user = userEvent.setup();
+    fake.save.mockResolvedValueOnce({
+      status: 'conflict',
+      currentVersion: 'v-disk',
+      currentMtimeMs: 5,
+    });
+    fake.emitMenu('file:save');
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: '保留我的修改' }));
+
+    fake.clearDraft.mockClear();
+    fake.writeDraft.mockClear();
+    fake.emitCloseRequest('window-1');
+    await screen.findByRole('dialog');
+    await user.click(screen.getByRole('button', { name: '不保存' }));
+
+    await waitFor(() => {
+      expect(fake.confirmCloseWindow).toHaveBeenCalledWith({
+        windowId: 'window-1',
+        confirmed: true,
+      });
+    });
+    expect(fake.clearDraft).toHaveBeenCalledWith(expect.any(String));
+
+    act(() => {
+      dispatchWindowEvent('blur');
+    });
+    fake.unmount();
+    expect(fake.writeDraft).not.toHaveBeenCalled();
+
+    await new Promise((resolve) => setTimeout(resolve, RECOVERY_DEBOUNCE_MS + 100));
+    expect(fake.writeDraft).not.toHaveBeenCalled();
   });
 });

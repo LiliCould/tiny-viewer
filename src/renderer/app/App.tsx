@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
 import { COMMANDS, type CommandId } from '../../shared/constants/commands';
@@ -53,6 +53,7 @@ function AppContent() {
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [missingDialogDocId, setMissingDialogDocId] = useState<string | null>(null);
+  const pendingSavesRef = useRef(new Map<string, Promise<SaveDocumentResult>>());
   const { i18n } = useTranslation();
   const ready = useStore(store, (state) => state.ready);
   const settings = useStore(store, (state) => state.settings);
@@ -109,30 +110,42 @@ function AppContent() {
   );
 
   const performSave = useCallback(
-    async (docId: string, options: SaveDocumentOptions = {}): Promise<SaveDocumentResult> => {
-      store.getState().setError(null);
-      const result = await saveDocument(
-        docId,
-        {
-          api,
-          store: documentStore,
-          controller,
-          requestOverwriteConfirm,
-        },
-        options,
-      );
-      if (result.status === 'failed') {
-        store.getState().setError(result.error);
-      } else if (result.status === 'missing') {
-        setMissingDialogDocId(docId);
-      } else if (result.status === 'saved') {
-        setMissingDialogDocId((current) => (current === docId ? null : current));
-        const updated = documentStore.getState().docs[docId];
-        if (updated) {
-          document.title = updated.title;
-        }
+    (docId: string, options: SaveDocumentOptions = {}): Promise<SaveDocumentResult> => {
+      const pending = pendingSavesRef.current.get(docId);
+      if (pending) {
+        return pending;
       }
-      return result;
+      store.getState().setError(null);
+      const task = (async (): Promise<SaveDocumentResult> => {
+        try {
+          const result = await saveDocument(
+            docId,
+            {
+              api,
+              store: documentStore,
+              controller,
+              requestOverwriteConfirm,
+            },
+            options,
+          );
+          if (result.status === 'failed') {
+            store.getState().setError(result.error);
+          } else if (result.status === 'missing') {
+            setMissingDialogDocId(docId);
+          } else if (result.status === 'saved') {
+            setMissingDialogDocId((current) => (current === docId ? null : current));
+            const updated = documentStore.getState().docs[docId];
+            if (updated) {
+              document.title = updated.title;
+            }
+          }
+          return result;
+        } finally {
+          pendingSavesRef.current.delete(docId);
+        }
+      })();
+      pendingSavesRef.current.set(docId, task);
+      return task;
     },
     [api, controller, documentStore, requestOverwriteConfirm, store],
   );

@@ -22,6 +22,14 @@ function createMeta(overrides: Partial<DocumentMeta> = {}): DocumentMeta {
   };
 }
 
+function createDeferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
 function createHarness(metaOverrides: Partial<DocumentMeta> = {}, text = 'local text') {
   const store = createDocumentStore();
   store.getState().addDocument(createMeta(metaOverrides));
@@ -178,6 +186,116 @@ describe('handleExternalFileChange', () => {
     expect(harness.read).not.toHaveBeenCalled();
     expect(harness.store.getState().docs['doc-1']).toMatchObject({
       missing: true,
+      dirty: false,
+      baselineVersion: 'v1',
+    });
+  });
+
+  it('does not clobber local edits made while checkVersion is in flight', async () => {
+    const harness = createHarness();
+    const pendingCheck =
+      createDeferred<Awaited<ReturnType<ExternalChangeApi['file']['checkVersion']>>>();
+    harness.checkVersion.mockReturnValueOnce(pendingCheck.promise);
+
+    const completion = handleExternalFileChange(
+      { filePath: 'C:\\Notes\\a.md', kind: 'changed' },
+      {
+        api: harness.api,
+        store: harness.store,
+        controller: harness.controller,
+        notify: harness.notify,
+      },
+    );
+    harness.texts.set('doc-1', 'fresh edit during check');
+    harness.store.getState().updateDocument('doc-1', { dirty: true });
+    pendingCheck.resolve({ exists: true, version: 'v2', mtimeMs: 5 });
+    await completion;
+
+    expect(harness.read).not.toHaveBeenCalled();
+    expect(harness.controller.resetText).not.toHaveBeenCalled();
+    expect(harness.texts.get('doc-1')).toBe('fresh edit during check');
+    expect(harness.store.getState().docs['doc-1']).toMatchObject({
+      dirty: true,
+      baselineVersion: 'v1',
+      conflict: { currentVersion: 'v2', keepMine: false },
+    });
+  });
+
+  it('does not overwrite edits made while reading disk content for a clean reload', async () => {
+    const harness = createHarness();
+    harness.checkVersion.mockResolvedValueOnce({ exists: true, version: 'v2', mtimeMs: 5 });
+    const pendingRead = createDeferred<Awaited<ReturnType<ExternalChangeApi['file']['read']>>>();
+    harness.read.mockReturnValueOnce(pendingRead.promise);
+
+    const completion = handleExternalFileChange(
+      { filePath: 'C:\\Notes\\a.md', kind: 'changed' },
+      {
+        api: harness.api,
+        store: harness.store,
+        controller: harness.controller,
+        notify: harness.notify,
+      },
+    );
+    await vi.waitFor(() => {
+      expect(harness.read).toHaveBeenCalledWith({ filePath: 'C:\\Notes\\a.md' });
+    });
+    harness.texts.set('doc-1', 'fresh edit during read');
+    harness.store.getState().updateDocument('doc-1', { dirty: true });
+    pendingRead.resolve({
+      filePath: 'C:\\Notes\\a.md',
+      text: 'disk v2',
+      encoding: 'utf8',
+      eol: 'crlf',
+      version: 'v2',
+      mtimeMs: 5,
+    });
+    await completion;
+
+    expect(harness.controller.resetText).not.toHaveBeenCalled();
+    expect(harness.controller.replaceText).not.toHaveBeenCalled();
+    expect(harness.texts.get('doc-1')).toBe('fresh edit during read');
+    expect(harness.notify).not.toHaveBeenCalled();
+    expect(harness.store.getState().docs['doc-1']).toMatchObject({
+      dirty: true,
+      baselineVersion: 'v1',
+      conflict: { currentVersion: 'v2', keepMine: false },
+      missing: false,
+    });
+  });
+
+  it('bails out when the document path changed while reading disk content', async () => {
+    const harness = createHarness();
+    harness.checkVersion.mockResolvedValueOnce({ exists: true, version: 'v2', mtimeMs: 5 });
+    const pendingRead = createDeferred<Awaited<ReturnType<ExternalChangeApi['file']['read']>>>();
+    harness.read.mockReturnValueOnce(pendingRead.promise);
+
+    const completion = handleExternalFileChange(
+      { filePath: 'C:\\Notes\\a.md', kind: 'changed' },
+      {
+        api: harness.api,
+        store: harness.store,
+        controller: harness.controller,
+        notify: harness.notify,
+      },
+    );
+    await vi.waitFor(() => {
+      expect(harness.read).toHaveBeenCalledWith({ filePath: 'C:\\Notes\\a.md' });
+    });
+    harness.store.getState().updateDocument('doc-1', { filePath: 'C:\\Notes\\other.md' });
+    pendingRead.resolve({
+      filePath: 'C:\\Notes\\a.md',
+      text: 'old disk text',
+      encoding: 'utf8',
+      eol: 'lf',
+      version: 'v2',
+      mtimeMs: 5,
+    });
+    await completion;
+
+    expect(harness.controller.resetText).not.toHaveBeenCalled();
+    expect(harness.notify).not.toHaveBeenCalled();
+    expect(harness.store.getState().docs['doc-1']).toMatchObject({
+      filePath: 'C:\\Notes\\other.md',
       dirty: false,
       baselineVersion: 'v1',
     });
