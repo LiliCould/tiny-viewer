@@ -13,5 +13,28 @@
     "close": "关闭",
     "newWindow": "新建窗口",
     "ok": "确定"
+  },
+  "menu": {
+    "file": "文件",
+    "view": "视图",
+    "help": "帮助",
+    "fileNew": "新建",
+    "fileOpen": "打开文件…",
+    "fileOpenFolder": "打开文件夹…",
+    "windowNew": "新建窗口",
+    "fileSave": "保存",
+    "fileSaveAs": "另存为…",
+    "fileClose": "关闭标签",
+    "windowClose": "关闭窗口",
+    "appRecovery": "恢复草稿",
+    "appSettings": "设置…",
+    "appAbout": "关于 tiny-viewer",
+    "appOpenRepository": "访问仓库"
+  },
+  "open": {
+    "folderRequiresMultiTab": "打开文件夹需要切换到多标签模式，请在设置中将页面模式切换为“多标签”。"
+  },
+  "dialog": {
+    "markdownFilter": "Markdown 文件"
   }
 }

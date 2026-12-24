@@ -1,0 +1,529 @@
+import type { ZodType } from 'zod';
+import { LOG_WRITE_THROTTLE_MS } from '../../shared/constants/limits';
+import { IPC, IPC_EVENTS, type IpcChannel } from '../../shared/constants/ipc';
+import { AppError } from '../../shared/errors';
+import {
+  appConfirmCloseWindowRequestSchema,
+  appConfirmRemoveProjectRequestSchema,
+  appGetInfoRequestSchema,
+  appOpenTargetRequestSchema,
+  configGetRequestSchema,
+  configUpdateRequestSchema,
+  dialogMessageRequestSchema,
+  dialogOpenFileRequestSchema,
+  dialogOpenFolderRequestSchema,
+  dialogSaveFileRequestSchema,
+  fileCheckVersionRequestSchema,
+  fileReadRequestSchema,
+  fileSaveAsRequestSchema,
+  fileSaveRequestSchema,
+  logWriteRequestSchema,
+  recoveryClearDraftRequestSchema,
+  recoveryDiscardRequestSchema,
+  recoveryListRequestSchema,
+  recoveryLoadRequestSchema,
+  recoveryWriteDraftRequestSchema,
+  windowCloseRequestSchema,
+  windowGetContextRequestSchema,
+  workspaceAddProjectRequestSchema,
+  workspaceGetTreeRequestSchema,
+  workspaceListProjectsRequestSchema,
+  workspaceRemoveProjectRequestSchema,
+  workspaceSwitchRequestSchema,
+  type AppConfirmCloseWindowResponse,
+  type DialogMessageRequest,
+  type DialogMessageResponse,
+  type DialogOpenFileRequest,
+  type DialogOpenFileResponse,
+  type DialogOpenFolderRequest,
+  type DialogOpenFolderResponse,
+  type DialogSaveFileRequest,
+  type DialogSaveFileResponse,
+  type WindowCloseResponse,
+} from '../../shared/schemas/ipc';
+import type { RecoveryDraft } from '../../shared/schemas/recovery';
+import type { VersionCheck } from '../../shared/schemas/ipc';
+import type { AppInfo, ProjectWithExists, Settings, WindowContext } from '../../shared/types';
+import type { AppServices } from '../app-services';
+import { fileTabId, type OpenService, type OpenUiPort } from '../open/service';
+import { isPathInside, normalizePath, pathKey } from '../platform/path';
+import { classifyRecovery } from '../recovery/classify';
+import type { WindowManager } from '../window/manager';
+import { createIpcHandler, type IpcSenderEvent } from './guards';
+
+/** 可注入的 ipcMain.handle 适配端口，便于测试与主进程解耦。 */
+export interface IpcRegistrar {
+  handle(
+    channel: IpcChannel,
+    listener: (event: IpcSenderEvent, payload: unknown) => Promise<unknown>,
+  ): void;
+}
+
+/** 系统对话框适配端口（由主进程注入 Electron dialog 实现）。 */
+export interface IpcDialogPort {
+  openFolder(request: DialogOpenFolderRequest): Promise<DialogOpenFolderResponse>;
+  openFile(request: DialogOpenFileRequest): Promise<DialogOpenFileResponse>;
+  saveFile(request: DialogSaveFileRequest): Promise<DialogSaveFileResponse>;
+  message(request: DialogMessageRequest): Promise<DialogMessageResponse>;
+}
+
+/** 窗口关闭拦截端口（由主进程管理真实 BrowserWindow 关闭）。 */
+export interface IpcWindowPort {
+  closeWindow(windowId: string): WindowCloseResponse;
+  confirmCloseWindow(windowId: string, confirmed: boolean): AppConfirmCloseWindowResponse;
+}
+
+export interface RegisterIpcDeps {
+  ipcMain: IpcRegistrar;
+  services: AppServices;
+  windows: WindowManager;
+  ui: OpenUiPort;
+  openService: OpenService;
+  dialogs: IpcDialogPort;
+  windowPort: IpcWindowPort;
+  getAppInfo(): AppInfo;
+  /** 配置变更后重建应用菜单。 */
+  onConfigChanged?: (settings: Settings) => void;
+}
+
+export interface IpcRegistration {
+  dispose(): void;
+}
+
+const WELCOME_CONTEXT = {
+  kind: 'workspace',
+  workspacePath: null,
+  filePath: null,
+  allowedRoots: [],
+} as const satisfies Omit<WindowContext, 'windowId'>;
+
+interface TreeSubscription {
+  pathKey: string;
+  unsubscribe: () => void;
+}
+
+/**
+ * 注册全部类型化 IPC handler：
+ * 每个通道都经 createIpcHandler 校验 sender 与请求 schema，
+ * 业务错误只返回 { code, params? }。
+ */
+export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
+  const { services, windows, ui, openService } = deps;
+  const approvedSavePaths = new Set<string>();
+  const treeSubscriptions = new Map<string, TreeSubscription>();
+  const lastLogAt = new Map<string, number>();
+
+  const handle = <TReq, TRes>(
+    channel: IpcChannel,
+    schema: ZodType<TReq>,
+    handler: (req: TReq, sender: WindowContext) => Promise<TRes>,
+  ): void => {
+    deps.ipcMain.handle(channel, createIpcHandler(schema, handler));
+  };
+
+  const listProjectsWithExists = async (): Promise<ProjectWithExists[]> => {
+    const projects = services.projects.list();
+    return Promise.all(
+      projects.map(async (project) => ({
+        ...project,
+        exists: await services.workspace.folderExists(project.path),
+      })),
+    );
+  };
+
+  const broadcastWorkspaceChanged = async (): Promise<void> => {
+    const projects = await listProjectsWithExists();
+    ui.broadcast(IPC_EVENTS.workspaceOnChanged, { projects });
+  };
+
+  const assertAllowedPath = (sender: WindowContext, rawPath: string): string => {
+    const normalized = normalizePath(rawPath);
+    const allowed = sender.allowedRoots.some((root) => isPathInside(root, normalized));
+    if (!allowed) {
+      throw new AppError('PATH_OUTSIDE_ALLOWED_ROOTS', { path: rawPath });
+    }
+    return normalized;
+  };
+
+  const diskStateForDraft = async (draft: RecoveryDraft): Promise<VersionCheck> => {
+    if (draft.filePath === null) {
+      return { exists: false };
+    }
+    try {
+      return await services.files.checkVersion(draft.filePath);
+    } catch (error) {
+      services.logger.warn('Failed to check recovery draft disk state', error);
+      return { exists: false };
+    }
+  };
+
+  const releaseTreeSubscription = (windowId: string): void => {
+    const subscription = treeSubscriptions.get(windowId);
+    if (!subscription) {
+      return;
+    }
+    subscription.unsubscribe();
+    treeSubscriptions.delete(windowId);
+  };
+
+  const ensureTreeSubscription = (windowId: string, workspacePath: string): void => {
+    const key = pathKey(workspacePath);
+    const existing = treeSubscriptions.get(windowId);
+    if (existing && existing.pathKey === key) {
+      return;
+    }
+    existing?.unsubscribe();
+    const unsubscribe = services.workspace.subscribe(workspacePath, () => {
+      void broadcastWorkspaceChanged().catch((error: unknown) => {
+        services.logger.warn('Failed to broadcast workspace change', error);
+      });
+    });
+    treeSubscriptions.set(windowId, { pathKey: key, unsubscribe });
+  };
+
+  /* ------------------------------ app ------------------------------ */
+
+  handle(IPC.appGetInfo, appGetInfoRequestSchema, async () => deps.getAppInfo());
+
+  handle(IPC.appOpenTarget, appOpenTargetRequestSchema, async (request, sender) => {
+    const resolved = await openService.resolveOpenTarget(request.target.path);
+    if (resolved.kind !== request.target.kind) {
+      throw new AppError('INVALID_PAYLOAD');
+    }
+    const normalizedRequest = { ...request, target: resolved };
+    return openService.handleOpenTargetRequest(normalizedRequest, sender.windowId);
+  });
+
+  handle(IPC.appConfirmCloseWindow, appConfirmCloseWindowRequestSchema, async (request, sender) => {
+    if (request.windowId !== sender.windowId) {
+      throw new AppError('INVALID_PAYLOAD');
+    }
+    return deps.windowPort.confirmCloseWindow(request.windowId, request.confirmed);
+  });
+
+  handle(
+    IPC.appConfirmRemoveProject,
+    appConfirmRemoveProjectRequestSchema,
+    async (request, sender) => {
+      if (!request.confirmed) {
+        return { removed: false };
+      }
+      const project = services.projects.list().find((item) => item.id === request.projectId);
+      if (!project) {
+        return { removed: false };
+      }
+      const bound = services.windows.findByWorkspace(project.path);
+      if (bound && bound.id !== sender.windowId) {
+        throw new AppError('INVALID_PAYLOAD');
+      }
+      const removed = services.projects.remove(project.id);
+      if (!removed) {
+        return { removed: false };
+      }
+      if (bound) {
+        services.openFiles.releaseWindow(bound.id);
+        releaseTreeSubscription(bound.id);
+        try {
+          ui.replaceContext(bound.id, {
+            ...WELCOME_CONTEXT,
+            allowedRoots: [...WELCOME_CONTEXT.allowedRoots],
+          });
+        } catch (error) {
+          services.logger.warn('Failed to reset window after project removal', error);
+        }
+      }
+      await broadcastWorkspaceChanged();
+      return { removed: true };
+    },
+  );
+
+  /* ----------------------------- window ---------------------------- */
+
+  handle(IPC.windowGetContext, windowGetContextRequestSchema, async (_request, sender) => ({
+    ...sender,
+    allowedRoots: [...sender.allowedRoots],
+  }));
+
+  handle(IPC.windowClose, windowCloseRequestSchema, async (_request, sender) =>
+    deps.windowPort.closeWindow(sender.windowId),
+  );
+
+  /* ----------------------------- config ---------------------------- */
+
+  handle(IPC.configGet, configGetRequestSchema, async () => services.config.get());
+
+  handle(IPC.configUpdate, configUpdateRequestSchema, async (patch) =>
+    services.config.update(patch),
+  );
+
+  /* ---------------------------- workspace -------------------------- */
+
+  handle(IPC.workspaceListProjects, workspaceListProjectsRequestSchema, async () =>
+    listProjectsWithExists(),
+  );
+
+  handle(IPC.workspaceAddProject, workspaceAddProjectRequestSchema, async (request) => {
+    const normalized = await services.workspace.validateFolder(request.folderPath);
+    const project = services.projects.add(normalized);
+    await broadcastWorkspaceChanged();
+    return project;
+  });
+
+  handle(IPC.workspaceRemoveProject, workspaceRemoveProjectRequestSchema, async (request) => {
+    const project = services.projects.list().find((item) => item.id === request.projectId);
+    if (!project) {
+      return { status: 'not-found' as const };
+    }
+    const bound = services.windows.findByWorkspace(project.path);
+    if (bound) {
+      ui.sendToWindow(bound.id, IPC_EVENTS.workspaceOnRemoveRequest, {
+        projectId: project.id,
+        windowId: bound.id,
+      });
+      return { status: 'needs-close' as const, windowId: bound.id };
+    }
+    const removed = services.projects.remove(project.id);
+    if (!removed) {
+      return { status: 'not-found' as const };
+    }
+    await broadcastWorkspaceChanged();
+    return { status: 'removed' as const };
+  });
+
+  handle(IPC.workspaceSwitch, workspaceSwitchRequestSchema, async (request, sender) => {
+    const normalized = await services.workspace.validateFolder(request.workspacePath);
+    services.openFiles.releaseWindow(sender.windowId);
+    releaseTreeSubscription(sender.windowId);
+    const updated = ui.replaceContext(sender.windowId, {
+      kind: 'workspace',
+      workspacePath: normalized,
+      filePath: null,
+      allowedRoots: [normalized],
+    });
+    if (!services.projects.findByPath(normalized)) {
+      services.projects.add(normalized);
+      await broadcastWorkspaceChanged();
+    }
+    return updated;
+  });
+
+  handle(IPC.workspaceGetTree, workspaceGetTreeRequestSchema, async (request, sender) => {
+    const normalized = normalizePath(request.workspacePath);
+    if (
+      sender.workspacePath === null ||
+      pathKey(sender.workspacePath) !== pathKey(normalized) ||
+      !sender.allowedRoots.some((root) => isPathInside(root, normalized))
+    ) {
+      throw new AppError('PATH_OUTSIDE_ALLOWED_ROOTS', { path: request.workspacePath });
+    }
+    ensureTreeSubscription(sender.windowId, normalized);
+    return services.workspace.getTree(normalized);
+  });
+
+  /* ------------------------------ file ----------------------------- */
+
+  handle(IPC.fileRead, fileReadRequestSchema, async (request, sender) => {
+    const normalized = assertAllowedPath(sender, request.filePath);
+    const existing = services.openFiles.findByFile(normalized);
+    if (existing && existing.windowId !== sender.windowId) {
+      throw new AppError('FILE_ALREADY_OPEN', { path: normalized });
+    }
+    const result = await services.files.read(normalized);
+    if (!existing) {
+      services.openFiles.claim({
+        windowId: sender.windowId,
+        tabId: fileTabId(normalized),
+        filePath: normalized,
+      });
+    }
+    return result;
+  });
+
+  handle(IPC.fileSave, fileSaveRequestSchema, async (request, sender) => {
+    const normalized = assertAllowedPath(sender, request.filePath);
+    const existing = services.openFiles.findByFile(normalized);
+    if (existing && existing.windowId !== sender.windowId) {
+      throw new AppError('FILE_ALREADY_OPEN', { path: normalized });
+    }
+    const outcome = await services.files.save({
+      filePath: normalized,
+      text: request.text,
+      encoding: request.encoding,
+      eol: request.eol,
+      baseline: request.baseline,
+      ...(request.overwrite === undefined ? {} : { overwrite: request.overwrite }),
+      ...(request.recreate === undefined ? {} : { recreate: request.recreate }),
+    });
+    if (outcome.status === 'saved' && !existing) {
+      services.openFiles.claim({
+        windowId: sender.windowId,
+        tabId: fileTabId(normalized),
+        filePath: normalized,
+      });
+    }
+    return outcome;
+  });
+
+  handle(IPC.fileSaveAs, fileSaveAsRequestSchema, async (request, sender) => {
+    const normalized = normalizePath(request.filePath);
+    const key = pathKey(normalized);
+    const withinAllowed = sender.allowedRoots.some((root) => isPathInside(root, normalized));
+    if (!withinAllowed && !approvedSavePaths.has(key)) {
+      throw new AppError('PATH_OUTSIDE_ALLOWED_ROOTS', { path: normalized });
+    }
+    if (services.openFiles.isPathOpen(normalized)) {
+      throw new AppError('FILE_ALREADY_OPEN', { path: normalized });
+    }
+    const activeEntry =
+      sender.filePath === null ? undefined : services.openFiles.findByFile(sender.filePath);
+    const outcome = await services.files.save({
+      filePath: normalized,
+      text: request.text,
+      encoding: request.encoding,
+      eol: request.eol,
+      baseline: { exists: false },
+      overwrite: true,
+      recreate: true,
+    });
+    if (outcome.status === 'saved') {
+      approvedSavePaths.delete(key);
+      if (activeEntry && activeEntry.windowId === sender.windowId) {
+        services.openFiles.rebind(activeEntry.windowId, activeEntry.tabId, normalized);
+      } else {
+        services.openFiles.claim({
+          windowId: sender.windowId,
+          tabId: fileTabId(normalized),
+          filePath: normalized,
+        });
+      }
+    }
+    return outcome;
+  });
+
+  handle(IPC.fileCheckVersion, fileCheckVersionRequestSchema, async (request, sender) => {
+    const normalized = assertAllowedPath(sender, request.filePath);
+    return services.files.checkVersion(normalized);
+  });
+
+  /* ----------------------------- dialog ---------------------------- */
+
+  handle(IPC.dialogOpenFolder, dialogOpenFolderRequestSchema, async (request) =>
+    deps.dialogs.openFolder(request),
+  );
+
+  handle(IPC.dialogOpenFile, dialogOpenFileRequestSchema, async (request) =>
+    deps.dialogs.openFile(request),
+  );
+
+  handle(IPC.dialogSaveFile, dialogSaveFileRequestSchema, async (request) => {
+    const result = await deps.dialogs.saveFile(request);
+    if (!result.canceled) {
+      approvedSavePaths.add(pathKey(result.path));
+    }
+    return result;
+  });
+
+  handle(IPC.dialogMessage, dialogMessageRequestSchema, async (request) =>
+    deps.dialogs.message(request),
+  );
+
+  /* ---------------------------- recovery --------------------------- */
+
+  handle(IPC.recoveryList, recoveryListRequestSchema, async () => {
+    const drafts = await services.recovery.list();
+    return Promise.all(
+      drafts.map(async (draft) => {
+        const disk = await diskStateForDraft(draft);
+        return {
+          id: draft.id,
+          title: draft.title,
+          filePath: draft.filePath,
+          updatedAt: draft.updatedAt,
+          state: classifyRecovery(draft, disk),
+        };
+      }),
+    );
+  });
+
+  handle(IPC.recoveryLoad, recoveryLoadRequestSchema, async (request) => {
+    const draft = await services.recovery.load(request.id);
+    if (!draft) {
+      throw new AppError('RECOVERY_INVALID');
+    }
+    const disk = await diskStateForDraft(draft);
+    const state = classifyRecovery(draft, disk);
+    return disk.exists ? { draft, state, currentVersion: disk.version } : { draft, state };
+  });
+
+  handle(IPC.recoveryDiscard, recoveryDiscardRequestSchema, async (request) => {
+    const existing = await services.recovery.load(request.id);
+    if (!existing) {
+      return { discarded: false };
+    }
+    await services.recovery.discard(request.id);
+    return { discarded: true };
+  });
+
+  handle(IPC.recoveryWriteDraft, recoveryWriteDraftRequestSchema, async (draft) => {
+    await services.recovery.write(draft);
+    return { written: true };
+  });
+
+  handle(IPC.recoveryClearDraft, recoveryClearDraftRequestSchema, async (request) => {
+    const existing = await services.recovery.load(request.id);
+    if (!existing) {
+      return { cleared: false };
+    }
+    await services.recovery.discard(request.id);
+    return { cleared: true };
+  });
+
+  /* ------------------------------- log ----------------------------- */
+
+  handle(IPC.logWrite, logWriteRequestSchema, async (request, sender) => {
+    const now = Date.now();
+    const last = lastLogAt.get(sender.windowId) ?? 0;
+    if (now - last < LOG_WRITE_THROTTLE_MS) {
+      return { logged: false };
+    }
+    lastLogAt.set(sender.windowId, now);
+    const write = services.logger[request.level];
+    write(request.message, request.detail);
+    return { logged: true };
+  });
+
+  /* --------------------------- side effects ------------------------ */
+
+  const unsubscribeConfig = services.config.onChange((settings) => {
+    try {
+      ui.broadcast(IPC_EVENTS.configOnChanged, settings);
+    } catch (error) {
+      services.logger.warn('Failed to broadcast config change', error);
+    }
+    try {
+      deps.onConfigChanged?.(settings);
+    } catch (error) {
+      services.logger.warn('Failed to rebuild menu after config change', error);
+    }
+  });
+
+  const unsubscribeClosed = windows.onClosed((windowId) => {
+    releaseTreeSubscription(windowId);
+    lastLogAt.delete(windowId);
+    services.openFiles.releaseWindow(windowId);
+  });
+
+  return {
+    dispose(): void {
+      unsubscribeConfig();
+      unsubscribeClosed();
+      for (const subscription of treeSubscriptions.values()) {
+        subscription.unsubscribe();
+      }
+      treeSubscriptions.clear();
+      approvedSavePaths.clear();
+      lastLogAt.clear();
+      void services.workspace.stopAll();
+    },
+  };
+}

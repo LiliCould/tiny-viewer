@@ -13,5 +13,28 @@
     "close": "Close",
     "newWindow": "New Window",
     "ok": "OK"
+  },
+  "menu": {
+    "file": "File",
+    "view": "View",
+    "help": "Help",
+    "fileNew": "New",
+    "fileOpen": "Open File…",
+    "fileOpenFolder": "Open Folder…",
+    "windowNew": "New Window",
+    "fileSave": "Save",
+    "fileSaveAs": "Save As…",
+    "fileClose": "Close Tab",
+    "windowClose": "Close Window",
+    "appRecovery": "Restore Drafts",
+    "appSettings": "Settings…",
+    "appAbout": "About tiny-viewer",
+    "appOpenRepository": "Visit Repository"
+  },
+  "open": {
+    "folderRequiresMultiTab": "Opening folders requires multi-tab mode. Switch the page mode to “Multi-tab” in Settings."
+  },
+  "dialog": {
+    "markdownFilter": "Markdown Files"
   }
 }
