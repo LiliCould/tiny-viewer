@@ -23,6 +23,30 @@ function createMemoryStore(initial: Record<string, unknown> = {}): MemoryStore {
   };
 }
 
+interface ToggleWriteStore extends MemoryStore {
+  setFailWrites(value: boolean): void;
+}
+
+function createToggleWriteStore(initial: Record<string, unknown> = {}): ToggleWriteStore {
+  const data = new Map<string, unknown>(Object.entries(initial));
+  let failWrites = true;
+  return {
+    data,
+    setFailWrites(value: boolean) {
+      failWrites = value;
+    },
+    get(key) {
+      return data.get(key);
+    },
+    set(key, value) {
+      if (failWrites) {
+        throw new Error('write failed');
+      }
+      data.set(key, value);
+    },
+  };
+}
+
 const isWindows = process.platform === 'win32';
 const rootDir = path.parse(process.cwd()).root;
 
@@ -159,6 +183,25 @@ describe('createConfigStore', () => {
     expect(storage.data.has(STORAGE_KEYS.settings)).toBe(false);
     expect(listener).not.toHaveBeenCalled();
   });
+
+  it('keeps in-memory settings unchanged and emits nothing when persistence fails', () => {
+    const storage = createToggleWriteStore();
+    const config = createConfigStore(storage);
+    const listener = vi.fn();
+    config.onChange(listener);
+
+    expect(() => config.update({ pageMode: 'single-page' })).toThrow('write failed');
+    expect(config.get()).toEqual({ language: 'system', pageMode: 'multi-tab' });
+    expect(storage.data.has(STORAGE_KEYS.settings)).toBe(false);
+    expect(listener).not.toHaveBeenCalled();
+
+    storage.setFailWrites(false);
+    expect(config.update({ pageMode: 'single-page' })).toEqual({
+      language: 'system',
+      pageMode: 'single-page',
+    });
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('createProjectStore', () => {
@@ -247,6 +290,37 @@ describe('createProjectStore', () => {
     const projects = createProjectStore(createMemoryStore());
 
     expect(() => projects.add('   ')).toThrowError(AppError);
+    expect(projects.list()).toEqual([]);
+  });
+
+  it('does not retain a project in memory or dedupe against it when persistence fails', () => {
+    const storage = createToggleWriteStore();
+    const projects = createProjectStore(storage);
+    const folder = path.join(rootDir, 'workspace', 'gamma');
+
+    expect(() => projects.add(folder)).toThrow('write failed');
+    expect(projects.list()).toEqual([]);
+    expect(projects.findByPath(folder)).toBeUndefined();
+    expect(storage.data.has(STORAGE_KEYS.projects)).toBe(false);
+
+    storage.setFailWrites(false);
+    const added = projects.add(folder);
+    expect(projects.list()).toEqual([added]);
+  });
+
+  it('keeps the project listed when removing fails to persist', () => {
+    const storage = createToggleWriteStore();
+    const projects = createProjectStore(storage);
+    storage.setFailWrites(false);
+    const added = projects.add(path.join(rootDir, 'workspace', 'delta'));
+    storage.setFailWrites(true);
+
+    expect(() => projects.remove(added.id)).toThrow('write failed');
+    expect(projects.list()).toEqual([added]);
+    expect(projects.findByPath(added.path)).toEqual(added);
+
+    storage.setFailWrites(false);
+    expect(projects.remove(added.id)).toBe(true);
     expect(projects.list()).toEqual([]);
   });
 });

@@ -81,8 +81,9 @@ export function createConfigStore(
       if (!merged.success) {
         throw new AppError('INVALID_PAYLOAD', undefined, merged.error);
       }
-      current = merged.data;
-      store.set(STORAGE_KEYS.settings, current);
+      const next = merged.data;
+      store.set(STORAGE_KEYS.settings, next);
+      current = next;
       emit();
       return { ...current };
     },

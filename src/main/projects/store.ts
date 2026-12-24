@@ -64,8 +64,8 @@ export function createProjectStore(
     return projects.find((project) => pathKey(project.path) === key);
   };
 
-  const persist = (): void => {
-    store.set(STORAGE_KEYS.projects, projects);
+  const persist = (next: Project[]): void => {
+    store.set(STORAGE_KEYS.projects, next);
   };
 
   return {
@@ -88,8 +88,9 @@ export function createProjectStore(
         name: path.basename(normalized) || normalized,
         addedAt: Date.now(),
       };
-      projects = [...projects, created];
-      persist();
+      const next = [...projects, created];
+      persist(next);
+      projects = next;
       return { ...created };
     },
 
@@ -98,8 +99,8 @@ export function createProjectStore(
       if (remaining.length === projects.length) {
         return false;
       }
+      persist(remaining);
       projects = remaining;
-      persist();
       return true;
     },
 
