@@ -446,6 +446,31 @@ describe('App workspace sidebar integration', () => {
     });
   });
 
+  it('does not reset or sync the current window when switch targets an already bound workspace', async () => {
+    const fake = createFakeApi();
+    fake.switchWorkspace.mockResolvedValueOnce({
+      windowId: 'window-1',
+      kind: 'workspace',
+      workspacePath: WORKSPACE_PATH,
+      filePath: null,
+      allowedRoots: [WORKSPACE_PATH],
+    });
+    window.tinyViewer = fake.api;
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByRole('button', { name: 'readme.md' });
+    await user.click(await screen.findByRole('button', { name: /^归档/ }));
+    await waitFor(() => {
+      expect(fake.switchWorkspace).toHaveBeenCalledWith({ workspacePath: 'D:\\Archive' });
+    });
+    expect(fake.api.window.syncDocuments).not.toHaveBeenCalled();
+    expect(fake.getTree).not.toHaveBeenCalledWith({ workspacePath: 'D:\\Archive' });
+    expect(
+      await screen.findByRole('complementary', { name: rendererI18nGet('workspace.sidebarLabel') }),
+    ).toHaveTextContent('工作笔记');
+  });
+
   it('does not render the sidebar for a single-file window', async () => {
     const singleFileContext: WindowContext = {
       windowId: 'window-2',
@@ -473,8 +498,8 @@ function rendererI18nGet(key: string): string {
   return initRendererI18n('zh-CN', 'zh-CN').t(key);
 }
 
-describe('AppShell folder drop', () => {
-  it('opens the dropped folder through the unified open target flow', async () => {
+describe('AppShell drag and drop', () => {
+  it('opens dropped paths through openTarget with detectKind for main-process classification', async () => {
     const fake = createFakeApi();
     window.tinyViewer = fake.api;
     const onDropError = vi.fn();
@@ -486,12 +511,13 @@ describe('AppShell folder drop', () => {
     const droppedFile = new File(['folder'], 'Dropped');
 
     fireEvent.drop(container.firstElementChild!, {
-      dataTransfer: { files: [droppedFile] },
+      dataTransfer: { files: [droppedFile], types: ['Files'] },
     });
 
     await waitFor(() => {
       expect(fake.openTarget).toHaveBeenCalledWith({
         target: { kind: 'folder', path: 'C:\\Dropped' },
+        detectKind: true,
       });
     });
     expect(fake.getDroppedPath).toHaveBeenCalledWith(droppedFile);
@@ -499,27 +525,53 @@ describe('AppShell folder drop', () => {
     expect(onDropError).not.toHaveBeenCalled();
   });
 
-  it('shows the localized multi-tab hint instead of opening folders in single-file mode', async () => {
+  it('routes a dropped markdown file through the same target flow without a folder warning', async () => {
     const fake = createFakeApi();
     window.tinyViewer = fake.api;
+    const onDropError = vi.fn();
+    fake.getDroppedPath.mockReturnValue('C:\\Docs\\dropped.md');
     const { container } = render(
-      <AppShell windowKind="single-file">
+      <AppShell windowKind="single-file" onDropError={onDropError}>
         <div />
       </AppShell>,
     );
 
     fireEvent.drop(container.firstElementChild!, {
-      dataTransfer: { files: [new File(['folder'], 'Dropped')] },
+      dataTransfer: { files: [new File(['# x'], 'dropped.md')], types: ['Files'] },
     });
 
     await waitFor(() => {
-      expect(fake.message).toHaveBeenCalledTimes(1);
+      expect(fake.openTarget).toHaveBeenCalledWith({
+        target: { kind: 'folder', path: 'C:\\Docs\\dropped.md' },
+        detectKind: true,
+      });
     });
-    expect(fake.message).toHaveBeenCalledWith({
-      type: 'warning',
-      messageKey: 'open.folderRequiresMultiTab',
+    expect(fake.message).not.toHaveBeenCalled();
+    expect(onDropError).not.toHaveBeenCalled();
+  });
+
+  it('ignores non-file drags whose dataTransfer types do not include Files', async () => {
+    const fake = createFakeApi();
+    window.tinyViewer = fake.api;
+    const onDropError = vi.fn();
+    const { container } = render(
+      <AppShell windowKind="workspace" onDropError={onDropError}>
+        <div />
+      </AppShell>,
+    );
+    const droppedFile = new File(['text'], 'Dropped');
+
+    fireEvent.drop(container.firstElementChild!, {
+      dataTransfer: { files: [droppedFile], types: ['text/plain'] },
     });
-    expect(fake.addProject).not.toHaveBeenCalled();
+    fireEvent.drop(container.firstElementChild!, {
+      dataTransfer: { types: ['text/plain'] },
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fake.getDroppedPath).not.toHaveBeenCalled();
     expect(fake.openTarget).not.toHaveBeenCalled();
+    expect(fake.message).not.toHaveBeenCalled();
+    expect(onDropError).not.toHaveBeenCalled();
   });
 });

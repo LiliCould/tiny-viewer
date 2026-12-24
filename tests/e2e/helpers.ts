@@ -668,6 +668,23 @@ export async function getWindowStates(
   );
 }
 
+/** 通过真实 BrowserWindow.focus() 聚焦指定页面所属窗口，触发 Electron focus 事件。 */
+export async function focusPageWindow(app: ElectronApplication, page: Page): Promise<void> {
+  const handle = await app.browserWindow(page);
+  try {
+    await handle.evaluate((target) => {
+      const window = target as unknown as {
+        show(): void;
+        focus(): void;
+      };
+      window.show();
+      window.focus();
+    });
+  } finally {
+    await handle.dispose();
+  }
+}
+
 export async function closeWindowByTitle(app: ElectronApplication, title: string): Promise<void> {
   const closed = await app.evaluate(({ BrowserWindow }, targetTitle) => {
     const window = BrowserWindow.getAllWindows().find((item) => item.getTitle() === targetTitle);

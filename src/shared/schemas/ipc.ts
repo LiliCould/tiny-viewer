@@ -123,6 +123,8 @@ export type AppGetInfoResponse = z.infer<typeof appGetInfoResponseSchema>;
 export const appOpenTargetRequestSchema = z.object({
   target: OpenTargetSchema,
   choice: OpenChoiceSchema.optional(),
+  /** 来源（如系统拖放）无法预知路径类型时，由主进程按文件系统解析实际类型。 */
+  detectKind: z.boolean().optional(),
 });
 export type AppOpenTargetRequest = z.infer<typeof appOpenTargetRequestSchema>;
 export const appOpenTargetResponseSchema = z.object({

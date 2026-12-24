@@ -18,6 +18,7 @@ import {
   syncWindowDocuments,
   type DocumentActionDeps,
 } from '../features/documents/documentActions';
+import { samePath } from '../features/documents/pathUtils';
 import { resolveConflict } from '../features/documents/resolveConflict';
 import {
   saveDocument,
@@ -337,11 +338,14 @@ function AppContent() {
     [actionDeps, api, reportError, store],
   );
 
-  const handleOpenDroppedFolder = useCallback(
-    async (folderPath: string): Promise<void> => {
+  const handleOpenDroppedPath = useCallback(
+    async (droppedPath: string): Promise<void> => {
       store.getState().setError(null);
       await syncWindowDocuments(actionDeps);
-      await api.app.openTarget({ target: { kind: 'folder', path: folderPath } });
+      await api.app.openTarget({
+        target: { kind: 'folder', path: droppedPath },
+        detectKind: true,
+      });
     },
     [actionDeps, api, store],
   );
@@ -354,9 +358,9 @@ function AppContent() {
         return;
       }
       closeDocumentInWindow(id, actionDeps);
-      await syncWindowDocuments(actionDeps).catch(() => undefined);
+      await syncWindowDocuments(actionDeps).catch(reportError);
     },
-    [actionDeps, guard, store],
+    [actionDeps, guard, reportError, store],
   );
 
   const handleSwitchProject = useCallback(
@@ -366,10 +370,15 @@ function AppContent() {
       if (result !== 'proceed') {
         return;
       }
-      await api.workspace.switch({ workspacePath: project.path });
-      resetWindowDocuments(controller, documentStore);
-      await syncWindowDocuments(actionDeps).catch(() => undefined);
       try {
+        const switched = await api.workspace.switch({ workspacePath: project.path });
+        if (switched.workspacePath === null || !samePath(switched.workspacePath, project.path)) {
+          // 目标工作区已绑定其他窗口：主进程只聚焦该窗口且不修改本窗口状态。
+          store.getState().setContext(switched);
+          return;
+        }
+        resetWindowDocuments(controller, documentStore);
+        await syncWindowDocuments(actionDeps);
         const nextContext = await api.window.getContext();
         store.getState().setContext(nextContext);
       } catch (caught) {
@@ -413,15 +422,18 @@ function AppContent() {
   }, [docs, missingDialogDocId]);
 
   useEffect(() => {
+    if (!ready) {
+      return;
+    }
     const sync = (): void => {
-      void syncWindowDocuments(actionDeps).catch(() => undefined);
+      void syncWindowDocuments(actionDeps).catch(reportError);
     };
+    // 仅在真实文档状态变化时同步；挂载期不发送空同步，避免覆盖主进程预占的打开目标。
     const unsubscribe = documentStore.subscribe(sync);
-    sync();
     return () => {
       unsubscribe();
     };
-  }, [actionDeps, documentStore]);
+  }, [actionDeps, documentStore, ready, reportError]);
 
   useEffect(() => {
     if (!settings) {
@@ -566,7 +578,7 @@ function AppContent() {
         topBar={tabBar}
         windowKind={context.kind}
         onDropError={reportError}
-        onOpenDroppedFolder={handleOpenDroppedFolder}
+        onOpenDroppedPath={handleOpenDroppedPath}
       >
         {error ? (
           <ActionErrorBanner

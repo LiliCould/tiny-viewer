@@ -4,6 +4,7 @@ import {
   SUPPORTED_LOCALES,
   type SupportedLocale,
 } from '../../shared/constants/app';
+import { resolveLocaleSetting } from '../../shared/i18n/locale';
 import type { LanguageSetting } from '../../shared/types';
 import { localeResources } from './resources.generated';
 
@@ -11,17 +12,7 @@ export type { LanguageSetting };
 export type LocaleResources = Record<string, Record<string, unknown>>;
 
 export function resolveLocale(setting: LanguageSetting, systemLanguage: string): SupportedLocale {
-  if (setting === 'zh-CN' || setting === 'en-US') {
-    return setting;
-  }
-  if (setting === 'system') {
-    const normalized = systemLanguage.trim().toLowerCase();
-    if (!normalized) {
-      return DEFAULT_LOCALE;
-    }
-    return normalized.startsWith('zh') ? 'zh-CN' : 'en-US';
-  }
-  return DEFAULT_LOCALE;
+  return resolveLocaleSetting(setting, systemLanguage);
 }
 
 function detectSystemLanguage(): string {

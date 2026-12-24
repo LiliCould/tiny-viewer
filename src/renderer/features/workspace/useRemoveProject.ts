@@ -107,7 +107,9 @@ export function useRemoveProject(deps: RemoveProjectDeps): RemoveProjectFlow {
       await syncWindowDocuments({
         api: { window: current.api.window },
         documentStore: current.documentStore,
-      }).catch(() => undefined);
+      }).catch((caught: unknown) => {
+        current.setError?.(decodeTinyViewerError(caught).toPayload());
+      });
       await syncContext();
       await refreshProjects();
     },

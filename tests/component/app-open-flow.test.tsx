@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
 import { rendererI18n } from '../../src/renderer/i18n';
 import { useUiStore } from '../../src/renderer/stores/uiStore';
+import { createBridgeError } from '../../src/shared/ipc-error';
 import type {
   AppOnOpenRequestEvent,
   WorkspaceOnRemoveRequestEvent,
@@ -280,6 +281,35 @@ describe('App open/close command wiring', () => {
         confirmed: true,
       });
     });
+  });
+
+  it('does not send an empty mount-time sync before buffered direct opens and surfaces sync conflicts', async () => {
+    const fake = createFakeApi();
+    window.tinyViewer = fake.api;
+    render(<App />);
+    await waitFor(() => {
+      expect(fake.listenerCounts().open).toBe(1);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fake.syncDocuments).not.toHaveBeenCalledWith({
+      filePaths: [],
+      activeFilePath: null,
+      hasLocalDocuments: false,
+    });
+
+    const targetPath = `${WORKSPACE_PATH}\\a.md`;
+    fake.syncDocuments.mockRejectedValue(
+      createBridgeError({ code: 'FILE_ALREADY_OPEN', params: { path: targetPath } }),
+    );
+    fake.emitOpen({
+      target: { kind: 'file', path: targetPath },
+      mode: 'direct',
+    });
+
+    expect(await screen.findByRole('tab', { name: /a\.md/ })).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      rendererI18n.t('errors:FILE_ALREADY_OPEN', { path: targetPath }),
+    );
   });
 
   it('handles cross-window project removal requests delegated to this window', async () => {

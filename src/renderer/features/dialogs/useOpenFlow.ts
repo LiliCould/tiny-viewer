@@ -77,8 +77,9 @@ async function createUntitledInCurrentWindow(
 async function syncBeforeMainAction(deps: OpenFlowDeps): Promise<void> {
   try {
     await syncWindowDocuments(deps);
-  } catch {
-    // 同步失败时后续主进程校验仍会返回结构化错误，不在此中断界面流程。
+  } catch (caught) {
+    // 同步失败时后续主进程校验仍会返回结构化错误；先把冲突等错误暴露给用户。
+    reportError(deps, caught);
   }
 }
 

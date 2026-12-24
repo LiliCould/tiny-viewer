@@ -8,6 +8,7 @@ import {
   SUPPORTED_LOCALES,
   type SupportedLocale,
 } from '../../shared/constants/app';
+import { resolveLocaleSetting } from '../../shared/i18n/locale';
 import type { LanguageSetting } from '../../shared/schemas/config';
 
 const mainResources = {
@@ -41,17 +42,7 @@ let currentLocale: SupportedLocale = DEFAULT_LOCALE;
 
 /** 将语言设置（含 system）解析为主进程可用 locale，规则与渲染进程一致。 */
 export function resolveMainLocale(setting: LanguageSetting, systemLocale: string): SupportedLocale {
-  if (setting === 'zh-CN' || setting === 'en-US') {
-    return setting;
-  }
-  if (setting === 'system') {
-    const normalized = systemLocale.trim().toLowerCase();
-    if (!normalized) {
-      return DEFAULT_LOCALE;
-    }
-    return normalized.startsWith('zh') ? 'zh-CN' : 'en-US';
-  }
-  return DEFAULT_LOCALE;
+  return resolveLocaleSetting(setting, systemLocale);
 }
 
 /** 切换主进程翻译语言并保持 i18next 实例同步。 */

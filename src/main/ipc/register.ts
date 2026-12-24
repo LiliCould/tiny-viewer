@@ -116,6 +116,7 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
   const approvedSavePaths = new Map<string, Set<string>>();
   const treeSubscriptions = new Map<string, TreeSubscription>();
   const trackedFileKeysByWindow = new Map<string, Set<string>>();
+  const rendererSyncedWindows = new Set<string>();
   const lastLogAt = new Map<string, number>();
 
   const approveSavePath = (windowId: string, filePath: string): void => {
@@ -270,7 +271,8 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
       return openService.handleOpenTargetRequest(request, sender.windowId);
     }
     const resolved = await openService.resolveOpenTarget(request.target.path);
-    if (resolved.kind !== request.target.kind) {
+    // detectKind 用于系统拖放等调用方无法预知路径类型的场景：以主进程解析结果为准。
+    if (request.detectKind !== true && resolved.kind !== request.target.kind) {
       throw new AppError('INVALID_PAYLOAD');
     }
     const normalizedRequest = { ...request, target: resolved };
@@ -357,6 +359,22 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
     const record = services.windows.get(sender.windowId);
     if (!record) {
       throw new AppError('INVALID_PAYLOAD');
+    }
+    const isEmptySync =
+      request.filePaths.length === 0 &&
+      request.activeFilePath === null &&
+      !request.hasLocalDocuments;
+    if (isEmptySync && !rendererSyncedWindows.has(sender.windowId)) {
+      // 新窗口可能在渲染层处理缓冲的打开请求前发出挂载期空同步；
+      // 若主进程已预占文件，忽略这次空同步以免释放预占与注册表绑定。
+      const provisioned =
+        record.filePaths.length > 0 || services.openFiles.listByWindow(sender.windowId).length > 0;
+      if (provisioned) {
+        return { synced: true };
+      }
+      rendererSyncedWindows.add(sender.windowId);
+    } else {
+      rendererSyncedWindows.add(sender.windowId);
     }
     const normalizedFiles: string[] = [];
     for (const rawPath of request.filePaths) {
@@ -479,6 +497,14 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
 
   handle(IPC.workspaceSwitch, workspaceSwitchRequestSchema, async (request, sender) => {
     const normalized = await services.workspace.validateFolder(request.workspacePath);
+    // 同一个工作区最多只被一个窗口绑定：重复切换时聚焦已有窗口且不修改调用窗口状态。
+    const bound = services.windows.findByWorkspace(normalized);
+    if (bound) {
+      if (bound.id !== sender.windowId) {
+        ui.focusWindow(bound.id);
+      }
+      return { ...sender, allowedRoots: [...sender.allowedRoots] };
+    }
     services.openFiles.releaseWindow(sender.windowId);
     untrackWindowFiles(sender.windowId);
     releaseTreeSubscription(sender.windowId);
@@ -643,8 +669,20 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
         } else if (!nextFilePaths.some((candidate) => pathKey(candidate) === pathKey(normalized))) {
           nextFilePaths = [...nextFilePaths, normalized];
         }
+        const savedFolder = parentFolder(normalized);
+        const hasSavedFolderRoot = record.allowedRoots.some(
+          (root) => pathKey(root) === pathKey(savedFolder),
+        );
         const allowedRoots =
-          record.kind === 'single-file' ? [parentFolder(normalized)] : record.allowedRoots;
+          record.kind === 'single-file'
+            ? [savedFolder]
+            : hasSavedFolderRoot
+              ? record.allowedRoots
+              : [...record.allowedRoots, savedFolder];
+        const allowedRootsChanged =
+          record.kind === 'single-file' ||
+          !hasSavedFolderRoot ||
+          record.allowedRoots.length !== allowedRoots.length;
         let nextActiveFilePath = record.activeFilePath;
         if (record.kind === 'single-file') {
           nextActiveFilePath = normalized;
@@ -662,7 +700,7 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
           hasLocalDocuments: true,
           ...(nextActiveFilePath === undefined ? {} : { activeFilePath: nextActiveFilePath }),
         });
-        if (record.kind === 'single-file') {
+        if (allowedRootsChanged) {
           try {
             ui.updateContext(sender.windowId, { allowedRoots });
           } catch (error) {
@@ -784,6 +822,7 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
 
   const unsubscribeClosed = windows.onClosed((windowId) => {
     releaseTreeSubscription(windowId);
+    rendererSyncedWindows.delete(windowId);
     lastLogAt.delete(windowId);
     approvedSavePaths.delete(windowId);
     services.openFiles.releaseWindow(windowId);
@@ -801,6 +840,7 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
       treeSubscriptions.clear();
       approvedSavePaths.clear();
       trackedFileKeysByWindow.clear();
+      rendererSyncedWindows.clear();
       lastLogAt.clear();
       void services.fileWatcher.close();
       void services.workspace.stopAll();

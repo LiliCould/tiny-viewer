@@ -265,10 +265,19 @@ class FakeWebContents implements WebContentsLike {
 class FakeBrowserWindow implements BrowserWindowLike {
   readonly webContents = new FakeWebContents();
   private readonly closedListeners: Array<() => void> = [];
+  private readonly focusListeners: Array<() => void> = [];
 
-  on(event: 'closed', listener: () => void): void {
+  on(event: 'closed' | 'focus', listener: () => void): void {
     if (event === 'closed') {
       this.closedListeners.push(listener);
+    } else {
+      this.focusListeners.push(listener);
+    }
+  }
+
+  emitFocus(): void {
+    for (const listener of this.focusListeners) {
+      listener();
     }
   }
 
@@ -360,7 +369,7 @@ interface Harness {
   dispose(): void;
 }
 
-function createHarness(): Harness {
+function createHarness(overrides: { openService?: OpenService } = {}): Harness {
   const logEntries: Array<{ message: string; error: unknown }> = [];
   const services = createAppServices({
     userDataPath: path.join(tempDir, 'userData'),
@@ -399,7 +408,7 @@ function createHarness(): Harness {
     services,
     windows: manager,
     ui,
-    openService: openServiceStub,
+    openService: overrides.openService ?? openServiceStub,
     dialogs,
     windowPort,
     getAppInfo: () => ({ name: 'tiny-viewer', version: '0.1.0', isDev: true }),
@@ -1026,7 +1035,7 @@ describe('registerIpcHandlers', () => {
     }
   });
 
-  it('scopes Save As dialog approvals to the owning window and consumes them after success', async () => {
+  it('scopes Save As dialog approvals to the owning window and extends roots only after success', async () => {
     const harness = createHarness();
     try {
       harness.addWindow(
@@ -1091,14 +1100,28 @@ describe('registerIpcHandlers', () => {
       });
       expect(expectOk(firstSave)).toMatchObject({ status: 'saved' });
 
-      const reusedApproval = await harness.invoke(IPC.fileSaveAs, 601, {
+      // 保存成功后同一目录已加入允许根，再次另存为无需重复弹窗审批。
+      const sameFolderSave = await harness.invoke(IPC.fileSaveAs, 601, {
         filePath: secondPath,
         text: 'second content',
         encoding: 'utf8',
         eol: 'lf',
       });
-      expect(expectError(reusedApproval)).toMatchObject({ code: 'PATH_OUTSIDE_ALLOWED_ROOTS' });
-      await expect(readFile(secondPath, 'utf8')).resolves.toBe('first content');
+      expect(expectOk(sameFolderSave)).toMatchObject({ status: 'saved' });
+      await expect(readFile(secondPath, 'utf8')).resolves.toBe('second content');
+
+      // 未弹窗批准的其他目录仍被拒绝，说明审批权限不会泛化到任意路径。
+      const otherOutsideDir = path.join(tempDir, 'outside-unapproved');
+      await mkdir(otherOutsideDir, { recursive: true });
+      const unapprovedPath = path.join(otherOutsideDir, 'unapproved.md');
+      const unapproved = await harness.invoke(IPC.fileSaveAs, 601, {
+        filePath: unapprovedPath,
+        text: 'should not write',
+        encoding: 'utf8',
+        eol: 'lf',
+      });
+      expect(expectError(unapproved)).toMatchObject({ code: 'PATH_OUTSIDE_ALLOWED_ROOTS' });
+      await expect(readFile(unapprovedPath, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
       harness.dispose();
     }
@@ -1271,6 +1294,351 @@ describe('registerIpcHandlers', () => {
       const missing = await harness.invoke(IPC.appRestoreDraft, 911, { draftId: 'missing-draft' });
       expect(expectError(missing)).toEqual({ code: 'RECOVERY_INVALID' });
       expect(restoreCalls).toHaveLength(2);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('extends workspace allowed roots and context after cross-folder Save As so checkVersion/read succeed', async () => {
+    const harness = createHarness();
+    try {
+      harness.addWindow(
+        'multi',
+        {
+          kind: 'workspace',
+          workspacePath: workspaceDir,
+          filePath: activeFile,
+          allowedRoots: [workspaceDir],
+          filePaths: [activeFile],
+        },
+        821,
+      );
+      harness.services.openFiles.claim({
+        windowId: 'multi',
+        tabId: 'tab-active',
+        filePath: activeFile,
+      });
+      const savedDir = path.join(tempDir, 'cross-folder-saved');
+      await mkdir(savedDir, { recursive: true });
+      const savedPath = path.join(savedDir, 'moved.md');
+      harness.dialogs.saveFileResult = { canceled: false, path: savedPath };
+      expect(expectOk(await harness.invoke(IPC.dialogSaveFile, 821))).toEqual({
+        canceled: false,
+        path: savedPath,
+      });
+
+      const saved = expectOk(
+        await harness.invoke<{ status: 'saved'; version: string }>(IPC.fileSaveAs, 821, {
+          filePath: savedPath,
+          text: '# moved',
+          encoding: 'utf8',
+          eol: 'lf',
+          sourceFilePath: activeFile,
+        }),
+      );
+      expect(saved.status).toBe('saved');
+
+      const normalizedSavedDir = normalizePath(savedDir);
+      expect(harness.services.windows.get('multi')?.allowedRoots).toEqual([
+        normalizePath(workspaceDir),
+        normalizedSavedDir,
+      ]);
+      expect(harness.ui.updated).toContainEqual({
+        windowId: 'multi',
+        patch: { allowedRoots: [normalizePath(workspaceDir), normalizedSavedDir] },
+      });
+
+      const version = expectOk<{ exists: boolean; version?: string }>(
+        await harness.invoke(IPC.fileCheckVersion, 821, { filePath: savedPath }),
+      );
+      expect(version.exists).toBe(true);
+      const readResult = expectOk<{ filePath: string; text: string }>(
+        await harness.invoke(IPC.fileRead, 821, { filePath: savedPath }),
+      );
+      expect(readResult.text).toBe('# moved');
+      await expect(readFile(savedPath, 'utf8')).resolves.toBe('# moved');
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('allows checkVersion/read after untitled Save As from a welcome workspace window', async () => {
+    const harness = createHarness();
+    try {
+      harness.addWindow(
+        'welcome',
+        {
+          kind: 'workspace',
+          workspacePath: null,
+          filePath: null,
+          allowedRoots: [],
+          filePaths: [],
+        },
+        822,
+      );
+      const savedDir = path.join(tempDir, 'welcome-saved');
+      await mkdir(savedDir, { recursive: true });
+      const savedPath = path.join(savedDir, 'untitled.md');
+      harness.dialogs.saveFileResult = { canceled: false, path: savedPath };
+      expect(expectOk(await harness.invoke(IPC.dialogSaveFile, 822))).toEqual({
+        canceled: false,
+        path: savedPath,
+      });
+
+      const saved = expectOk(
+        await harness.invoke<{ status: 'saved'; version: string }>(IPC.fileSaveAs, 822, {
+          filePath: savedPath,
+          text: 'welcome doc',
+          encoding: 'utf8',
+          eol: 'lf',
+          sourceFilePath: null,
+        }),
+      );
+      expect(saved.status).toBe('saved');
+      expect(harness.services.windows.get('welcome')?.allowedRoots).toEqual([
+        normalizePath(savedDir),
+      ]);
+      expect(
+        expectOk<{ exists: boolean }>(
+          await harness.invoke(IPC.fileCheckVersion, 822, { filePath: savedPath }),
+        ),
+      ).toMatchObject({ exists: true });
+      const readBack = expectOk<{ text: string }>(
+        await harness.invoke(IPC.fileRead, 822, { filePath: savedPath }),
+      );
+      expect(readBack.text).toBe('welcome doc');
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('workspace.switch focuses an already bound workspace window without mutating either window', async () => {
+    const harness = createHarness();
+    try {
+      harness.services.projects.add(otherDir);
+      harness.addWindow(
+        'win-a',
+        {
+          kind: 'workspace',
+          workspacePath: workspaceDir,
+          filePath: activeFile,
+          allowedRoots: [workspaceDir],
+          filePaths: [activeFile],
+        },
+        831,
+      );
+      harness.addWindow(
+        'win-b',
+        {
+          kind: 'workspace',
+          workspacePath: otherDir,
+          filePath: openFile,
+          allowedRoots: [otherDir],
+          filePaths: [openFile],
+        },
+        832,
+      );
+      harness.services.openFiles.claim({
+        windowId: 'win-a',
+        tabId: 'tab-a',
+        filePath: activeFile,
+      });
+      harness.services.openFiles.claim({
+        windowId: 'win-b',
+        tabId: 'tab-b',
+        filePath: openFile,
+      });
+
+      const response = expectOk<WindowContext>(
+        await harness.invoke(IPC.workspaceSwitch, 831, { workspacePath: otherDir }),
+      );
+      expect(response).toMatchObject({
+        windowId: 'win-a',
+        workspacePath: normalizePath(workspaceDir),
+        filePath: normalizePath(activeFile),
+      });
+      expect(harness.services.windows.focusedId).toBe('win-b');
+      expect(harness.services.windows.get('win-a')).toMatchObject({
+        workspacePath: normalizePath(workspaceDir),
+        filePaths: [normalizePath(activeFile)],
+      });
+      expect(harness.services.windows.get('win-b')).toMatchObject({
+        workspacePath: normalizePath(otherDir),
+        filePaths: [normalizePath(openFile)],
+      });
+      expect(harness.services.openFiles.findByFile(activeFile)?.windowId).toBe('win-a');
+      expect(harness.services.openFiles.findByFile(openFile)?.windowId).toBe('win-b');
+      expect(harness.ui.replaced).toHaveLength(0);
+      expect(harness.services.projects.list()).toHaveLength(1);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('workspace.switch rebinds to an unbound workspace and releases previous window files', async () => {
+    const harness = createHarness();
+    try {
+      harness.services.projects.add(workspaceDir);
+      harness.addWindow(
+        'win-a',
+        {
+          kind: 'workspace',
+          workspacePath: workspaceDir,
+          filePath: activeFile,
+          allowedRoots: [workspaceDir],
+          filePaths: [activeFile],
+        },
+        833,
+      );
+      harness.services.openFiles.claim({
+        windowId: 'win-a',
+        tabId: 'tab-a',
+        filePath: activeFile,
+      });
+
+      const response = expectOk<WindowContext>(
+        await harness.invoke(IPC.workspaceSwitch, 833, { workspacePath: otherDir }),
+      );
+      expect(response).toMatchObject({
+        windowId: 'win-a',
+        kind: 'workspace',
+        workspacePath: normalizePath(otherDir),
+        filePath: null,
+        allowedRoots: [normalizePath(otherDir)],
+      });
+      expect(harness.ui.replaced).toContainEqual({
+        windowId: 'win-a',
+        patch: {
+          kind: 'workspace',
+          workspacePath: normalizePath(otherDir),
+          filePath: null,
+          allowedRoots: [normalizePath(otherDir)],
+        },
+      });
+      expect(harness.services.openFiles.isPathOpen(activeFile)).toBe(false);
+      expect(harness.services.projects.findByPath(otherDir)).toBeTruthy();
+      expect(harness.ui.broadcasts).toContainEqual(
+        expect.objectContaining({ event: IPC_EVENTS.workspaceOnChanged }),
+      );
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('ignores a stale mount-time empty sync for a server-provisioned window until renderer reports state', async () => {
+    const harness = createHarness();
+    try {
+      harness.addWindow(
+        'provisioned',
+        {
+          kind: 'workspace',
+          workspacePath: workspaceDir,
+          filePath: activeFile,
+          allowedRoots: [workspaceDir],
+          filePaths: [activeFile],
+        },
+        841,
+      );
+      harness.services.openFiles.claim({
+        windowId: 'provisioned',
+        tabId: 'tab-active',
+        filePath: activeFile,
+      });
+
+      const staleEmpty = await harness.invoke(IPC.windowSyncDocuments, 841, {
+        filePaths: [],
+        activeFilePath: null,
+        hasLocalDocuments: false,
+      });
+      expect(expectOk(staleEmpty)).toEqual({ synced: true });
+      expect(harness.services.windows.get('provisioned')).toMatchObject({
+        filePaths: [normalizePath(activeFile)],
+      });
+      expect(harness.services.openFiles.findByFile(activeFile)?.windowId).toBe('provisioned');
+
+      const initialReport = await harness.invoke(IPC.windowSyncDocuments, 841, {
+        filePaths: [activeFile],
+        activeFilePath: activeFile,
+        hasLocalDocuments: true,
+      });
+      expect(expectOk(initialReport)).toEqual({ synced: true });
+      expect(harness.services.windows.get('provisioned')).toMatchObject({
+        filePaths: [normalizePath(activeFile)],
+        activeFilePath: normalizePath(activeFile),
+        hasLocalDocuments: true,
+      });
+
+      // 渲染层已上报过真实状态后，关闭最后一个标签的空同步必须正常释放占用。
+      const closedLastTab = await harness.invoke(IPC.windowSyncDocuments, 841, {
+        filePaths: [],
+        activeFilePath: null,
+        hasLocalDocuments: false,
+      });
+      expect(expectOk(closedLastTab)).toEqual({ synced: true });
+      expect(harness.services.windows.get('provisioned')).toMatchObject({
+        filePaths: [],
+        activeFilePath: null,
+        hasLocalDocuments: false,
+      });
+      expect(harness.services.openFiles.isPathOpen(activeFile)).toBe(false);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('appOpenTarget with detectKind accepts the resolved file kind for a dropped markdown path', async () => {
+    const resolvedRequests: Array<{
+      target: { kind: string; path: string };
+      detectKind?: boolean;
+    }> = [];
+    const customOpenService: OpenService = {
+      async resolveOpenTarget(rawPath: string) {
+        return { kind: 'file', path: normalizePath(rawPath) };
+      },
+      async handleOpenRequest() {},
+      async handleOpenTargetRequest(request) {
+        resolvedRequests.push({
+          target: request.target,
+          ...(request.detectKind === undefined ? {} : { detectKind: request.detectKind }),
+        });
+        return { status: 'opened-current' };
+      },
+      async handleRestoreDraftRequest() {
+        return { status: 'restored' };
+      },
+    };
+    const harness = createHarness({ openService: customOpenService });
+    try {
+      harness.addWindow(
+        'win-a',
+        {
+          kind: 'workspace',
+          workspacePath: workspaceDir,
+          filePath: null,
+          allowedRoots: [workspaceDir],
+          filePaths: [],
+        },
+        851,
+      );
+
+      const droppedPath = path.join(workspaceDir, 'dropped.md');
+      const result = await harness.invoke(IPC.appOpenTarget, 851, {
+        target: { kind: 'folder', path: droppedPath },
+        detectKind: true,
+      });
+      expect(expectOk(result)).toEqual({ status: 'opened-current' });
+      expect(resolvedRequests).toHaveLength(1);
+      expect(resolvedRequests[0]?.target).toEqual({
+        kind: 'file',
+        path: normalizePath(droppedPath),
+      });
+      expect(resolvedRequests[0]?.detectKind).toBe(true);
+
+      const mismatch = await harness.invoke(IPC.appOpenTarget, 851, {
+        target: { kind: 'folder', path: droppedPath },
+      });
+      expect(expectError(mismatch)).toMatchObject({ code: 'INVALID_PAYLOAD' });
+      expect(resolvedRequests).toHaveLength(1);
     } finally {
       harness.dispose();
     }

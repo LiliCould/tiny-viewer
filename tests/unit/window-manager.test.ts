@@ -69,10 +69,13 @@ class FakeWindow implements BrowserWindowLike {
     this.emitClosed();
   });
   private closedListeners: Array<() => void> = [];
+  private focusListeners: Array<() => void> = [];
 
-  on(event: 'closed', listener: () => void): void {
+  on(event: 'closed' | 'focus', listener: () => void): void {
     if (event === 'closed') {
       this.closedListeners.push(listener);
+    } else {
+      this.focusListeners.push(listener);
     }
   }
 
@@ -82,6 +85,12 @@ class FakeWindow implements BrowserWindowLike {
 
   emitClosed(): void {
     for (const listener of this.closedListeners) {
+      listener();
+    }
+  }
+
+  emitFocus(): void {
+    for (const listener of this.focusListeners) {
       listener();
     }
   }
@@ -285,6 +294,19 @@ describe('createWindowManager', () => {
     harness.manager.setFocused(second.windowId);
     expect(harness.registry.focusedId).toBe(second.windowId);
     expect(harness.createdWindows[1].focus).toHaveBeenCalled();
+  });
+
+  it('tracks real OS focus transitions from window focus events', () => {
+    const harness = createHarness();
+    const first = harness.manager.create(workspaceContext);
+    const second = harness.manager.create(workspaceContext);
+    expect(harness.registry.focusedId).toBe(second.windowId);
+
+    harness.createdWindows[0].emitFocus();
+    expect(harness.registry.focusedId).toBe(first.windowId);
+
+    harness.createdWindows[1].emitFocus();
+    expect(harness.registry.focusedId).toBe(second.windowId);
   });
 
   it('closes a window through the underlying window', () => {

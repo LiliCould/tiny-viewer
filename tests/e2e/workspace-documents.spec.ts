@@ -1,15 +1,20 @@
-import { expect, test, type ElectronApplication } from '@playwright/test';
+﻿import { expect, test, type ElectronApplication } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   cleanup,
+  clickMenuItem,
   closeWindowByTitle,
   createTempDir,
   createTempWorkspace,
   dropPathsOnPage,
+  focusPageWindow,
   getAppDir,
+  getDialogCalls,
   getEditorText,
   getElectronExecutablePath,
+  getWindowCount,
+  isPageWindowFocused,
   isTabDirty,
   killApp,
   launchApp,
@@ -187,6 +192,133 @@ test('removes an unopened project without touching disk and remembers remaining 
   await expect(
     page2.getByRole('button', { name: zhCommon.projects.remove, exact: true }),
   ).toBeVisible();
+});
+
+test('opens a dragged markdown file as a tab without invalid payload error', async () => {
+  const workspace = createTempWorkspace({ 'drop.md': '# Drop\n' }, { name: '拖入 文件' });
+  const userDataDir = createTempDir();
+  const { app, page } = await launchApp({ userDataDir });
+  apps.push(app);
+
+  await expect(page.getByRole('heading', { name: zhCommon.welcome.title })).toBeVisible();
+  await dropPathsOnPage(page, [path.join(workspace, 'drop.md')]);
+
+  await waitForEditor(page);
+  await expect.poll(() => page.title()).toBe('drop.md');
+  await expect.poll(() => getEditorText(page)).toBe('# Drop\n');
+  await expect(tabByTitle(page, 'drop.md')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  const sidebar = page.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel });
+  await expect(sidebar.getByRole('heading', { name: '拖入 文件', exact: true })).toBeVisible();
+  await expect(
+    sidebar.getByRole('group', { name: zhCommon.workspace.fileTree }).getByRole('button', {
+      name: 'drop.md',
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test('single-page mode opens a dropped markdown file directly without folder warning', async () => {
+  const workspace = createTempWorkspace({ 'single.md': '# Single Drop\n' }, { name: '单页 拖入' });
+  const userDataDir = createTempDir();
+  const { app, page } = await launchApp({ userDataDir });
+  apps.push(app);
+
+  await page.evaluate(() =>
+    (
+      globalThis as unknown as {
+        tinyViewer: { config: { update(patch: { pageMode: string }): Promise<unknown> } };
+      }
+    ).tinyViewer.config.update({ pageMode: 'single-page' }),
+  );
+  const windowPromise = app.waitForEvent('window');
+  await clickMenuItem(app, zhCommon.menu.windowNew);
+  const pageSingle = await windowPromise;
+  await expect(pageSingle.getByRole('heading', { name: zhCommon.welcome.title })).toBeVisible();
+
+  await dropPathsOnPage(pageSingle, [path.join(workspace, 'single.md')]);
+  await waitForEditor(pageSingle);
+  await expect.poll(() => pageSingle.title()).toBe('single.md');
+  await expect.poll(() => getEditorText(pageSingle)).toBe('# Single Drop\n');
+  await expect(pageSingle.getByRole('tablist')).toHaveCount(0);
+  const calls = await getDialogCalls(app);
+  expect(calls.messageBox.map((call) => call.message)).not.toContain(
+    zhCommon.open.folderRequiresMultiTab,
+  );
+});
+
+test('switches to an unbound project from the sidebar and loads its workspace tree', async () => {
+  const workspaceA = createTempWorkspace({ 'a.md': '# A\n' }, { name: '工作区 A' });
+  const workspaceB = createTempWorkspace({ 'b.md': '# B\n' }, { name: '工作区 B' });
+  const userDataDir = createTempDir();
+  const { app, page } = await launchApp({ userDataDir, args: [workspaceA] });
+  apps.push(app);
+
+  const sidebar = page.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel });
+  await sidebar
+    .getByRole('group', { name: zhCommon.workspace.fileTree })
+    .getByRole('button', { name: 'a.md', exact: true })
+    .click();
+  await waitForEditor(page);
+
+  // 先让 B 成为独立绑定窗口并关闭，使 B 留在项目列表但未绑定任何窗口。
+  await secondInstanceOpen(getElectronExecutablePath(), getAppDir(), path.join(workspaceB, 'b.md'));
+  const choice = page.getByRole('dialog', { name: zhCommon.open.choiceTitle });
+  await expect(choice).toBeVisible();
+  const windowPromise = app.waitForEvent('window');
+  await choice.getByRole('button', { name: zhCommon.open.newWindow, exact: true }).click();
+  const pageB = await windowPromise;
+  await waitForEditor(pageB);
+  await waitForWindowCount(app, 2);
+  await closeWindowByTitle(app, 'b.md');
+  await waitForWindowCount(app, 1);
+
+  await sidebar.getByRole('button', { name: '工作区 B', exact: true }).click();
+  await expect(sidebar.getByRole('heading', { name: '工作区 B', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: '工作区 A', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab')).toHaveCount(0);
+  await expect(
+    sidebar.getByRole('group', { name: zhCommon.workspace.fileTree }).getByRole('button', {
+      name: 'b.md',
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test('sidebar switch to a project bound to another window focuses it and keeps current tabs', async () => {
+  const workspaceA = createTempWorkspace({ 'a.md': '# A\n' }, { name: '工作区 A' });
+  const workspaceB = createTempWorkspace({ 'b.md': '# B\n' }, { name: '工作区 B' });
+  const userDataDir = createTempDir();
+  const { app, page } = await launchApp({ userDataDir, args: [workspaceA] });
+  apps.push(app);
+
+  const sidebarA = page.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel });
+  const treeA = sidebarA.getByRole('group', { name: zhCommon.workspace.fileTree });
+  await treeA.getByRole('button', { name: 'a.md', exact: true }).click();
+  await waitForEditor(page);
+  await expect(tabByTitle(page, 'a.md')).toHaveAttribute('aria-selected', 'true');
+
+  await secondInstanceOpen(getElectronExecutablePath(), getAppDir(), path.join(workspaceB, 'b.md'));
+  const choice = page.getByRole('dialog', { name: zhCommon.open.choiceTitle });
+  await expect(choice).toBeVisible();
+  const windowPromise = app.waitForEvent('window');
+  await choice.getByRole('button', { name: zhCommon.open.newWindow, exact: true }).click();
+  const pageB = await windowPromise;
+  await waitForEditor(pageB);
+  await waitForWindowCount(app, 2);
+
+  // B 已绑定窗口 B；在窗口 A 侧栏点击项目 B 只聚焦窗口 B，不改变 A 的工作区与标签。
+  await focusPageWindow(app, page);
+  await expect.poll(() => isPageWindowFocused(app, page)).toBe(true);
+  await sidebarA.getByRole('button', { name: '工作区 B', exact: true }).click();
+
+  await expect.poll(() => isPageWindowFocused(app, pageB)).toBe(true);
+  await expect(sidebarA.getByRole('heading', { name: '工作区 A', exact: true })).toBeVisible();
+  await expect(tabByTitle(page, 'a.md')).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => getEditorText(page)).toBe('# A\n');
+  const sidebarB = pageB.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel });
+  await expect(sidebarB.getByRole('heading', { name: '工作区 B', exact: true })).toBeVisible();
+  await expect.poll(() => getWindowCount(app)).toBe(2);
 });
 
 test('opens a dragged workspace folder and registers it as a project', async () => {

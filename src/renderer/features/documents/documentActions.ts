@@ -3,11 +3,7 @@ import type { OpenTarget, TinyViewerApi, WindowContext } from '../../../shared/t
 import type { DocumentStoreApi } from '../../stores/documentStore';
 import { baseName, isPathWithin, parentFolder, samePath } from './pathUtils';
 import { saveDocument, type SaveDocumentOptions } from './saveDocument';
-import {
-  buildWindowDocumentState,
-  syncWindowDocuments,
-  type SyncDocumentsDeps,
-} from './windowSync';
+import { buildWindowDocumentState, syncWindowDocuments } from './windowSync';
 
 export { buildWindowDocumentState, syncWindowDocuments };
 
@@ -56,13 +52,14 @@ function createDocumentId(): string {
 }
 
 async function trySyncWindowDocuments(
-  deps: SyncDocumentsDeps,
+  deps: DocumentActionDeps,
   overrides: { activeFilePath?: string | null } = {},
 ): Promise<void> {
   try {
     await syncWindowDocuments(deps, overrides);
-  } catch {
-    // 同步失败不阻断已完成的文档操作；后续显式同步或主进程提示仍会纠正状态。
+  } catch (caught) {
+    // 同步失败不阻断已完成的文档操作，但必须把占用冲突等错误暴露给用户。
+    deps.setError?.(decodeTinyViewerError(caught).toPayload());
   }
 }
 

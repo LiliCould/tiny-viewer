@@ -26,6 +26,7 @@ export interface WebContentsLike {
 export interface BrowserWindowLike {
   webContents: WebContentsLike;
   on(event: 'closed', listener: () => void): void;
+  on(event: 'focus', listener: () => void): void;
   close?(): void;
   focus?(): void;
   restore?(): void;
@@ -328,6 +329,12 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
       secureWebContents(window.webContents);
       window.on('closed', () => {
         handleClosed(id);
+      });
+      // 真实 OS 焦点切换必须回写注册表，菜单命令、打开协调与提示路由都依赖 focusedId。
+      window.on('focus', () => {
+        if (registry.get(id)) {
+          registry.setFocused(id);
+        }
       });
       registry.focusedId = id;
 
