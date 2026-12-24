@@ -1,0 +1,29 @@
+{
+  "file": {
+    "saveFailed": "保存文件失败：{{path}}",
+    "readFailed": "读取文件失败：{{path}}",
+    "notFound": "文件不存在：{{path}}",
+    "deleted": "文件已被删除：{{path}}",
+    "conflict": "文件已被外部修改：{{path}}",
+    "alreadyOpen": "文件已在其他标签或窗口中打开：{{path}}",
+    "unsupportedEncoding": "不支持的文件编码：{{path}}",
+    "permissionDenied": "没有访问权限：{{path}}"
+  },
+  "path": {
+    "invalid": "无效路径：{{path}}",
+    "outsideAllowedRoots": "路径不在允许的范围内：{{path}}"
+  },
+  "ipc": {
+    "invalidPayload": "请求参数无效"
+  },
+  "project": {
+    "notFound": "项目不存在：{{path}}"
+  },
+  "workspace": {
+    "openFailed": "打开工作区失败：{{path}}"
+  },
+  "recovery": {
+    "invalid": "恢复草稿无效"
+  },
+  "unknown": "发生未知错误"
+}

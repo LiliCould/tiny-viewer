@@ -1,0 +1,29 @@
+{
+  "file": {
+    "saveFailed": "Failed to save file: {{path}}",
+    "readFailed": "Failed to read file: {{path}}",
+    "notFound": "File not found: {{path}}",
+    "deleted": "File was deleted: {{path}}",
+    "conflict": "File was modified externally: {{path}}",
+    "alreadyOpen": "File is already open in another tab or window: {{path}}",
+    "unsupportedEncoding": "Unsupported file encoding: {{path}}",
+    "permissionDenied": "Permission denied: {{path}}"
+  },
+  "path": {
+    "invalid": "Invalid path: {{path}}",
+    "outsideAllowedRoots": "Path is outside the allowed roots: {{path}}"
+  },
+  "ipc": {
+    "invalidPayload": "Invalid request payload"
+  },
+  "project": {
+    "notFound": "Project not found: {{path}}"
+  },
+  "workspace": {
+    "openFailed": "Failed to open workspace: {{path}}"
+  },
+  "recovery": {
+    "invalid": "Recovery draft is invalid"
+  },
+  "unknown": "An unknown error occurred"
+}

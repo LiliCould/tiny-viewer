@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { getMainT } from '../../src/main/i18n/instance';
+import { initRendererI18n, resolveLocale } from '../../src/renderer/i18n';
+
+describe('resolveLocale', () => {
+  it('keeps an explicit locale setting', () => {
+    expect(resolveLocale('zh-CN', 'en-US')).toBe('zh-CN');
+    expect(resolveLocale('en-US', 'zh-CN')).toBe('en-US');
+  });
+
+  it('maps system languages starting with zh to zh-CN', () => {
+    expect(resolveLocale('system', 'zh')).toBe('zh-CN');
+    expect(resolveLocale('system', 'zh-CN')).toBe('zh-CN');
+    expect(resolveLocale('system', 'zh-Hans-CN')).toBe('zh-CN');
+    expect(resolveLocale('system', 'ZH-TW')).toBe('zh-CN');
+  });
+
+  it('maps other system languages to en-US', () => {
+    expect(resolveLocale('system', 'en')).toBe('en-US');
+    expect(resolveLocale('system', 'en-US')).toBe('en-US');
+    expect(resolveLocale('system', 'en-GB')).toBe('en-US');
+  });
+
+  it('falls back to zh-CN for unknown settings or missing system language', () => {
+    expect(resolveLocale('fr-FR' as 'system', 'en-US')).toBe('zh-CN');
+    expect(resolveLocale('system', '')).toBe('zh-CN');
+  });
+});
+
+describe('initRendererI18n', () => {
+  it('uses zh-CN resources when the effective language is zh-CN', () => {
+    const instance = initRendererI18n('zh-CN');
+    expect(instance.language).toBe('zh-CN');
+    expect(instance.t('common.cancel')).toBe('取消');
+  });
+
+  it('uses en-US resources when the effective language is en-US', () => {
+    const instance = initRendererI18n('en-US');
+    expect(instance.language).toBe('en-US');
+    expect(instance.t('common.cancel')).toBe('Cancel');
+  });
+
+  it('resolves the system language before initializing', () => {
+    expect(initRendererI18n('system', 'zh-Hans-CN').language).toBe('zh-CN');
+    expect(initRendererI18n('system', 'en-GB').language).toBe('en-US');
+  });
+
+  it('falls back to zh-CN when a key is missing in en-US with fallbackNS disabled', () => {
+    const partialResources = {
+      'zh-CN': { common: { fallbackOnly: '仅中文回退' } },
+      'en-US': { common: {} },
+    };
+    const instance = initRendererI18n('en-US', undefined, partialResources);
+
+    expect(instance.options.fallbackNS).toBe(false);
+    expect(instance.options.debug).toBe(false);
+    expect(instance.options.supportedLngs).toEqual(expect.arrayContaining(['zh-CN', 'en-US']));
+    expect(instance.t('fallbackOnly')).toBe('仅中文回退');
+  });
+
+  it('interpolates placeholders in error resources', () => {
+    const instance = initRendererI18n('en-US');
+    expect(instance.t('errors:file.saveFailed', { path: 'C:\\docs\\a.md' })).toContain(
+      'C:\\docs\\a.md',
+    );
+  });
+});
+
+describe('getMainT', () => {
+  it('translates main-process keys with the default zh-CN locale', () => {
+    expect(getMainT('common.cancel')).toBe('取消');
+  });
+
+  it('translates namespaced keys with interpolation params', () => {
+    const translated = getMainT('errors:file.saveFailed', { path: 'C:\\docs\\a.md' });
+    expect(translated).toContain('C:\\docs\\a.md');
+    expect(translated).not.toContain('{{path}}');
+  });
+});

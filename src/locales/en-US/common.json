@@ -1,0 +1,17 @@
+{
+  "app": {
+    "name": "tiny-viewer"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "save": "Save",
+    "discard": "Discard",
+    "remove": "Remove",
+    "open": "Open",
+    "settings": "Settings",
+    "close": "Close",
+    "newWindow": "New Window",
+    "ok": "OK"
+  }
+}
