@@ -16,5 +16,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Open-source project baseline: MIT license, README, contributing guide, changelog,
   GitHub Actions CI on Windows, Conventional Commits via commitlint and husky.
 - Shared app constants and minimal smoke tests.
+- Multi-window workspace and single-page single-file modes: project memory, Markdown-only
+  virtualized file tree, drag-and-drop folder opening, workspace switching, tab bar and
+  unified open prompt with unsaved-change guard.
+- CodeMirror 6 source editor with encoding/BOM/EOL-preserving saves, atomic writes,
+  external-change reload/conflict handling, missing-file recreate/save-as/cancel flow and
+  duplicate-open protection.
+- Crash recovery drafts stored under isolated `userData/recovery`: four disk baseline states,
+  restore dialog, single-page one-at-a-time restore, draft cleanup on save and confirmed discard.
+- Localization platform with `zh-CN` as default, fallback and base locale plus complete
+  `en-US`, typed preload bridge, secure Electron window defaults, native localized menu and
+  app settings (language and page mode).
+- Playwright Electron end-to-end suite covering workspace/documents, open flows, save safety,
+  recovery and single-page flows, with isolated temporary user data and `yarn verify` gate.
+
+### Fixed
+
+- Main windows now appear after their first frame is ready (`ready-to-show`/`did-finish-load`)
+  instead of staying hidden forever with `show: false`.
+
+### Changed
+
+- `TINY_VIEWER_USER_DATA_DIR` is only honored in unpackaged development/test runs and is
+  ignored by packaged builds.
 
 [Unreleased]: https://github.com/LiliCould/tiny-viewer/commits/main

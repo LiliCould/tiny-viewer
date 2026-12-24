@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveUserDataDir } from '../../src/main/user-data';
-import { USER_DATA_DIR_ENV } from '../../src/shared/constants/dev';
+import { TEST_ENV } from '../../src/shared/constants/app';
+
+const USER_DATA_DIR_ENV = TEST_ENV.userDataDir;
 
 let tempDir: string;
 
@@ -44,7 +46,7 @@ describe('resolveUserDataDir', () => {
     ).toBe(path.resolve(override));
   });
 
-  it('accepts only an existing directory override in production and ignores it otherwise', async () => {
+  it('ignores the env override when packaged, even if the directory exists', async () => {
     const defaultPath = path.join(tempDir, 'default');
     const existing = path.join(tempDir, 'existing-dir');
     const missing = path.join(tempDir, 'missing-dir');
@@ -58,7 +60,7 @@ describe('resolveUserDataDir', () => {
         env: { [USER_DATA_DIR_ENV]: existing },
         isDev: false,
       }),
-    ).toBe(path.resolve(existing));
+    ).toBe(path.resolve(defaultPath));
     expect(
       resolveUserDataDir({
         defaultPath,

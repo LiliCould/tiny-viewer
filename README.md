@@ -34,17 +34,33 @@ yarn dev
 
 ## 常用脚本
 
-| 命令                 | 说明                                                 |
-| -------------------- | ---------------------------------------------------- |
-| `yarn dev`           | 启动 electron-vite 开发模式                          |
-| `yarn build`         | 构建主进程、预加载与渲染进程产物                     |
-| `yarn typecheck`     | 分别检查 Node 侧与 Web 侧 TypeScript 类型            |
-| `yarn lint`          | 运行 ESLint（含 `tiny-viewer/*` 自定义零硬编码规则） |
-| `yarn stylelint`     | 运行 Stylelint 检查 CSS                              |
-| `yarn check:locales` | 校验多语言资源完整性、占位符与覆盖率                 |
-| `yarn test`          | 运行 Vitest 单元与组件测试                           |
-| `yarn test:e2e`      | 运行 Playwright Electron 端到端测试                  |
-| `yarn commitlint`    | 按 Conventional Commits 校验提交信息                 |
+| 命令                 | 说明                                                        |
+| -------------------- | ----------------------------------------------------------- |
+| `yarn dev`           | 启动 electron-vite 开发模式                                 |
+| `yarn build`         | 构建主进程、预加载与渲染进程产物                            |
+| `yarn typecheck`     | 分别检查 Node 侧与 Web 侧 TypeScript 类型                   |
+| `yarn lint`          | 运行 ESLint（含 `tiny-viewer/*` 自定义零硬编码规则）        |
+| `yarn stylelint`     | 运行 Stylelint 检查 CSS                                     |
+| `yarn check:locales` | 校验多语言资源完整性、占位符与覆盖率                        |
+| `yarn test`          | 运行 Vitest 单元与组件测试（可追加测试文件路径聚焦）        |
+| `yarn test:e2e`      | 自动构建后运行 Playwright Electron 端到端测试               |
+| `yarn verify`        | 依次运行 typecheck、lint、stylelint、语言包校验、测试与构建 |
+| `yarn commitlint`    | 按 Conventional Commits 校验提交信息                        |
+
+## 测试说明
+
+- **单元与组件测试（Vitest）**：`yarn test` 运行 `tests/unit`、`tests/component` 与 `scripts`；调试时可运行 `yarn test tests/unit/<file>.test.ts` 只跑聚焦用例。
+- **端到端测试（Playwright Electron）**：`yarn test:e2e` 会先通过 `tests/e2e/global-setup.ts` 执行构建，再串行（`workers: 1`）启动构建产物 `out/main/index.js` 覆盖工作区与文档、统一打开流程、保存安全、崩溃恢复与单页模式。失败时保留 trace，可用 `yarn playwright show-trace <trace.zip>` 查看。
+- **测试隔离**：E2E 每次启动都注入临时 `userData` 目录（`TINY_VIEWER_USER_DATA_DIR`，仅在未打包的开发/测试模式读取；打包版忽略），不会读写真实用户配置目录；工作区、恢复草稿与用户数据均为临时目录并在用例结束后清理。
+- **提交前质量门禁**：运行 `yarn verify`，等价于依次执行 `typecheck`、`lint`、`stylelint`、`check:locales`、`test`、`build`；跨进程验收再运行 `yarn test:e2e`。
+
+## 多语言与语言包
+
+- 语言资源独立于业务代码，存放于 `src/locales/<BCP47>/<namespace>.json`（当前为 `common.json` 与 `errors.json`）；主进程菜单/对话框与渲染进程界面共用同一套资源校验。
+- 默认语言、回退语言与 key 基准语言均为 `zh-CN`，首版 `en-US` 保持完整；缺失的翻译会回退到 `zh-CN`。
+- 新增或修改用户可见文案时，同步更新 `zh-CN` 与 `en-US`，保持占位符（如 `{{path}}`）名称一致，并避免动态拼接翻译 key；完成后运行 `yarn check:locales` 校验 JSON 合法性、基准 key 完整性、占位符一致性与未知 key。
+- 错误信息以错误码载荷传递，界面按 `src/locales/<locale>/errors.json` 本地化展示；新增错误码需在两份 `errors.json` 中同步补全。
+- 语言包贡献通常只需修改 `src/locales` 下的 JSON；如需新增受支持语言，需同步扩展 `src/shared/constants/app.ts` 中的 `SUPPORTED_LOCALES` 及主进程/渲染进程语言资源映射。
 
 ## 目录结构
 

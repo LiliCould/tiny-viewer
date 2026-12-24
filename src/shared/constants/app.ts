@@ -8,3 +8,11 @@ export const DEFAULT_LOCALE = 'zh-CN' as const;
 export const SUPPORTED_LOCALES = ['zh-CN', 'en-US'] as const;
 
 export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
+
+/**
+ * 测试/开发隔离用环境变量名（仅未打包运行时读取）。
+ * 集中定义以避免主进程、测试与工具链之间出现字面量漂移。
+ */
+export const TEST_ENV = {
+  userDataDir: 'TINY_VIEWER_USER_DATA_DIR',
+} as const;

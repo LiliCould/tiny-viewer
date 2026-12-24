@@ -277,7 +277,16 @@ async function bootstrap(): Promise<void> {
       browserWindows.set(created.windowId, browserWindow);
       bindIpcSender(created.windowId, browserWindow.webContents.id);
       attachCloseHandler(created.windowId, browserWindow);
+      // 窗口以 show:false 创建以避免白屏，首帧就绪后显示；加载完成兜底确保窗口不会永久隐藏。
+      browserWindow.once('ready-to-show', () => {
+        if (!browserWindow.isDestroyed()) {
+          browserWindow.show();
+        }
+      });
       browserWindow.webContents.once('did-finish-load', () => {
+        if (!browserWindow.isDestroyed() && !browserWindow.isVisible()) {
+          browserWindow.show();
+        }
         if (browserWindows.get(created.windowId) !== browserWindow) {
           return;
         }
@@ -544,7 +553,7 @@ async function bootstrap(): Promise<void> {
   }
 }
 
-// E2E/测试隔离：仅在开发/测试模式无条件接受 userData 重定向，打包版只接受已存在目录。
+// E2E/测试隔离：仅在未打包（开发/测试）模式读取 userData 重定向，打包版一律忽略。
 const defaultUserDataPath = app.getPath('userData');
 const resolvedUserDataPath = resolveUserDataDir({
   defaultPath: defaultUserDataPath,
