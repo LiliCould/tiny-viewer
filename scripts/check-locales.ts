@@ -1,6 +1,5 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import type { SupportedLocale } from '../src/shared/constants/app';
 
 // The CLI runs directly under Node's type stripping, which requires an explicit
@@ -236,8 +235,10 @@ interface LoadedLocaleResources {
   issues: LocaleIssue[];
 }
 
+const DEFAULT_LOCALES_ROOT = resolve(import.meta.dirname, '../src/locales');
+
 export function loadLocaleResources(
-  localesRoot: string = resolve(import.meta.dirname, '../src/locales'),
+  localesRoot: string = DEFAULT_LOCALES_ROOT,
 ): LoadedLocaleResources {
   const resources: LocaleResources = {};
   const issues: LocaleIssue[] = [];
@@ -318,8 +319,8 @@ function formatIssue(issue: LocaleIssue): string {
   return `[${issue.level}] ${location}: ${issue.message}`;
 }
 
-function runCli(): number {
-  const { resources, issues } = loadLocaleResources();
+export function runCli(localesRoot: string = DEFAULT_LOCALES_ROOT): number {
+  const { resources, issues } = loadLocaleResources(localesRoot);
   const allIssues = [...issues, ...checkLocales(resources)];
 
   for (const issue of allIssues) {
@@ -342,7 +343,6 @@ function runCli(): number {
   return 0;
 }
 
-const entryPath = process.argv[1];
-if (entryPath && import.meta.url === pathToFileURL(resolve(entryPath)).href) {
+if (import.meta.main) {
   process.exitCode = runCli();
 }

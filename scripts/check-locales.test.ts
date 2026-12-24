@@ -1,5 +1,16 @@
-import { describe, expect, it } from 'vitest';
-import { checkLocales, type LocaleIssue, type LocaleResources } from './check-locales';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  checkLocales,
+  loadLocaleResources,
+  runCli,
+  type LocaleIssue,
+  type LocaleResources,
+} from './check-locales';
 
 function createValidResources(): LocaleResources {
   return {
@@ -27,6 +38,46 @@ function createValidResources(): LocaleResources {
 function errorsOf(issues: LocaleIssue[]): LocaleIssue[] {
   return issues.filter((issue) => issue.level === 'error');
 }
+
+const tempDirs: string[] = [];
+
+function createTempLocalesRoot(): string {
+  const root = mkdtempSync(join(tmpdir(), 'tiny-viewer-locales-'));
+  tempDirs.push(root);
+  return root;
+}
+
+function writeRawFile(root: string, locale: string, fileName: string, content: string): void {
+  const localeDir = join(root, locale);
+  mkdirSync(localeDir, { recursive: true });
+  writeFileSync(join(localeDir, fileName), content, 'utf8');
+}
+
+function writeLocaleFiles(root: string, locale: string, files: Record<string, unknown>): void {
+  for (const [file, content] of Object.entries(files)) {
+    const text = typeof content === 'string' ? content : JSON.stringify(content, null, 2);
+    writeRawFile(root, locale, `${file}.json`, text);
+  }
+}
+
+function writeResources(root: string, resources: LocaleResources): void {
+  for (const [locale, files] of Object.entries(resources)) {
+    writeLocaleFiles(root, locale, files);
+  }
+}
+
+function writeValidLocales(root: string): void {
+  writeResources(root, createValidResources());
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
 
 describe('checkLocales', () => {
   it('passes when all locales match the base keys and placeholders', () => {
@@ -153,5 +204,159 @@ describe('checkLocales', () => {
         key: 'common.cancel',
       }),
     );
+  });
+});
+
+describe('loadLocaleResources', () => {
+  it('returns no errors for the real src/locales directory', () => {
+    const { resources, issues } = loadLocaleResources();
+
+    expect(errorsOf(issues)).toEqual([]);
+    expect(errorsOf(checkLocales(resources))).toEqual([]);
+  });
+
+  it('passes when valid locale files are written to disk', () => {
+    const root = createTempLocalesRoot();
+    writeValidLocales(root);
+
+    const { resources, issues } = loadLocaleResources(root);
+
+    expect(errorsOf(issues)).toEqual([]);
+    expect(errorsOf(checkLocales(resources))).toEqual([]);
+  });
+
+  it('reports a missing locale directory', () => {
+    const root = createTempLocalesRoot();
+    const resources = createValidResources();
+    writeLocaleFiles(root, 'zh-CN', resources['zh-CN']);
+
+    const { issues } = loadLocaleResources(root);
+
+    expect(issues).toContainEqual(
+      expect.objectContaining({
+        level: 'error',
+        locale: 'en-US',
+        message: expect.stringContaining('directory "en-US" is missing'),
+      }),
+    );
+  });
+
+  it('reports invalid JSON with the locale and file name', () => {
+    const root = createTempLocalesRoot();
+    writeValidLocales(root);
+    writeRawFile(root, 'en-US', 'common.json', '{ invalid json');
+
+    const { issues } = loadLocaleResources(root);
+
+    expect(issues).toContainEqual(
+      expect.objectContaining({
+        level: 'error',
+        locale: 'en-US',
+        file: 'common',
+        message: expect.stringContaining('Invalid JSON in "en-US/common.json"'),
+      }),
+    );
+  });
+
+  it('reports a locale file missing from a non-base locale', () => {
+    const root = createTempLocalesRoot();
+    const resources = createValidResources();
+    writeLocaleFiles(root, 'zh-CN', resources['zh-CN']);
+    writeLocaleFiles(root, 'en-US', { common: resources['en-US']?.['common'] });
+
+    const { issues } = loadLocaleResources(root);
+
+    expect(issues).toContainEqual(
+      expect.objectContaining({
+        level: 'error',
+        locale: 'en-US',
+        file: 'errors',
+        message: 'Missing locale file "en-US/errors.json"',
+      }),
+    );
+  });
+
+  it('reports an unexpected extra locale file', () => {
+    const root = createTempLocalesRoot();
+    writeValidLocales(root);
+    writeLocaleFiles(root, 'en-US', { extra: {} });
+
+    const { issues } = loadLocaleResources(root);
+
+    expect(issues).toContainEqual(
+      expect.objectContaining({
+        level: 'error',
+        locale: 'en-US',
+        file: 'extra',
+        message: 'Unexpected locale file "en-US/extra.json"',
+      }),
+    );
+  });
+});
+
+describe('runCli', () => {
+  it('returns 0 and prints a success message for valid locales', () => {
+    const root = createTempLocalesRoot();
+    writeValidLocales(root);
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect(runCli(root)).toBe(0);
+    expect(errorSpy).not.toHaveBeenCalled();
+    expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('Locale check passed'));
+  });
+
+  it('returns 1 and reports errors for loader failures', () => {
+    const root = createTempLocalesRoot();
+    writeValidLocales(root);
+    writeRawFile(root, 'en-US', 'common.json', '{ invalid json');
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect(runCli(root)).toBe(1);
+    expect(logSpy).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('Invalid JSON'));
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('Locale check failed with'));
+  });
+
+  it('returns 1 and reports errors for resource mismatches', () => {
+    const root = createTempLocalesRoot();
+    const resources = createValidResources();
+    (resources['en-US']?.['common'] as { common: Record<string, unknown> }).common.cancel = '';
+    writeResources(root, resources);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect(runCli(root)).toBe(1);
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('must not be empty'));
+  });
+});
+
+describe('CLI entry point', () => {
+  const scriptPath = fileURLToPath(new URL('./check-locales.ts', import.meta.url));
+  const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+
+  it('runs as the main module with an absolute path and exits 0', () => {
+    const result = spawnSync(process.execPath, ['--experimental-strip-types', scriptPath], {
+      encoding: 'utf8',
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('Locale check passed');
+    expect(result.stderr).toBe('');
+  });
+
+  it('runs as the main module from a relative path argument', () => {
+    const relativeScriptPath = join('scripts', 'check-locales.ts');
+    const result = spawnSync(process.execPath, ['--experimental-strip-types', relativeScriptPath], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('Locale check passed');
+    expect(result.stderr).toBe('');
   });
 });
