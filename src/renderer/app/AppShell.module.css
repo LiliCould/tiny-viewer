@@ -13,9 +13,23 @@
     background-color: var(--tv-color-surface);
   }
 
+  .content {
+    display: flex;
+    flex: var(--tv-flex-fill);
+    flex-direction: column;
+    min-width: var(--tv-spacing-0);
+    min-height: var(--tv-spacing-0);
+  }
+
+  .top-bar {
+    flex: var(--tv-flex-fixed);
+    min-width: var(--tv-spacing-0);
+  }
+
   .main {
     flex: var(--tv-flex-fill);
     min-width: var(--tv-spacing-0);
+    min-height: var(--tv-spacing-0);
     overflow: auto;
   }
 

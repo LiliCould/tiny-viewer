@@ -1,0 +1,184 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
+import { I18nextProvider } from 'react-i18next';
+import { describe, expect, it, vi } from 'vitest';
+import { AppShell } from '../../src/renderer/app/AppShell';
+import { TabBar, type TabBarProps } from '../../src/renderer/features/tabs/TabBar';
+import { initRendererI18n } from '../../src/renderer/i18n';
+import type { DocumentMeta } from '../../src/renderer/stores/documentStore';
+import type { LanguageSetting } from '../../src/shared/types';
+
+function createTab(id: string, overrides: Partial<DocumentMeta> = {}): DocumentMeta {
+  return {
+    id,
+    kind: 'file',
+    filePath: `C:\\docs\\${id}.md`,
+    title: `${id}.md`,
+    dirty: false,
+    baselineVersion: 'v1',
+    encoding: 'utf8',
+    eol: 'lf',
+    conflict: null,
+    missing: false,
+    ...overrides,
+  };
+}
+
+const TABS: DocumentMeta[] = [
+  createTab('a', { title: '笔记.md' }),
+  createTab('b', { title: '草稿.md', dirty: true }),
+  createTab('c', { title: '归档.md' }),
+];
+
+function renderTabBar(overrides: Partial<TabBarProps> = {}, locale: LanguageSetting = 'zh-CN') {
+  const i18n = initRendererI18n(locale, 'zh-CN');
+  const props: TabBarProps = {
+    tabs: TABS,
+    activeId: 'a',
+    onSelect: vi.fn(),
+    onRequestClose: vi.fn(),
+    ...overrides,
+  };
+  const renderResult = render(
+    <I18nextProvider i18n={i18n}>
+      <TabBar {...props} />
+    </I18nextProvider>,
+  );
+  const rerenderWithProps = (nextProps: Partial<TabBarProps>): ReactElement => {
+    const merged = { ...props, ...nextProps };
+    return (
+      <I18nextProvider i18n={i18n}>
+        <TabBar {...merged} />
+      </I18nextProvider>
+    );
+  };
+  return { ...renderResult, props, i18n, rerenderWithProps };
+}
+
+describe('TabBar', () => {
+  it('renders a single tab as well as multiple tabs with the active selection', () => {
+    const single = renderTabBar({ tabs: [TABS[0]!], activeId: 'a' });
+    expect(single.i18n.t('tabs.list')).toBeTruthy();
+    const singleTab = screen.getByRole('tab', { name: '笔记.md' });
+    expect(singleTab).toHaveAttribute('aria-selected', 'true');
+    single.unmount();
+
+    const { i18n } = renderTabBar();
+    expect(screen.getByRole('tablist', { name: i18n.t('tabs.list') })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '笔记.md' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /草稿\.md/ })).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByText('归档.md')).toBeInTheDocument();
+  });
+
+  it('shows a visible dirty dot with accessible unsaved text only on dirty tabs', () => {
+    const { i18n } = renderTabBar();
+    const dirtyTab = screen.getByRole('tab', { name: /草稿\.md/ });
+    expect(dirtyTab).toHaveAccessibleName(expect.stringContaining(i18n.t('tabs.unsaved')));
+    expect(screen.getByText(i18n.t('tabs.unsaved'))).toBeInTheDocument();
+    expect(screen.getAllByText(i18n.t('tabs.unsaved'))).toHaveLength(1);
+    expect(screen.getByRole('tab', { name: '笔记.md' })).not.toHaveTextContent(
+      i18n.t('tabs.unsaved'),
+    );
+    expect(dirtyTab.querySelector('[data-dirty-dot="true"]')).not.toBeNull();
+  });
+
+  it('calls onSelect on click and closes with a localized accessible name including the title', async () => {
+    const user = userEvent.setup();
+    const { props, i18n } = renderTabBar();
+
+    await user.click(screen.getByRole('tab', { name: '笔记.md' }));
+    expect(props.onSelect).toHaveBeenCalledWith('a');
+
+    const close = screen.getByRole('button', {
+      name: i18n.t('tabs.close', { title: '笔记.md' }),
+    });
+    expect(close).toHaveAccessibleName('关闭标签 笔记.md');
+    await user.click(close);
+    expect(props.onRequestClose).toHaveBeenCalledWith('a');
+  });
+
+  it('localizes labels in en-US resources', () => {
+    const { i18n } = renderTabBar({}, 'en-US');
+    expect(screen.getByRole('tablist', { name: i18n.t('tabs.list') })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: i18n.t('tabs.close', { title: '笔记.md' }) }),
+    ).toHaveAccessibleName('Close tab 笔记.md');
+    expect(screen.getByText(i18n.t('tabs.unsaved'))).toBeInTheDocument();
+  });
+
+  it('closes a tab on middle click without closing on primary click', () => {
+    const { props } = renderTabBar();
+    const tab = screen.getByRole('tab', { name: '笔记.md' });
+
+    fireEvent.mouseDown(tab, { button: 0 });
+    expect(props.onRequestClose).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(tab, { button: 1 });
+    expect(props.onRequestClose).toHaveBeenCalledTimes(1);
+    expect(props.onRequestClose).toHaveBeenCalledWith('a');
+
+    fireEvent(tab, new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
+    expect(props.onRequestClose).toHaveBeenCalledTimes(1);
+
+    fireEvent(
+      screen.getByRole('tab', { name: /草稿\.md/ }),
+      new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }),
+    );
+    expect(props.onRequestClose).toHaveBeenCalledTimes(2);
+    expect(props.onRequestClose).toHaveBeenLastCalledWith('b');
+  });
+
+  it('cycles tabs with Ctrl+Tab and Ctrl+Shift+Tab and prevents the default action', () => {
+    const { props, rerender, rerenderWithProps } = renderTabBar({ activeId: 'a' });
+
+    const forward = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      ctrlKey: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(forward);
+    expect(forward.defaultPrevented).toBe(true);
+    expect(props.onSelect).toHaveBeenLastCalledWith('b');
+
+    const backward = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      ctrlKey: true,
+      shiftKey: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(backward);
+    expect(backward.defaultPrevented).toBe(true);
+    expect(props.onSelect).toHaveBeenLastCalledWith('c');
+
+    rerender(rerenderWithProps({ activeId: 'c' }));
+    fireEvent.keyDown(window, { key: 'Tab', ctrlKey: true });
+    expect(props.onSelect).toHaveBeenLastCalledWith('a');
+
+    rerender(rerenderWithProps({ activeId: 'a' }));
+    fireEvent.keyDown(window, { key: 'Tab', ctrlKey: true, shiftKey: true });
+    expect(props.onSelect).toHaveBeenLastCalledWith('c');
+
+    const plainTab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+    window.dispatchEvent(plainTab);
+    expect(plainTab.defaultPrevented).toBe(false);
+  });
+});
+
+describe('AppShell top bar slot', () => {
+  it('renders the tab bar above the main content without changing the sidebar slot', () => {
+    render(
+      <AppShell topBar={<span data-testid="top-bar" />} sidebar={<span data-testid="sidebar" />}>
+        <span data-testid="main-content" />
+      </AppShell>,
+    );
+
+    const main = screen.getByRole('main');
+    expect(screen.getByTestId('top-bar')).toBeInTheDocument();
+    expect(screen.getByTestId('sidebar')).toBeInTheDocument();
+    expect(main).toContainElement(screen.getByTestId('main-content'));
+    expect(main).not.toContainElement(screen.getByTestId('top-bar'));
+  });
+});

@@ -17,3 +17,40 @@ export const COMMANDS = {
 export type CommandId = (typeof COMMANDS)[keyof typeof COMMANDS];
 
 export const COMMAND_IDS = Object.values(COMMANDS) as readonly CommandId[];
+
+/** 标签栏键盘命令；独立于原生菜单命令，避免进入菜单命令校验集合。 */
+export const TAB_COMMANDS = {
+  next: 'tabs:next',
+  previous: 'tabs:previous',
+} as const;
+
+export type TabCommandId = (typeof TAB_COMMANDS)[keyof typeof TAB_COMMANDS];
+
+export interface TabKeybinding {
+  readonly command: TabCommandId;
+  readonly key: string;
+  readonly ctrlKey: boolean;
+  readonly shiftKey: boolean;
+  readonly altKey: boolean;
+  readonly metaKey: boolean;
+}
+
+/** Ctrl+Tab / Ctrl+Shift+Tab 循环切换标签的集中键位定义。 */
+export const TAB_KEYBINDINGS: readonly TabKeybinding[] = [
+  {
+    command: TAB_COMMANDS.previous,
+    key: 'Tab',
+    ctrlKey: true,
+    shiftKey: true,
+    altKey: false,
+    metaKey: false,
+  },
+  {
+    command: TAB_COMMANDS.next,
+    key: 'Tab',
+    ctrlKey: true,
+    shiftKey: false,
+    altKey: false,
+    metaKey: false,
+  },
+];

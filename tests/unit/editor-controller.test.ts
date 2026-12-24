@@ -1,0 +1,130 @@
+// @vitest-environment jsdom
+import { undo } from '@codemirror/commands';
+import { EditorView } from '@codemirror/view';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EditorController } from '../../src/renderer/editor/EditorController';
+
+const views: EditorView[] = [];
+
+afterEach(() => {
+  for (const view of views) {
+    view.destroy();
+  }
+  views.length = 0;
+});
+
+function createAttachedController(onDirty = vi.fn<(docId: string) => void>()) {
+  const controller = new EditorController({ onDirty });
+  const view = new EditorView();
+  views.push(view);
+  controller.attach(view);
+  return { controller, view, onDirty };
+}
+
+describe('EditorController', () => {
+  it('creates documents without marking them dirty or notifying changes', () => {
+    const { controller, view, onDirty } = createAttachedController();
+
+    controller.createDocument('a', 'alpha');
+    controller.createDocument('b', 'beta');
+    controller.activate('a');
+
+    expect(controller.hasDocument('a')).toBe(true);
+    expect(controller.hasDocument('b')).toBe(true);
+    expect(controller.getText('a')).toBe('alpha');
+    expect(controller.getText('b')).toBe('beta');
+    expect(view.state.doc.toString()).toBe('alpha');
+    expect(onDirty).not.toHaveBeenCalled();
+  });
+
+  it('keeps text, selection and undo stacks independent across tabs', () => {
+    const { controller, view, onDirty } = createAttachedController();
+    controller.createDocument('a', 'alpha');
+    controller.createDocument('b', 'beta');
+    controller.activate('a');
+
+    view.dispatch({ changes: { from: 5, insert: ' one' }, userEvent: 'input' });
+    expect(controller.getText('a')).toBe('alpha one');
+    expect(onDirty).toHaveBeenLastCalledWith('a');
+
+    controller.activate('b');
+    view.dispatch({ changes: { from: 4, insert: ' two' }, userEvent: 'input' });
+    expect(controller.getText('b')).toBe('beta two');
+    expect(controller.getText('a')).toBe('alpha one');
+    expect(onDirty).toHaveBeenLastCalledWith('b');
+
+    controller.activate('a');
+    expect(view.state.doc.toString()).toBe('alpha one');
+    view.dispatch({ selection: { anchor: 2 } });
+    controller.activate('b');
+    expect(view.state.doc.toString()).toBe('beta two');
+    view.dispatch({ selection: { anchor: 4 } });
+
+    controller.activate('a');
+    expect(view.state.selection.main.head).toBe(2);
+    expect(undo(view)).toBe(true);
+    expect(controller.getText('a')).toBe('alpha');
+    expect(controller.getText('b')).toBe('beta two');
+
+    controller.activate('b');
+    expect(view.state.selection.main.head).toBe(4);
+    expect(undo(view)).toBe(true);
+    expect(controller.getText('b')).toBe('beta');
+    expect(controller.getText('a')).toBe('alpha');
+  });
+
+  it('replaces text without polluting other documents and only marks dirty when requested', () => {
+    const { controller, view, onDirty } = createAttachedController();
+    controller.createDocument('a', 'alpha');
+    controller.createDocument('b', 'beta');
+    controller.activate('a');
+    onDirty.mockClear();
+
+    controller.replaceText('b', 'replaced');
+    expect(controller.getText('b')).toBe('replaced');
+    expect(controller.getText('a')).toBe('alpha');
+    expect(onDirty).toHaveBeenCalledTimes(1);
+    expect(onDirty).toHaveBeenCalledWith('b');
+
+    controller.replaceText('a', 'silent', { suppressDirty: true });
+    expect(controller.getText('a')).toBe('silent');
+    expect(view.state.doc.toString()).toBe('silent');
+    expect(onDirty).toHaveBeenCalledTimes(1);
+
+    controller.replaceText('a', 'loud');
+    expect(controller.getText('a')).toBe('loud');
+    expect(view.state.doc.toString()).toBe('loud');
+    expect(onDirty).toHaveBeenCalledTimes(2);
+    expect(onDirty).toHaveBeenLastCalledWith('a');
+  });
+
+  it('destroys a document so it can no longer be read and activates remaining tabs', () => {
+    const { controller, view } = createAttachedController();
+    controller.createDocument('a', 'alpha');
+    controller.createDocument('b', 'beta');
+    controller.activate('a');
+
+    controller.destroyDocument('a');
+    expect(controller.hasDocument('a')).toBe(false);
+    expect(() => controller.getText('a')).toThrow();
+    expect(controller.getText('b')).toBe('beta');
+
+    controller.activate('b');
+    expect(view.state.doc.toString()).toBe('beta');
+  });
+
+  it('loads the already active document when attached later and focuses the view', () => {
+    const controller = new EditorController();
+    controller.createDocument('a', 'alpha');
+    controller.activate('a');
+
+    const view = new EditorView();
+    views.push(view);
+    controller.attach(view);
+    expect(view.state.doc.toString()).toBe('alpha');
+
+    const focusSpy = vi.spyOn(view, 'focus');
+    controller.focus();
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+  });
+});

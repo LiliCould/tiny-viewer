@@ -47,6 +47,8 @@
     --tv-size-dialog-max-height: 80vh;
     --tv-size-sidebar-width: 16rem;
     --tv-size-tree-row-height: 1.75rem;
+    --tv-size-tab-max-width: 14rem;
+    --tv-size-visually-hidden: 1px;
 
     /* primitive：圆角与边框 */
     --tv-radius-sm: 0.25rem;
@@ -113,6 +115,7 @@
     --tv-icon-size-md: var(--tv-size-icon-md);
     --tv-sidebar-width: var(--tv-size-sidebar-width);
     --tv-tree-row-height: var(--tv-size-tree-row-height);
+    --tv-tab-max-width: var(--tv-size-tab-max-width);
     --tv-tree-indent-step: var(--tv-spacing-4);
     --tv-welcome-max-width: var(--tv-size-welcome-max-width);
     --tv-dialog-width: var(--tv-size-dialog-width);

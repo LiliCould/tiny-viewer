@@ -1,0 +1,6 @@
+@layer components {
+  .editor {
+    height: var(--tv-size-full);
+    min-height: var(--tv-spacing-0);
+  }
+}

@@ -1,22 +1,35 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
 import { COMMANDS, type CommandId } from '../../shared/constants/commands';
 import { decodeTinyViewerError } from '../../shared/errors';
 import type { ProjectWithExists, Settings } from '../../shared/types';
+import { EditorController } from '../editor/EditorController';
+import { SourceEditor } from '../editor/SourceEditor';
 import { ActionErrorBanner, FatalErrorView } from '../features/errors/AppError';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
+import { TabBar } from '../features/tabs/TabBar';
 import { WelcomePage } from '../features/welcome/WelcomePage';
 import { WorkspaceSidebar } from '../features/workspace/WorkspaceSidebar';
 import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
 import { rendererI18n, resolveLocale } from '../i18n';
 import { createAppStore } from '../stores/appStore';
+import { createDocumentStore, type DocumentMeta } from '../stores/documentStore';
 import { AppShell } from './AppShell';
 import { ErrorBoundary } from './ErrorBoundary';
 
 function AppContent() {
   const api = useTinyViewerApi();
   const [store] = useState(() => createAppStore({ api }));
+  const [documentStore] = useState(() => createDocumentStore());
+  const [controller] = useState(
+    () =>
+      new EditorController({
+        onDirty: (docId) => {
+          documentStore.getState().updateDocument(docId, { dirty: true });
+        },
+      }),
+  );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { i18n } = useTranslation();
   const ready = useStore(store, (state) => state.ready);
@@ -24,6 +37,13 @@ function AppContent() {
   const projects = useStore(store, (state) => state.projects);
   const context = useStore(store, (state) => state.context);
   const error = useStore(store, (state) => state.error);
+  const docs = useStore(documentStore, (state) => state.docs);
+  const tabOrder = useStore(documentStore, (state) => state.tabOrder);
+  const activeId = useStore(documentStore, (state) => state.activeId);
+  const tabs = useMemo(
+    () => tabOrder.map((id) => docs[id]).filter((doc): doc is DocumentMeta => doc !== undefined),
+    [docs, tabOrder],
+  );
 
   useEffect(() => {
     void store.getState().initialize();
@@ -105,6 +125,16 @@ function AppContent() {
     store.getState().applySettings(updated);
   }
 
+  function handleSelectTab(id: string): void {
+    documentStore.getState().activate(id);
+  }
+
+  function handleRequestCloseTab(id: string): void {
+    // Task 14 将在此接入未保存确认与统一关闭流程；当前先同步清理编辑器与文档元数据。
+    controller.destroyDocument(id);
+    documentStore.getState().removeDocument(id);
+  }
+
   if (!ready) {
     return null;
   }
@@ -123,6 +153,7 @@ function AppContent() {
   }
 
   const isWelcome = context.workspacePath === null && context.filePath === null;
+  const hasDocuments = tabs.length > 0 || activeId !== null;
   const workspacePath = context.kind === 'workspace' ? context.workspacePath : null;
   const sidebar =
     workspacePath === null ? undefined : (
@@ -140,10 +171,24 @@ function AppContent() {
         }}
       />
     );
+  const tabBar =
+    context.kind === 'workspace' && tabs.length > 0 ? (
+      <TabBar
+        tabs={tabs}
+        activeId={activeId}
+        onSelect={handleSelectTab}
+        onRequestClose={handleRequestCloseTab}
+      />
+    ) : undefined;
 
   return (
     <>
-      <AppShell sidebar={sidebar} windowKind={context.kind} onDropError={reportError}>
+      <AppShell
+        sidebar={sidebar}
+        topBar={tabBar}
+        windowKind={context.kind}
+        onDropError={reportError}
+      >
         {error ? (
           <ActionErrorBanner
             error={error}
@@ -152,7 +197,9 @@ function AppContent() {
             }}
           />
         ) : null}
-        {isWelcome ? (
+        {hasDocuments ? (
+          <SourceEditor controller={controller} activeId={activeId} />
+        ) : isWelcome ? (
           <WelcomePage
             mode={context.kind}
             projects={projects}

@@ -6,6 +6,8 @@ import styles from './AppShell.module.css';
 export interface AppShellProps {
   children: ReactNode;
   sidebar?: ReactNode;
+  /** 多标签窗口的顶部标签栏等固定区域，渲染在主内容区域上方。 */
+  topBar?: ReactNode;
   /** 单文件窗口拖入文件夹时只提示需切换多标签模式，不添加项目。 */
   windowKind?: WindowKind;
   onDropError?(error: unknown): void;
@@ -15,6 +17,7 @@ export interface AppShellProps {
 export function AppShell({
   children,
   sidebar,
+  topBar,
   windowKind = 'workspace',
   onDropError,
 }: AppShellProps) {
@@ -70,7 +73,10 @@ export function AppShell({
       }}
     >
       {sidebar ? <div className={styles.sidebar}>{sidebar}</div> : null}
-      <main className={styles.main}>{children}</main>
+      <div className={styles.content}>
+        {topBar ? <div className={styles['top-bar']}>{topBar}</div> : null}
+        <main className={styles.main}>{children}</main>
+      </div>
     </div>
   );
 }

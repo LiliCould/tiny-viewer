@@ -63,6 +63,14 @@
     "loadingTree": "正在加载文件树…",
     "emptyTree": "此工作区中没有 Markdown 文件"
   },
+  "tabs": {
+    "list": "文档标签栏",
+    "close": "关闭标签 {{title}}",
+    "unsaved": "未保存"
+  },
+  "editor": {
+    "label": "源码编辑器"
+  },
   "settings": {
     "title": "设置",
     "description": "调整界面语言与默认页面模式。",

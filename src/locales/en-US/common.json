@@ -63,6 +63,14 @@
     "loadingTree": "Loading file tree…",
     "emptyTree": "No Markdown files in this workspace"
   },
+  "tabs": {
+    "list": "Document tabs",
+    "close": "Close tab {{title}}",
+    "unsaved": "Unsaved"
+  },
+  "editor": {
+    "label": "Source editor"
+  },
   "settings": {
     "title": "Settings",
     "description": "Adjust the interface language and default page mode.",
