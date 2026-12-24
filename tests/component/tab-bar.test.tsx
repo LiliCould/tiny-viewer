@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it, vi } from 'vitest';
 import { AppShell } from '../../src/renderer/app/AppShell';
+import { EditorController } from '../../src/renderer/editor/EditorController';
+import { SourceEditor } from '../../src/renderer/editor/SourceEditor';
 import { TabBar, type TabBarProps } from '../../src/renderer/features/tabs/TabBar';
 import { initRendererI18n } from '../../src/renderer/i18n';
 import type { DocumentMeta } from '../../src/renderer/stores/documentStore';
@@ -109,19 +111,17 @@ describe('TabBar', () => {
     expect(screen.getByText(i18n.t('tabs.unsaved'))).toBeInTheDocument();
   });
 
-  it('closes a tab on middle click without closing on primary click', () => {
+  it('closes a tab on auxiliary click without closing on primary click or mousedown', () => {
     const { props } = renderTabBar();
     const tab = screen.getByRole('tab', { name: '笔记.md' });
 
     fireEvent.mouseDown(tab, { button: 0 });
-    expect(props.onRequestClose).not.toHaveBeenCalled();
-
     fireEvent.mouseDown(tab, { button: 1 });
-    expect(props.onRequestClose).toHaveBeenCalledTimes(1);
-    expect(props.onRequestClose).toHaveBeenCalledWith('a');
+    expect(props.onRequestClose).not.toHaveBeenCalled();
 
     fireEvent(tab, new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
     expect(props.onRequestClose).toHaveBeenCalledTimes(1);
+    expect(props.onRequestClose).toHaveBeenCalledWith('a');
 
     fireEvent(
       screen.getByRole('tab', { name: /草稿\.md/ }),
@@ -129,6 +129,25 @@ describe('TabBar', () => {
     );
     expect(props.onRequestClose).toHaveBeenCalledTimes(2);
     expect(props.onRequestClose).toHaveBeenLastCalledWith('b');
+  });
+
+  it('closes only the original tab once when the first tab disappears between mousedown and auxclick', () => {
+    const onRequestClose = vi.fn();
+    const { rerender, rerenderWithProps } = renderTabBar({ onRequestClose });
+    const firstTab = screen.getByRole('tab', { name: '笔记.md' });
+
+    fireEvent.mouseDown(firstTab, { button: 1 });
+    expect(onRequestClose).not.toHaveBeenCalled();
+
+    // 模拟 mousedown 后第一个标签被移除、相邻标签移到指针下方。
+    rerender(rerenderWithProps({ tabs: TABS.slice(1), activeId: 'b' }));
+    fireEvent(
+      screen.getByRole('tab', { name: /草稿\.md/ }),
+      new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }),
+    );
+
+    expect(onRequestClose).toHaveBeenCalledTimes(1);
+    expect(onRequestClose).toHaveBeenCalledWith('b');
   });
 
   it('cycles tabs with Ctrl+Tab and Ctrl+Shift+Tab and prevents the default action', () => {
@@ -164,6 +183,42 @@ describe('TabBar', () => {
     const plainTab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
     window.dispatchEvent(plainTab);
     expect(plainTab.defaultPrevented).toBe(false);
+  });
+});
+
+describe('SourceEditor active document mounting', () => {
+  it('renders the editor container before the document exists and activates once it is created', async () => {
+    const i18n = initRendererI18n('zh-CN', 'zh-CN');
+    const controller = new EditorController();
+    const renderEditor = () => (
+      <I18nextProvider i18n={i18n}>
+        <SourceEditor controller={controller} activeId="a" />
+      </I18nextProvider>
+    );
+    const { container, rerender } = render(renderEditor());
+
+    expect(screen.getByRole('region', { name: i18n.t('editor.label') })).toBeInTheDocument();
+    expect(container.querySelector('.cm-editor')).not.toBeNull();
+
+    controller.createDocument('a', 'alpha');
+    rerender(renderEditor());
+
+    await waitFor(() => {
+      expect(container.querySelector('.cm-content')).toHaveTextContent('alpha');
+    });
+  });
+
+  it('does not render the editor when there is no active document', () => {
+    const i18n = initRendererI18n('zh-CN', 'zh-CN');
+    const controller = new EditorController();
+    const { container } = render(
+      <I18nextProvider i18n={i18n}>
+        <SourceEditor controller={controller} activeId={null} />
+      </I18nextProvider>,
+    );
+
+    expect(container.querySelector('.cm-editor')).toBeNull();
+    expect(screen.queryByRole('region', { name: i18n.t('editor.label') })).not.toBeInTheDocument();
   });
 });
 

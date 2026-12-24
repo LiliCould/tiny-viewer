@@ -15,9 +15,6 @@ import {
 import type { DocumentMeta } from '../../stores/documentStore';
 import styles from './TabBar.module.css';
 
-/** 同一中键手势可能依次产生 mousedown 与 auxclick，用于避免重复关闭。 */
-const MIDDLE_CLICK_DEDUPE_MS = 250;
-
 export interface TabBarProps {
   tabs: DocumentMeta[];
   activeId: string | null;
@@ -47,7 +44,6 @@ function matchTabCommand(event: KeyboardEvent): TabCommandId | null {
 export function TabBar({ tabs, activeId, onSelect, onRequestClose }: TabBarProps) {
   const { t } = useTranslation();
   const tabButtonRefs = useRef(new Map<string, HTMLButtonElement>());
-  const lastMiddleCloseRef = useRef<{ id: string; time: number } | null>(null);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {
@@ -81,17 +77,12 @@ export function TabBar({ tabs, activeId, onSelect, onRequestClose }: TabBarProps
     };
   }, [tabs, activeId, onSelect]);
 
-  function handleMiddleButton(event: ReactMouseEvent<HTMLDivElement>, id: string): void {
+  function handleAuxClick(event: ReactMouseEvent<HTMLDivElement>, id: string): void {
     if (event.button !== 1) {
       return;
     }
     event.preventDefault();
-    const now = event.timeStamp;
-    const last = lastMiddleCloseRef.current;
-    if (last !== null && last.id === id && now - last.time < MIDDLE_CLICK_DEDUPE_MS) {
-      return;
-    }
-    lastMiddleCloseRef.current = { id, time: now };
+    // 仅在中键手势完成后的 auxclick 关闭，避免 mousedown 先移除标签导致后续 auxclick 命中相邻标签。
     onRequestClose(id);
   }
 
@@ -150,11 +141,8 @@ export function TabBar({ tabs, activeId, onSelect, onRequestClose }: TabBarProps
             key={tab.id}
             role="presentation"
             className={clsx(styles.tab, isActive && styles['tab-active'])}
-            onMouseDown={(event) => {
-              handleMiddleButton(event, tab.id);
-            }}
             onAuxClick={(event) => {
-              handleMiddleButton(event, tab.id);
+              handleAuxClick(event, tab.id);
             }}
           >
             <button

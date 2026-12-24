@@ -73,6 +73,19 @@ describe('EditorController', () => {
     expect(controller.getText('a')).toBe('alpha');
   });
 
+  it('preserves selection when activating the already active document again', () => {
+    const { controller, view } = createAttachedController();
+    controller.createDocument('a', 'alpha');
+    controller.activate('a');
+    view.dispatch({ selection: { anchor: 3 } });
+
+    controller.activate('a');
+
+    expect(view.state.selection.main.head).toBe(3);
+    controller.activate('a');
+    expect(view.state.selection.main.head).toBe(3);
+  });
+
   it('replaces text without polluting other documents and only marks dirty when requested', () => {
     const { controller, view, onDirty } = createAttachedController();
     controller.createDocument('a', 'alpha');

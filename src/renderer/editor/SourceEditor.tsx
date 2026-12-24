@@ -18,11 +18,12 @@ export function SourceEditor({ controller, activeId }: SourceEditorProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
-  const canRender = activeId !== null && controller.hasDocument(activeId);
+  const hasActiveId = activeId !== null;
+  const hasDocument = activeId !== null && controller.hasDocument(activeId);
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || !canRender) {
+    if (!container || !hasActiveId) {
       return undefined;
     }
     const view = new EditorView({
@@ -36,16 +37,16 @@ export function SourceEditor({ controller, activeId }: SourceEditorProps) {
       controller.detach(view);
       view.destroy();
     };
-  }, [controller, canRender]);
+  }, [controller, hasActiveId]);
 
   useEffect(() => {
-    if (!canRender || activeId === null) {
+    if (activeId === null || !hasDocument) {
       return;
     }
     controller.activate(activeId);
-  }, [controller, activeId, canRender]);
+  }, [controller, activeId, hasDocument]);
 
-  if (!canRender) {
+  if (!hasActiveId) {
     return null;
   }
 

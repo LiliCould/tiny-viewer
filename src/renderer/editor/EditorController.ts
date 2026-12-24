@@ -120,7 +120,11 @@ export class EditorController {
   }
 
   activate(docId: string): void {
-    const target = this.requireState(docId);
+    this.requireState(docId);
+    // 重复激活当前标签时不重建视图状态，避免用旧 Map 快照覆盖最新选区。
+    if (this.activeId === docId) {
+      return;
+    }
     if (this.view === null) {
       this.activeId = docId;
       return;
@@ -130,7 +134,7 @@ export class EditorController {
       this.states.set(this.activeId, this.view.state);
     }
     this.activeId = docId;
-    this.view.setState(target);
+    this.view.setState(this.requireState(docId));
   }
 
   focus(): void {
