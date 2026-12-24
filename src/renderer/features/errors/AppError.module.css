@@ -1,12 +1,16 @@
 @layer components {
   .banner {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: var(--tv-spacing-2);
-    padding: var(--tv-spacing-2) var(--tv-spacing-4);
-    border-bottom: var(--tv-border-width) solid var(--tv-color-danger);
+    margin: var(--tv-spacing-3) auto var(--tv-spacing-0);
+    width: min(calc(100% - 2 * var(--tv-spacing-12)), var(--tv-size-doc-max-width));
+    padding: var(--tv-spacing-2) var(--tv-spacing-3);
+    border: var(--tv-border-width) solid var(--tv-color-danger);
+    border-radius: var(--tv-radius-md);
     background-color: var(--tv-color-danger-subtle);
     color: var(--tv-color-danger);
+    font-size: var(--tv-font-size-sm);
   }
 
   .message {
@@ -28,9 +32,9 @@
     justify-content: center;
     width: var(--tv-size-control-icon);
     height: var(--tv-size-control-icon);
-    border: var(--tv-border-width) solid var(--tv-color-danger);
+    border: var(--tv-border-width) solid transparent;
     border-radius: var(--tv-radius-sm);
-    background-color: var(--tv-color-danger-subtle);
+    background-color: transparent;
     color: var(--tv-color-danger);
     transition:
       background-color var(--tv-duration-fast) var(--tv-ease-standard),
@@ -38,8 +42,8 @@
   }
 
   .dismiss-button:hover {
-    background-color: var(--tv-color-danger);
-    color: var(--tv-color-accent-contrast);
+    background-color: var(--tv-color-danger-subtle);
+    color: var(--tv-color-danger);
   }
 
   .fatal {
@@ -49,6 +53,10 @@
     gap: var(--tv-spacing-3);
     max-width: var(--tv-error-max-width);
     padding: var(--tv-spacing-8);
+    margin: var(--tv-spacing-12) auto;
+    border: var(--tv-border-width) solid var(--tv-color-border);
+    border-radius: var(--tv-radius-lg);
+    background-color: var(--tv-color-surface);
   }
 
   .fatal-icon {
@@ -65,7 +73,7 @@
 
   .description {
     overflow-wrap: anywhere;
-    color: var(--tv-color-text-muted);
+    color: var(--tv-color-text-secondary);
   }
 
   .retry-button {
@@ -73,11 +81,12 @@
     align-items: center;
     gap: var(--tv-spacing-2);
     min-height: var(--tv-size-control-height);
-    padding: var(--tv-spacing-2) var(--tv-spacing-4);
+    padding: var(--tv-spacing-1) var(--tv-spacing-3);
     border: var(--tv-border-width) solid var(--tv-color-accent);
-    border-radius: var(--tv-radius-sm);
+    border-radius: var(--tv-radius-md);
     background-color: var(--tv-color-accent);
     color: var(--tv-color-accent-contrast);
+    font-size: var(--tv-font-size-md);
     font-weight: var(--tv-font-weight-medium);
     transition:
       background-color var(--tv-duration-fast) var(--tv-ease-standard),

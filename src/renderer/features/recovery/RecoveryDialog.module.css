@@ -14,14 +14,14 @@
     display: flex;
     flex-direction: column;
     gap: var(--tv-spacing-4);
-    width: var(--tv-dialog-width);
+    width: var(--tv-dialog-wide-width);
     max-width: var(--tv-dialog-max-width);
     max-height: var(--tv-dialog-max-height);
     padding: var(--tv-spacing-6);
     overflow-y: auto;
     border: var(--tv-border-width) solid var(--tv-color-border);
-    border-radius: var(--tv-radius-md);
-    background-color: var(--tv-color-bg);
+    border-radius: var(--tv-radius-lg);
+    background-color: var(--tv-color-surface);
     box-shadow: var(--tv-shadow-dialog);
     transform: translate(var(--tv-dialog-translate), var(--tv-dialog-translate));
   }
@@ -42,13 +42,13 @@
   }
 
   .title {
-    font-size: var(--tv-font-size-xl);
+    font-size: var(--tv-font-size-lg);
     font-weight: var(--tv-font-weight-semibold);
     line-height: var(--tv-line-height-tight);
   }
 
   .description {
-    color: var(--tv-color-text-muted);
+    color: var(--tv-color-text-secondary);
     font-size: var(--tv-font-size-sm);
   }
 
@@ -89,8 +89,8 @@
     gap: var(--tv-spacing-3);
     padding: var(--tv-spacing-3);
     border: var(--tv-border-width) solid var(--tv-color-border);
-    border-radius: var(--tv-radius-sm);
-    background-color: var(--tv-color-surface);
+    border-radius: var(--tv-radius-md);
+    background-color: var(--tv-color-bg);
   }
 
   .item-content {
@@ -125,8 +125,9 @@
   .item-state {
     padding: var(--tv-spacing-0) var(--tv-spacing-2);
     border: var(--tv-border-width) solid var(--tv-color-border);
-    border-radius: var(--tv-radius-sm);
-    color: var(--tv-color-text);
+    border-radius: var(--tv-radius-pill);
+    color: var(--tv-color-text-secondary);
+    font-size: var(--tv-font-size-2xs);
     font-weight: var(--tv-font-weight-medium);
   }
 
@@ -155,11 +156,12 @@
     align-items: center;
     justify-content: center;
     min-height: var(--tv-size-control-height);
-    padding: var(--tv-spacing-2) var(--tv-spacing-4);
-    border: var(--tv-border-width) solid var(--tv-color-border);
-    border-radius: var(--tv-radius-sm);
-    background-color: var(--tv-color-bg);
+    padding: var(--tv-spacing-1) var(--tv-spacing-3);
+    border: var(--tv-border-width) solid var(--tv-color-border-strong);
+    border-radius: var(--tv-radius-md);
+    background-color: var(--tv-color-surface);
     color: var(--tv-color-text);
+    font-size: var(--tv-font-size-md);
     font-weight: var(--tv-font-weight-medium);
     white-space: nowrap;
     transition:

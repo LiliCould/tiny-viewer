@@ -23,26 +23,24 @@ export function ConflictBanner({ title, onLoadDisk, onKeepMine }: ConflictBanner
 
   return (
     <div className={styles['conflict-banner']} role="alert">
-      <div className={styles['conflict-content']}>
-        <AlertTriangle className={styles['conflict-icon']} aria-hidden="true" />
-        <div className={styles['conflict-text']}>
-          <p className={styles['conflict-title']}>{t('conflict.bannerTitle')}</p>
-          <p className={styles['conflict-description']}>
-            {t('conflict.bannerDescription', { title })}
-          </p>
-        </div>
-        <div className={styles['conflict-actions']}>
-          <button type="button" className={styles.button} onClick={() => setConfirmOpen(true)}>
-            {t('conflict.loadDisk')}
-          </button>
-          <button
-            type="button"
-            className={`${styles.button} ${styles['primary-button']}`}
-            onClick={onKeepMine}
-          >
-            {t('conflict.keepMine')}
-          </button>
-        </div>
+      <AlertTriangle className={styles['conflict-icon']} aria-hidden="true" />
+      <div className={styles['conflict-text']}>
+        <p className={styles['conflict-title']}>{t('conflict.bannerTitle')}</p>
+        <p className={styles['conflict-description']}>
+          {t('conflict.bannerDescription', { title })}
+        </p>
+      </div>
+      <div className={styles['conflict-actions']}>
+        <button type="button" className={styles.button} onClick={() => setConfirmOpen(true)}>
+          {t('conflict.loadDisk')}
+        </button>
+        <button
+          type="button"
+          className={`${styles.button} ${styles['primary-button']}`}
+          onClick={onKeepMine}
+        >
+          {t('conflict.keepMine')}
+        </button>
       </div>
 
       <AlertDialog.Root open={confirmOpen} onOpenChange={setConfirmOpen}>

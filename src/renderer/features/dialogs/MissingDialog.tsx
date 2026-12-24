@@ -31,7 +31,7 @@ export function MissingDialog({ open, title, onRecreate, onSaveAs, onCancel }: M
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
         <Dialog.Content
-          className={styles.dialog}
+          className={`${styles.dialog} ${styles['dialog-small']}`}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             saveAsRef.current?.focus();
@@ -47,9 +47,12 @@ export function MissingDialog({ open, title, onRecreate, onSaveAs, onCancel }: M
           <div className={styles.actions}>
             <button
               type="button"
-              className={`${styles.button} ${styles['danger-button']}`}
-              onClick={onRecreate}
+              className={`${styles.button} ${styles['ghost-button']}`}
+              onClick={onCancel}
             >
+              {t('missing.cancel')}
+            </button>
+            <button type="button" className={styles.button} onClick={onRecreate}>
               {t('missing.recreate')}
             </button>
             <button
@@ -59,9 +62,6 @@ export function MissingDialog({ open, title, onRecreate, onSaveAs, onCancel }: M
               onClick={onSaveAs}
             >
               {t('missing.saveAs')}
-            </button>
-            <button type="button" className={styles.button} onClick={onCancel}>
-              {t('missing.cancel')}
             </button>
           </div>
         </Dialog.Content>
