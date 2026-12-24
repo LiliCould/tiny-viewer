@@ -5,6 +5,7 @@ import {
   useRef,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -20,6 +21,7 @@ export interface TabBarProps {
   activeId: string | null;
   onSelect(id: string): void;
   onRequestClose(id: string): void;
+  trailing?: ReactNode;
 }
 
 function matchTabCommand(event: KeyboardEvent): TabCommandId | null {
@@ -41,7 +43,7 @@ function matchTabCommand(event: KeyboardEvent): TabCommandId | null {
  * 多标签窗口顶部标签栏：单标签同样显示；脏标签显示圆点与无障碍文案；
  * 支持关闭按钮、中键关闭、方向键在标签间移动以及 Ctrl+Tab / Ctrl+Shift+Tab 循环切换。
  */
-export function TabBar({ tabs, activeId, onSelect, onRequestClose }: TabBarProps) {
+export function TabBar({ tabs, activeId, onSelect, onRequestClose, trailing }: TabBarProps) {
   const { t } = useTranslation();
   const tabButtonRefs = useRef(new Map<string, HTMLButtonElement>());
 
@@ -134,55 +136,62 @@ export function TabBar({ tabs, activeId, onSelect, onRequestClose }: TabBarProps
       aria-label={t('tabs.list')}
       onKeyDown={handleTabListKeyDown}
     >
-      {tabs.map((tab, index) => {
-        const isActive = tab.id === activeId;
-        return (
-          <div
-            key={tab.id}
-            role="presentation"
-            className={clsx(styles.tab, isActive && styles['tab-active'])}
-            onAuxClick={(event) => {
-              handleAuxClick(event, tab.id);
-            }}
-          >
-            <button
-              ref={(node) => {
-                if (node) {
-                  tabButtonRefs.current.set(tab.id, node);
-                } else {
-                  tabButtonRefs.current.delete(tab.id);
-                }
-              }}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              tabIndex={isActive || (activeId === null && index === 0) ? 0 : -1}
-              className={styles['tab-select']}
-              onClick={() => {
-                onSelect(tab.id);
+      <div className={styles['tabs-scroll']}>
+        {tabs.map((tab, index) => {
+          const isActive = tab.id === activeId;
+          return (
+            <div
+              key={tab.id}
+              role="presentation"
+              className={clsx(styles.tab, isActive && styles['tab-active'])}
+              onAuxClick={(event) => {
+                handleAuxClick(event, tab.id);
               }}
             >
-              {tab.dirty ? (
-                <>
-                  <span className={styles['dirty-dot']} data-dirty-dot="true" aria-hidden="true" />
-                  <span className={styles['visually-hidden']}>{t('tabs.unsaved')}</span>
-                </>
-              ) : null}
-              <span className={styles['tab-title']}>{tab.title}</span>
-            </button>
-            <button
-              type="button"
-              className={styles['close-button']}
-              aria-label={t('tabs.close', { title: tab.title })}
-              onClick={() => {
-                onRequestClose(tab.id);
-              }}
-            >
-              <X className={styles.icon} aria-hidden="true" />
-            </button>
-          </div>
-        );
-      })}
+              <button
+                ref={(node) => {
+                  if (node) {
+                    tabButtonRefs.current.set(tab.id, node);
+                  } else {
+                    tabButtonRefs.current.delete(tab.id);
+                  }
+                }}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                tabIndex={isActive || (activeId === null && index === 0) ? 0 : -1}
+                className={styles['tab-select']}
+                onClick={() => {
+                  onSelect(tab.id);
+                }}
+              >
+                {tab.dirty ? (
+                  <>
+                    <span
+                      className={styles['dirty-dot']}
+                      data-dirty-dot="true"
+                      aria-hidden="true"
+                    />
+                    <span className={styles['visually-hidden']}>{t('tabs.unsaved')}</span>
+                  </>
+                ) : null}
+                <span className={styles['tab-title']}>{tab.title}</span>
+              </button>
+              <button
+                type="button"
+                className={styles['close-button']}
+                aria-label={t('tabs.close', { title: tab.title })}
+                onClick={() => {
+                  onRequestClose(tab.id);
+                }}
+              >
+                <X className={styles.icon} aria-hidden="true" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      {trailing ? <div className={styles.trailing}>{trailing}</div> : null}
     </div>
   );
 }

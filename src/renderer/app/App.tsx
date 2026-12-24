@@ -5,6 +5,7 @@ import { COMMANDS, type CommandId } from '../../shared/constants/commands';
 import { decodeTinyViewerError } from '../../shared/errors';
 import { buildThemeCss } from '../../shared/theme';
 import type { OpenChoice, ProjectWithExists, Settings } from '../../shared/types';
+import { ModeSwitch } from '../components/ModeSwitch';
 import { EditorController } from '../editor/EditorController';
 import { SourceEditor } from '../editor/SourceEditor';
 import { ConflictBanner } from '../features/dialogs/ConflictBanner';
@@ -577,6 +578,7 @@ function AppContent() {
         onRequestClose={(id) => {
           void handleRequestCloseTab(id);
         }}
+        trailing={<ModeSwitch value="source" disabledModes={['read', 'live']} />}
       />
     ) : undefined;
   const documentHeader =

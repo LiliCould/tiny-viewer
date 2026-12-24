@@ -1,5 +1,5 @@
-import { AlertTriangle, FolderOpen, RotateCw, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { AlertTriangle, ChevronDown, ChevronUp, FolderOpen, RotateCw, Trash2 } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   decodeTinyViewerError,
@@ -40,9 +40,12 @@ export function WorkspaceSidebar({
   const api = useTinyViewerApi();
   const { tree, loading, error: treeError, refresh } = useWorkspaceTree(workspacePath, api);
   const [switchError, setSwitchError] = useState<ErrorPayload | null>(null);
+  const [projectsOpen, setProjectsOpen] = useState(false);
+  const projectsListId = useId();
 
   useEffect(() => {
     setSwitchError(null);
+    setProjectsOpen(false);
   }, [workspacePath]);
 
   const localizeError = (payload: ErrorPayload): string =>
@@ -74,53 +77,78 @@ export function WorkspaceSidebar({
   return (
     <aside className={styles.sidebar} aria-label={t('workspace.sidebarLabel')}>
       <header className={styles.header}>
-        <h2 className={styles['workspace-title']} title={workspacePath}>
-          {workspaceTitle}
-        </h2>
-        <button type="button" className={styles['open-folder-button']} onClick={onOpenFolder}>
+        <button
+          type="button"
+          className={styles['project-switch']}
+          aria-expanded={projectsOpen}
+          aria-controls={projectsListId}
+          title={workspacePath}
+          onClick={() => {
+            setProjectsOpen((previous) => !previous);
+          }}
+        >
+          <span className={styles['workspace-title']}>{workspaceTitle}</span>
+          {projectsOpen ? (
+            <ChevronUp className={styles.icon} aria-hidden="true" />
+          ) : (
+            <ChevronDown className={styles.icon} aria-hidden="true" />
+          )}
+        </button>
+        <button
+          type="button"
+          className={styles['open-folder-button']}
+          aria-label={t('workspace.openFolder')}
+          title={t('workspace.openFolder')}
+          onClick={onOpenFolder}
+        >
           <FolderOpen className={styles.icon} aria-hidden="true" />
-          <span>{t('workspace.openFolder')}</span>
         </button>
       </header>
 
-      <section className={styles.projects} aria-label={t('workspace.projects')}>
-        <ul className={styles['project-list']}>
-          {projects.map((project) => {
-            const isCurrent =
-              normalizePathForCompare(project.path) === normalizePathForCompare(workspacePath);
-            return (
-              <li key={project.id} className={styles['project-item']}>
-                <button
-                  type="button"
-                  className={styles['project-button']}
-                  aria-current={isCurrent ? 'true' : undefined}
-                  onClick={() => {
-                    void handleSwitchProject(project);
-                  }}
-                >
-                  <span className={styles['project-name']}>{project.name}</span>
-                  {project.exists ? null : (
-                    <span className={styles.missing}>
-                      <AlertTriangle className={styles['missing-icon']} aria-hidden="true" />
-                      {t('projects.missing')}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  className={styles['remove-button']}
-                  aria-label={t('workspace.removeProject', { name: project.name })}
-                  onClick={() => {
-                    onRemoveProject(project);
-                  }}
-                >
-                  <Trash2 className={styles.icon} aria-hidden="true" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      {projectsOpen ? (
+        <section
+          id={projectsListId}
+          className={styles.projects}
+          aria-label={t('workspace.projects')}
+        >
+          <ul className={styles['project-list']}>
+            {projects.map((project) => {
+              const isCurrent =
+                normalizePathForCompare(project.path) === normalizePathForCompare(workspacePath);
+              return (
+                <li key={project.id} className={styles['project-item']}>
+                  <button
+                    type="button"
+                    className={styles['project-button']}
+                    aria-current={isCurrent ? 'true' : undefined}
+                    onClick={() => {
+                      void handleSwitchProject(project);
+                    }}
+                  >
+                    <span className={styles['project-name']}>{project.name}</span>
+                    {project.exists ? null : (
+                      <span className={styles.missing}>
+                        <AlertTriangle className={styles['missing-icon']} aria-hidden="true" />
+                        {t('projects.missing')}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles['remove-button']}
+                    aria-label={t('workspace.removeProject', { name: project.name })}
+                    onClick={() => {
+                      onRemoveProject(project);
+                    }}
+                  >
+                    <Trash2 className={styles.icon} aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       {switchError ? (
         <p className={styles['error-inline']} role="alert">

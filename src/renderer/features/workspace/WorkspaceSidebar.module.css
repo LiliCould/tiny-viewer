@@ -4,16 +4,32 @@
     flex-direction: column;
     height: var(--tv-size-full);
     min-height: var(--tv-spacing-0);
-    background-color: var(--tv-color-surface);
+    background-color: var(--tv-color-bg-subtle);
   }
 
   .header {
     display: flex;
     align-items: center;
+    gap: var(--tv-spacing-1);
+    padding: var(--tv-spacing-3) var(--tv-spacing-2);
+    border-bottom: var(--tv-border-width) solid var(--tv-color-border);
+  }
+
+  .project-switch {
+    display: flex;
+    flex: var(--tv-flex-fill);
+    align-items: center;
     justify-content: space-between;
     gap: var(--tv-spacing-2);
-    padding: var(--tv-spacing-3);
-    border-bottom: var(--tv-border-width) solid var(--tv-color-border);
+    min-width: var(--tv-spacing-0);
+    padding: var(--tv-spacing-2);
+    border-radius: var(--tv-radius-sm);
+    text-align: start;
+    transition: background-color var(--tv-duration-fast) var(--tv-ease-standard);
+  }
+
+  .project-switch:hover {
+    background-color: var(--tv-color-hover);
   }
 
   .workspace-title {
@@ -32,17 +48,23 @@
     display: inline-flex;
     flex: var(--tv-flex-fixed);
     align-items: center;
+    justify-content: center;
     gap: var(--tv-spacing-1);
     min-height: var(--tv-size-control-height);
     padding: var(--tv-spacing-1) var(--tv-spacing-2);
     border: var(--tv-border-width) solid var(--tv-color-border);
     border-radius: var(--tv-radius-sm);
-    background-color: var(--tv-color-bg);
+    background-color: var(--tv-color-surface);
     color: var(--tv-color-text);
     font-size: var(--tv-font-size-sm);
     font-weight: var(--tv-font-weight-medium);
     white-space: nowrap;
     transition: background-color var(--tv-duration-fast) var(--tv-ease-standard);
+  }
+
+  .open-folder-button {
+    width: var(--tv-size-control-height);
+    padding: var(--tv-spacing-0);
   }
 
   .open-folder-button:hover,

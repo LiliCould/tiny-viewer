@@ -308,6 +308,16 @@ describe('WorkspaceSidebar', () => {
     const user = userEvent.setup();
     const { props, i18n } = renderSidebar();
 
+    const switcher = screen.getByRole('button', { name: '工作笔记' });
+    expect(switcher).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByRole('button', {
+        name: i18n.t('workspace.removeProject', { name: '工作笔记' }),
+      }),
+    ).not.toBeInTheDocument();
+    await user.click(switcher);
+    expect(switcher).toHaveAttribute('aria-expanded', 'true');
+
     const removeFirst = await screen.findByRole('button', { name: '移除项目 工作笔记' });
     expect(removeFirst).toHaveAccessibleName(
       i18n.t('workspace.removeProject', { name: '工作笔记' }),
@@ -333,6 +343,7 @@ describe('WorkspaceSidebar', () => {
     const user = userEvent.setup();
     renderSidebar({ onSwitchProject });
 
+    await user.click(screen.getByRole('button', { name: '工作笔记' }));
     const archive = await screen.findByRole('button', { name: /^归档/ });
     await user.click(archive);
 
@@ -353,6 +364,8 @@ describe('WorkspaceSidebar', () => {
       onRemoveProject: vi.fn(),
     };
     const { i18n } = renderWithLocale(<WorkspaceSidebar {...props} />, 'en-US');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '工作笔记' }));
 
     expect(
       await screen.findByRole('button', { name: 'Remove project 工作笔记' }),
@@ -465,6 +478,7 @@ describe('App workspace sidebar integration', () => {
     render(<App />);
 
     await screen.findByRole('button', { name: 'readme.md' });
+    await user.click(screen.getByRole('button', { name: '工作笔记' }));
     await user.click(await screen.findByRole('button', { name: /^归档/ }));
     await waitFor(() => {
       expect(fake.findBinding).toHaveBeenCalledWith({ workspacePath: 'D:\\Archive' });

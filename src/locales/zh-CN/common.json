@@ -105,7 +105,7 @@
     "cssFilter": "CSS 文件"
   },
   "welcome": {
-    "title": "欢迎使用 tiny-viewer",
+    "title": "tiny-viewer",
     "subtitle": "本地优先的 Markdown 阅读与写作工作台。",
     "openFolder": "打开文件夹",
     "openFile": "打开文件",

@@ -105,7 +105,7 @@
     "cssFilter": "CSS Files"
   },
   "welcome": {
-    "title": "Welcome to tiny-viewer",
+    "title": "tiny-viewer",
     "subtitle": "A local-first Markdown reading and writing workspace.",
     "openFolder": "Open Folder",
     "openFile": "Open File",

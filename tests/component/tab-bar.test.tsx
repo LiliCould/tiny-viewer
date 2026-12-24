@@ -75,6 +75,16 @@ describe('TabBar', () => {
     expect(screen.getByText('归档.md')).toBeInTheDocument();
   });
 
+  it('renders trailing content at the right of the tab bar even with one tab', () => {
+    const { i18n } = renderTabBar({
+      tabs: [TABS[0]!],
+      activeId: 'a',
+      trailing: <span data-testid="mode-slot">mode-slot</span>,
+    });
+    expect(screen.getByTestId('mode-slot')).toBeInTheDocument();
+    expect(screen.getByRole('tablist', { name: i18n.t('tabs.list') })).toBeInTheDocument();
+  });
+
   it('shows a visible dirty dot with accessible unsaved text only on dirty tabs', () => {
     const { i18n } = renderTabBar();
     const dirtyTab = screen.getByRole('tab', { name: /草稿\.md/ });

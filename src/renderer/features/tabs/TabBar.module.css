@@ -5,11 +5,20 @@
     align-items: stretch;
     gap: var(--tv-spacing-1);
     min-width: var(--tv-spacing-0);
-    min-height: var(--tv-size-control-height);
-    padding: var(--tv-spacing-1) var(--tv-spacing-2);
-    overflow-x: auto;
+    height: var(--tv-size-tabbar-height);
+    padding: var(--tv-spacing-0) var(--tv-spacing-2);
+    overflow: hidden;
     border-bottom: var(--tv-border-width) solid var(--tv-color-border);
-    background-color: var(--tv-color-surface);
+    background-color: var(--tv-color-bg-subtle);
+  }
+
+  .tabs-scroll {
+    display: flex;
+    flex: var(--tv-flex-fill);
+    align-items: stretch;
+    gap: var(--tv-spacing-1);
+    min-width: var(--tv-spacing-0);
+    overflow-x: auto;
   }
 
   .tab {
@@ -18,9 +27,8 @@
     align-items: center;
     min-width: var(--tv-spacing-0);
     max-width: var(--tv-tab-max-width);
-    border: var(--tv-border-width) solid var(--tv-color-border);
-    border-radius: var(--tv-radius-sm);
-    background-color: var(--tv-color-bg);
+    border-bottom: calc(var(--tv-border-width) * 2) solid transparent;
+    background-color: transparent;
     transition:
       background-color var(--tv-duration-fast) var(--tv-ease-standard),
       border-color var(--tv-duration-fast) var(--tv-ease-standard);
@@ -31,12 +39,14 @@
   }
 
   .tab-active {
-    border-color: var(--tv-color-accent);
-    background-color: var(--tv-color-accent-subtle);
+    border-bottom-color: var(--tv-color-accent);
+    background-color: var(--tv-color-bg);
+    color: var(--tv-color-text);
+    font-weight: var(--tv-font-weight-semibold);
   }
 
   .tab-active:hover {
-    background-color: var(--tv-color-accent-subtle);
+    background-color: var(--tv-color-bg);
   }
 
   .tab-select {
@@ -44,9 +54,17 @@
     align-items: center;
     gap: var(--tv-spacing-2);
     min-width: var(--tv-spacing-0);
-    padding: var(--tv-spacing-1) var(--tv-spacing-2);
-    border-radius: var(--tv-radius-sm);
+    height: var(--tv-size-full);
+    padding: var(--tv-spacing-0) var(--tv-spacing-3);
     text-align: start;
+  }
+
+  .trailing {
+    display: flex;
+    flex: var(--tv-flex-fixed);
+    align-items: center;
+    margin-left: auto;
+    padding-left: var(--tv-spacing-2);
   }
 
   .tab-title {
@@ -59,10 +77,10 @@
 
   .dirty-dot {
     flex: var(--tv-flex-fixed);
-    width: var(--tv-spacing-2);
-    height: var(--tv-spacing-2);
-    border-radius: var(--tv-radius-md);
-    background-color: var(--tv-color-warning-text);
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: var(--tv-radius-pill);
+    background-color: var(--tv-color-accent);
   }
 
   .close-button {
