@@ -14,6 +14,8 @@
     "newWindow": "新建窗口",
     "ok": "确定",
     "retry": "重试",
+    "dismiss": "关闭提示",
+    "initializationErrorTitle": "无法加载应用",
     "unexpectedErrorTitle": "界面出现错误",
     "unexpectedErrorDescription": "界面遇到意外错误，请重试。"
   },

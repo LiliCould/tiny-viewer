@@ -4,6 +4,7 @@ import { useStore } from 'zustand';
 import { COMMANDS, type CommandId } from '../../shared/constants/commands';
 import { decodeTinyViewerError } from '../../shared/errors';
 import type { ProjectWithExists, Settings } from '../../shared/types';
+import { ActionErrorBanner, FatalErrorView } from '../features/errors/AppError';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { WelcomePage } from '../features/welcome/WelcomePage';
 import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
@@ -21,6 +22,7 @@ function AppContent() {
   const settings = useStore(store, (state) => state.settings);
   const projects = useStore(store, (state) => state.projects);
   const context = useStore(store, (state) => state.context);
+  const error = useStore(store, (state) => state.error);
 
   useEffect(() => {
     void store.getState().initialize();
@@ -52,6 +54,7 @@ function AppContent() {
   }
 
   async function handleOpenFolder(): Promise<void> {
+    store.getState().setError(null);
     try {
       const picked = await api.dialog.openFolder();
       if (picked.canceled) {
@@ -64,6 +67,7 @@ function AppContent() {
   }
 
   async function handleOpenFile(): Promise<void> {
+    store.getState().setError(null);
     try {
       const picked = await api.dialog.openFile();
       if (picked.canceled) {
@@ -76,6 +80,7 @@ function AppContent() {
   }
 
   async function handleRemoveProject(project: ProjectWithExists): Promise<void> {
+    store.getState().setError(null);
     try {
       // Task 14 补齐待确认项目关闭流程；当前直接走主进程移除/通知逻辑。
       await api.workspace.removeProject({ projectId: project.id });
@@ -89,8 +94,21 @@ function AppContent() {
     store.getState().applySettings(updated);
   }
 
-  if (!ready || !context) {
+  if (!ready) {
     return null;
+  }
+
+  if (!context) {
+    return (
+      <AppShell>
+        <FatalErrorView
+          error={error}
+          onRetry={() => {
+            void store.getState().initialize();
+          }}
+        />
+      </AppShell>
+    );
   }
 
   const isWelcome = context.workspacePath === null && context.filePath === null;
@@ -98,6 +116,14 @@ function AppContent() {
   return (
     <>
       <AppShell>
+        {error ? (
+          <ActionErrorBanner
+            error={error}
+            onDismiss={() => {
+              store.getState().setError(null);
+            }}
+          />
+        ) : null}
         {isWelcome ? (
           <WelcomePage
             mode={context.kind}

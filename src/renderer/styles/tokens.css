@@ -115,5 +115,6 @@
     --tv-dialog-width: var(--tv-size-dialog-width);
     --tv-dialog-max-width: var(--tv-size-dialog-max-width);
     --tv-dialog-max-height: var(--tv-size-dialog-max-height);
+    --tv-error-max-width: 40rem;
   }
 }

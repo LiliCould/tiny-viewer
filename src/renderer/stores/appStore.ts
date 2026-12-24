@@ -51,7 +51,8 @@ export function createAppStore({ api }: AppStoreDeps) {
       const currentGeneration = generation;
       const isStale = (): boolean => generation !== currentGeneration;
 
-      initPromise = (async () => {
+      let failed = false;
+      const promise = (async () => {
         try {
           const [, settings, projects, context] = await Promise.all([
             api.app.getInfo(),
@@ -85,11 +86,16 @@ export function createAppStore({ api }: AppStoreDeps) {
           if (isStale()) {
             return;
           }
+          failed = true;
+          // 失败后释放初始化 Promise，允许用户通过错误视图重试重新拉取。
+          initPromise = null;
           set({ error: toErrorPayload(error), ready: true });
         }
       })();
 
-      return initPromise;
+      // 兼容 API 在首个 await 前同步抛错的情况，避免把失败结果缓存为已初始化。
+      initPromise = failed ? null : promise;
+      return promise;
     },
 
     applySettings(settings: Settings): void {

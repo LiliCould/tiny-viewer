@@ -269,6 +269,34 @@ describe('createAppStore', () => {
     expect(fake.onConfigChanged).not.toHaveBeenCalled();
   });
 
+  it('allows retrying initialize after a failed attempt and clears the error on success', async () => {
+    const fake = createFakeApi();
+    fake.getConfig.mockRejectedValueOnce(
+      createBridgeError({ code: 'WORKSPACE_OPEN_FAILED', params: { path: 'C:\\Missing' } }),
+    );
+    const store = createAppStore({ api: fake.api });
+
+    await store.getState().initialize();
+    expect(store.getState().error).toEqual({
+      code: 'WORKSPACE_OPEN_FAILED',
+      params: { path: 'C:\\Missing' },
+    });
+    expect(store.getState().context).toBeNull();
+
+    await store.getState().initialize();
+
+    expect(fake.getConfig).toHaveBeenCalledTimes(2);
+    expect(fake.getContext).toHaveBeenCalledTimes(2);
+    expect(fake.onConfigChanged).toHaveBeenCalledTimes(1);
+    expect(store.getState()).toMatchObject({
+      ready: true,
+      settings: INITIAL_SETTINGS,
+      projects: INITIAL_PROJECTS,
+      context: INITIAL_CONTEXT,
+      error: null,
+    });
+  });
+
   it('runs initialize only once for concurrent calls until disposed', async () => {
     const fake = createFakeApi();
     const store = createAppStore({ api: fake.api });
