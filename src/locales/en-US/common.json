@@ -54,6 +54,15 @@
     "missing": "Path not found",
     "empty": "No folders yet. Open a folder to get started."
   },
+  "workspace": {
+    "sidebarLabel": "Workspace sidebar",
+    "projects": "Projects",
+    "openFolder": "Open Folder",
+    "removeProject": "Remove project {{name}}",
+    "fileTree": "File tree",
+    "loadingTree": "Loading file tree…",
+    "emptyTree": "No Markdown files in this workspace"
+  },
   "settings": {
     "title": "Settings",
     "description": "Adjust the interface language and default page mode.",

@@ -7,6 +7,7 @@ import type { ProjectWithExists, Settings } from '../../shared/types';
 import { ActionErrorBanner, FatalErrorView } from '../features/errors/AppError';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { WelcomePage } from '../features/welcome/WelcomePage';
+import { WorkspaceSidebar } from '../features/workspace/WorkspaceSidebar';
 import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
 import { rendererI18n, resolveLocale } from '../i18n';
 import { createAppStore } from '../stores/appStore';
@@ -89,6 +90,16 @@ function AppContent() {
     }
   }
 
+  async function handleOpenTreeFile(filePath: string): Promise<void> {
+    store.getState().setError(null);
+    try {
+      // Task 14 接入统一打开流程与文档重置；当前直接请求主进程打开目标文件。
+      await api.app.openTarget({ target: { kind: 'file', path: filePath } });
+    } catch (caught) {
+      reportError(caught);
+    }
+  }
+
   async function handleSettingsUpdate(patch: Partial<Settings>): Promise<void> {
     const updated = await api.config.update(patch);
     store.getState().applySettings(updated);
@@ -112,10 +123,27 @@ function AppContent() {
   }
 
   const isWelcome = context.workspacePath === null && context.filePath === null;
+  const workspacePath = context.kind === 'workspace' ? context.workspacePath : null;
+  const sidebar =
+    workspacePath === null ? undefined : (
+      <WorkspaceSidebar
+        workspacePath={workspacePath}
+        projects={projects}
+        onOpenFile={(filePath) => {
+          void handleOpenTreeFile(filePath);
+        }}
+        onOpenFolder={() => {
+          void handleOpenFolder();
+        }}
+        onRemoveProject={(project) => {
+          void handleRemoveProject(project);
+        }}
+      />
+    );
 
   return (
     <>
-      <AppShell>
+      <AppShell sidebar={sidebar} windowKind={context.kind} onDropError={reportError}>
         {error ? (
           <ActionErrorBanner
             error={error}

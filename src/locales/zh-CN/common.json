@@ -54,6 +54,15 @@
     "missing": "路径不存在",
     "empty": "还没有打开过文件夹。打开一个文件夹开始使用。"
   },
+  "workspace": {
+    "sidebarLabel": "工作区侧栏",
+    "projects": "项目",
+    "openFolder": "打开文件夹",
+    "removeProject": "移除项目 {{name}}",
+    "fileTree": "文件树",
+    "loadingTree": "正在加载文件树…",
+    "emptyTree": "此工作区中没有 Markdown 文件"
+  },
   "settings": {
     "title": "设置",
     "description": "调整界面语言与默认页面模式。",

@@ -1,0 +1,158 @@
+import { AlertTriangle, FolderOpen, RotateCw, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  decodeTinyViewerError,
+  ERROR_MESSAGE_KEYS,
+  type ErrorPayload,
+} from '../../../shared/errors';
+import type { ProjectWithExists } from '../../../shared/types';
+import { useTinyViewerApi } from '../../hooks/useTinyViewerApi';
+import { FileTree } from './FileTree';
+import { useWorkspaceTree } from './useWorkspaceTree';
+import styles from './WorkspaceSidebar.module.css';
+
+export interface WorkspaceSidebarProps {
+  workspacePath: string;
+  projects: ProjectWithExists[];
+  onOpenFile(filePath: string): void;
+  onOpenFolder(): void;
+  onRemoveProject(project: ProjectWithExists): void;
+}
+
+/** 大小写不敏感、忽略尾部分隔符的路径比较，用于匹配当前项目。 */
+function normalizePathForCompare(value: string): string {
+  return value.replace(/[\\/]+$/u, '').toLowerCase();
+}
+
+/** 工作区侧栏：顶部项目切换/列表与移除入口，下方虚拟化 Markdown 文件树。 */
+export function WorkspaceSidebar({
+  workspacePath,
+  projects,
+  onOpenFile,
+  onOpenFolder,
+  onRemoveProject,
+}: WorkspaceSidebarProps) {
+  const { t } = useTranslation();
+  const api = useTinyViewerApi();
+  const { tree, loading, error: treeError, refresh } = useWorkspaceTree(workspacePath, api);
+  const [switchError, setSwitchError] = useState<ErrorPayload | null>(null);
+
+  useEffect(() => {
+    setSwitchError(null);
+  }, [workspacePath]);
+
+  const localizeError = (payload: ErrorPayload): string =>
+    payload.params === undefined
+      ? t(ERROR_MESSAGE_KEYS[payload.code])
+      : t(ERROR_MESSAGE_KEYS[payload.code], payload.params);
+
+  const currentProject = projects.find(
+    (project) => normalizePathForCompare(project.path) === normalizePathForCompare(workspacePath),
+  );
+  const workspaceTitle = currentProject?.name ?? workspacePath;
+
+  async function handleSwitchProject(project: ProjectWithExists): Promise<void> {
+    if (normalizePathForCompare(project.path) === normalizePathForCompare(workspacePath)) {
+      return;
+    }
+    setSwitchError(null);
+    try {
+      await api.workspace.switch({ workspacePath: project.path });
+    } catch (caught) {
+      setSwitchError(decodeTinyViewerError(caught).toPayload());
+    }
+  }
+
+  return (
+    <aside className={styles.sidebar} aria-label={t('workspace.sidebarLabel')}>
+      <header className={styles.header}>
+        <h2 className={styles['workspace-title']} title={workspacePath}>
+          {workspaceTitle}
+        </h2>
+        <button type="button" className={styles['open-folder-button']} onClick={onOpenFolder}>
+          <FolderOpen className={styles.icon} aria-hidden="true" />
+          <span>{t('workspace.openFolder')}</span>
+        </button>
+      </header>
+
+      <section className={styles.projects} aria-label={t('workspace.projects')}>
+        <ul className={styles['project-list']}>
+          {projects.map((project) => {
+            const isCurrent =
+              normalizePathForCompare(project.path) === normalizePathForCompare(workspacePath);
+            return (
+              <li key={project.id} className={styles['project-item']}>
+                <button
+                  type="button"
+                  className={styles['project-button']}
+                  aria-current={isCurrent ? 'true' : undefined}
+                  onClick={() => {
+                    void handleSwitchProject(project);
+                  }}
+                >
+                  <span className={styles['project-name']}>{project.name}</span>
+                  {project.exists ? null : (
+                    <span className={styles.missing}>
+                      <AlertTriangle className={styles['missing-icon']} aria-hidden="true" />
+                      {t('projects.missing')}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className={styles['remove-button']}
+                  aria-label={t('workspace.removeProject', { name: project.name })}
+                  onClick={() => {
+                    onRemoveProject(project);
+                  }}
+                >
+                  <Trash2 className={styles.icon} aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {switchError ? (
+        <p className={styles['error-inline']} role="alert">
+          {localizeError(switchError)}
+        </p>
+      ) : null}
+
+      <section className={styles.tree} aria-busy={loading}>
+        {loading && tree.length === 0 ? (
+          <p className={styles.status} role="status">
+            {t('workspace.loadingTree')}
+          </p>
+        ) : null}
+
+        {treeError ? (
+          <div className={styles.error} role="alert">
+            <AlertTriangle className={styles.icon} aria-hidden="true" />
+            <p className={styles['error-message']}>{localizeError(treeError)}</p>
+            <button
+              type="button"
+              className={styles['retry-button']}
+              onClick={() => {
+                void refresh();
+              }}
+            >
+              <RotateCw className={styles.icon} aria-hidden="true" />
+              {t('common.retry')}
+            </button>
+          </div>
+        ) : null}
+
+        {!loading && !treeError && tree.length === 0 ? (
+          <p className={styles.status}>{t('workspace.emptyTree')}</p>
+        ) : null}
+
+        {tree.length > 0 ? (
+          <FileTree key={workspacePath} nodes={tree} onOpenFile={onOpenFile} />
+        ) : null}
+      </section>
+    </aside>
+  );
+}
