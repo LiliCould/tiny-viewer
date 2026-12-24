@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1127,6 +1127,119 @@ describe('registerIpcHandlers', () => {
       });
       expect(expectError(afterClose)).toMatchObject({ code: 'PATH_OUTSIDE_ALLOWED_ROOTS' });
       await expect(readFile(outsidePath, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('tracks opened files, records saved versions and forwards external changes and deletion to the owning window', async () => {
+    const harness = createHarness();
+    try {
+      harness.addWindow(
+        'win-1',
+        {
+          kind: 'workspace',
+          workspacePath: workspaceDir,
+          filePath: activeFile,
+          allowedRoots: [workspaceDir],
+          filePaths: [activeFile],
+        },
+        801,
+      );
+
+      const readResult = expectOk<{ version: string }>(
+        await harness.invoke(IPC.fileRead, 801, { filePath: activeFile }),
+      );
+      expect(harness.services.openFiles.findByFile(activeFile)?.version).toBe(readResult.version);
+
+      const saved = expectOk<{ status: 'saved'; version: string }>(
+        await harness.invoke(IPC.fileSave, 801, {
+          filePath: activeFile,
+          text: 'own saved content',
+          encoding: 'utf8',
+          eol: 'lf',
+          baseline: { exists: true, version: readResult.version },
+        }),
+      );
+      expect(saved.status).toBe('saved');
+      expect(harness.services.openFiles.findByFile(activeFile)?.version).toBe(saved.version);
+
+      // 自身保存产生的变更必须被哈希过滤，不向窗口转发外部修改事件
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      expect(harness.ui.sent).not.toContainEqual(
+        expect.objectContaining({ event: IPC_EVENTS.fileOnExternalChange }),
+      );
+
+      await writeFile(activeFile, 'external edit', 'utf8');
+      await vi.waitFor(
+        () => {
+          expect(harness.ui.sent).toContainEqual({
+            windowId: 'win-1',
+            event: IPC_EVENTS.fileOnExternalChange,
+            payload: { filePath: normalizePath(activeFile), kind: 'changed' },
+          });
+        },
+        { timeout: 4000, interval: 25 },
+      );
+
+      await unlink(activeFile);
+      await vi.waitFor(
+        () => {
+          expect(harness.ui.sent).toContainEqual({
+            windowId: 'win-1',
+            event: IPC_EVENTS.fileOnExternalChange,
+            payload: { filePath: normalizePath(activeFile), kind: 'deleted' },
+          });
+        },
+        { timeout: 4000, interval: 25 },
+      );
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('allows Save As over the source tab own path and updates its registered version', async () => {
+    const harness = createHarness();
+    try {
+      harness.addWindow(
+        'win-1',
+        {
+          kind: 'workspace',
+          workspacePath: workspaceDir,
+          filePath: activeFile,
+          allowedRoots: [workspaceDir],
+          filePaths: [activeFile, backgroundFile],
+        },
+        811,
+      );
+      harness.services.openFiles.claim({
+        windowId: 'win-1',
+        tabId: 'tab-active',
+        filePath: activeFile,
+      });
+      harness.services.openFiles.claim({
+        windowId: 'win-1',
+        tabId: 'tab-background',
+        filePath: backgroundFile,
+      });
+
+      const saved = expectOk<{ status: 'saved'; version: string }>(
+        await harness.invoke(IPC.fileSaveAs, 811, {
+          filePath: backgroundFile,
+          text: 'background saved as itself',
+          encoding: 'utf8',
+          eol: 'lf',
+          sourceFilePath: backgroundFile,
+        }),
+      );
+
+      expect(saved.status).toBe('saved');
+      await expect(readFile(backgroundFile, 'utf8')).resolves.toBe('background saved as itself');
+      expect(harness.services.openFiles.findByFile(backgroundFile)).toMatchObject({
+        windowId: 'win-1',
+        tabId: 'tab-background',
+        version: saved.version,
+      });
     } finally {
       harness.dispose();
     }

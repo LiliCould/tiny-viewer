@@ -51,6 +51,31 @@
     "discard": "不保存",
     "cancel": "取消"
   },
+  "save": {
+    "save": "保存",
+    "saveAs": "另存为…"
+  },
+  "conflict": {
+    "bannerTitle": "文件已在外部被修改",
+    "bannerDescription": "磁盘上的“{{title}}”已被修改，本地还有未保存的修改。",
+    "loadDisk": "加载磁盘版本",
+    "keepMine": "保留我的修改",
+    "loadDiskConfirmTitle": "加载磁盘版本？",
+    "loadDiskConfirmDescription": "将放弃你对“{{title}}”的未保存修改，并重新加载磁盘上的内容。",
+    "confirmLoadDisk": "确认加载并放弃修改",
+    "cancel": "取消",
+    "overwriteConfirm": "文件“{{path}}”在磁盘上已被修改。要用当前内容覆盖磁盘版本吗？"
+  },
+  "missing": {
+    "title": "文件已被删除",
+    "description": "磁盘上的“{{title}}”已被删除。要重新创建原文件、另存为新文件，还是取消？",
+    "recreate": "重新创建文件",
+    "saveAs": "另存为…",
+    "cancel": "取消"
+  },
+  "file": {
+    "reloaded": "已从磁盘重新加载“{{title}}”。"
+  },
   "window": {
     "untitledName": "未命名文档"
   },

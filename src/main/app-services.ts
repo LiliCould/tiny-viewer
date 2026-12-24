@@ -2,6 +2,12 @@ import path from 'node:path';
 import { RECOVERY_DIRECTORY_NAME } from '../shared/constants/storage';
 import { createConfigStore, type ConfigStore, type KeyValueStore } from './config/store';
 import { createFileService, type FileService } from './files/service';
+import {
+  createFileChangeWatcher,
+  type FileChangeEvent,
+  type FileChangeWatcher,
+  type FileChangeWatcherDeps,
+} from './files/watcher';
 import { createLogger, type AppLogger } from './logging/logger';
 import { createOpenFileRegistry, type OpenFileRegistry } from './open/file-registry';
 import { createProjectStore, type ProjectStore } from './projects/store';
@@ -9,12 +15,16 @@ import { createRecoveryStore, type RecoveryStore } from './recovery/store';
 import { createWindowRegistry, type WindowRegistry } from './window/registry';
 import { createWorkspaceService, type WorkspaceService } from './workspace/service';
 
+export type FileChangeListener = (event: FileChangeEvent) => void;
+
 export interface AppServicesDeps {
   userDataPath: string;
   configStore: KeyValueStore;
   projectStore: KeyValueStore;
   /** 测试可注入的日志 sink；省略时使用 electron-log 写入本地文件。 */
   log?: (msg: string, err?: unknown) => void;
+  /** 测试可注入的 chokidar watch 实现。 */
+  watch?: FileChangeWatcherDeps['watch'];
 }
 
 export interface AppServices {
@@ -25,6 +35,8 @@ export interface AppServices {
   windows: WindowRegistry;
   openFiles: OpenFileRegistry;
   workspace: WorkspaceService;
+  fileWatcher: FileChangeWatcher;
+  onFileChange(listener: FileChangeListener): () => void;
   logger: AppLogger;
 }
 
@@ -53,5 +65,33 @@ export function createAppServices(deps: AppServicesDeps): AppServices {
   const openFiles = createOpenFileRegistry();
   const workspace = createWorkspaceService();
 
-  return { config, projects, files, recovery, windows, openFiles, workspace, logger };
+  const fileChangeListeners = new Set<FileChangeListener>();
+  const fileWatcher = createFileChangeWatcher({
+    ...(deps.watch === undefined ? {} : { watch: deps.watch }),
+    onEvent: (event) => {
+      for (const listener of [...fileChangeListeners]) {
+        listener(event);
+      }
+    },
+  });
+
+  const onFileChange = (listener: FileChangeListener): (() => void) => {
+    fileChangeListeners.add(listener);
+    return () => {
+      fileChangeListeners.delete(listener);
+    };
+  };
+
+  return {
+    config,
+    projects,
+    files,
+    recovery,
+    windows,
+    openFiles,
+    workspace,
+    fileWatcher,
+    onFileChange,
+    logger,
+  };
 }

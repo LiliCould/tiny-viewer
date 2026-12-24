@@ -5,6 +5,8 @@ export interface OpenFileEntry {
   filePath: string;
   windowId: string;
   tabId: string;
+  /** 最近一次读取或保存后的磁盘内容版本；未读取/未保存时省略。 */
+  version?: string | null;
 }
 
 /**
@@ -24,6 +26,8 @@ export interface OpenFileRegistry {
   listByWindow(windowId: string): OpenFileEntry[];
   findByFile(filePath: string): OpenFileEntry | undefined;
   isPathOpen(filePath: string): boolean;
+  /** 记录某已打开文件最近一次读取/保存的版本哈希。 */
+  markSaved(filePath: string, version: string): void;
   /**
    * 修改已有标签占用的路径（重命名 / 另存为）。
    * 新路径属于其他标签/窗口时抛 FILE_ALREADY_OPEN。
@@ -36,7 +40,12 @@ function isBlank(value: string): boolean {
 }
 
 function copyEntry(entry: OpenFileEntry): OpenFileEntry {
-  return { filePath: entry.filePath, windowId: entry.windowId, tabId: entry.tabId };
+  return {
+    filePath: entry.filePath,
+    windowId: entry.windowId,
+    tabId: entry.tabId,
+    ...(entry.version === undefined ? {} : { version: entry.version }),
+  };
 }
 
 export function createOpenFileRegistry(): OpenFileRegistry {
@@ -64,6 +73,9 @@ export function createOpenFileRegistry(): OpenFileRegistry {
       const existingForTab = getEntry(entry.windowId, entry.tabId);
       if (existingForTab) {
         if (pathKey(existingForTab.filePath) === pathKey(entry.filePath)) {
+          if (entry.version !== undefined) {
+            existingForTab.version = entry.version;
+          }
           return;
         }
         // 该标签已占用另一个文件，需显式调用 rebind 改变绑定路径。
@@ -122,6 +134,16 @@ export function createOpenFileRegistry(): OpenFileRegistry {
       return findByPathKey(pathKey(filePath)) !== undefined;
     },
 
+    markSaved(filePath: string, version: string): void {
+      if (isBlank(filePath)) {
+        return;
+      }
+      const existing = findByPathKey(pathKey(filePath));
+      if (existing) {
+        existing.version = version;
+      }
+    },
+
     rebind(windowId: string, tabId: string, newPath: string): void {
       if (isBlank(windowId) || isBlank(tabId) || isBlank(newPath)) {
         throw new AppError('INVALID_PAYLOAD');
@@ -133,6 +155,9 @@ export function createOpenFileRegistry(): OpenFileRegistry {
       const owner = findByPathKey(pathKey(newPath));
       if (owner && (owner.windowId !== windowId || owner.tabId !== tabId)) {
         throw new AppError('FILE_ALREADY_OPEN');
+      }
+      if (pathKey(existing.filePath) !== pathKey(newPath)) {
+        delete existing.version;
       }
       existing.filePath = newPath;
     },

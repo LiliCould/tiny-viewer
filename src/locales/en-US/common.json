@@ -51,6 +51,31 @@
     "discard": "Don't Save",
     "cancel": "Cancel"
   },
+  "save": {
+    "save": "Save",
+    "saveAs": "Save As…"
+  },
+  "conflict": {
+    "bannerTitle": "File Was Modified Externally",
+    "bannerDescription": "“{{title}}” was changed on disk while you have unsaved local edits.",
+    "loadDisk": "Load Disk Version",
+    "keepMine": "Keep My Changes",
+    "loadDiskConfirmTitle": "Load Disk Version?",
+    "loadDiskConfirmDescription": "Your unsaved changes to “{{title}}” will be discarded and the disk content reloaded.",
+    "confirmLoadDisk": "Load and Discard Changes",
+    "cancel": "Cancel",
+    "overwriteConfirm": "“{{path}}” was modified on disk. Overwrite the disk version with your current content?"
+  },
+  "missing": {
+    "title": "File Was Deleted",
+    "description": "“{{title}}” was deleted from disk. Recreate the original file, save it as a new file, or cancel?",
+    "recreate": "Recreate File",
+    "saveAs": "Save As…",
+    "cancel": "Cancel"
+  },
+  "file": {
+    "reloaded": "Reloaded “{{title}}” from disk."
+  },
   "window": {
     "untitledName": "Untitled"
   },

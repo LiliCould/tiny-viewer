@@ -30,8 +30,8 @@ export class EditorController {
     this.onDirty = options.onDirty;
   }
 
-  createDocument(docId: string, text: string): void {
-    const state = EditorState.create({
+  private createState(text: string): EditorState {
+    return EditorState.create({
       doc: text,
       extensions: [
         ...sourceEditorBaseExtensions,
@@ -49,8 +49,25 @@ export class EditorController {
         }),
       ],
     });
+  }
+
+  createDocument(docId: string, text: string): void {
+    const state = this.createState(text);
     this.states.set(docId, state);
     if (this.activeId === docId && this.view) {
+      this.view.setState(state);
+    }
+  }
+
+  /**
+   * 用全新 EditorState 替换已有文档正文（不触发 dirty 回调）。
+   * 用于干净文档外部重载或冲突「加载磁盘版本」：重置撤销历史与选区。
+   */
+  resetText(docId: string, text: string): void {
+    this.requireState(docId);
+    const state = this.createState(text);
+    this.states.set(docId, state);
+    if (this.activeId === docId && this.view !== null) {
       this.view.setState(state);
     }
   }

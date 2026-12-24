@@ -6,6 +6,9 @@ export const RECOVERY_DEBOUNCE_MS = 1500;
 /** Debounce for coalescing workspace/file watcher events. */
 export const WATCH_DEBOUNCE_MS = 150;
 
+/** Maximum wait for a new file watcher to become ready before continuing. */
+export const WATCH_READY_TIMEOUT_MS = 2000;
+
 /** Minimum interval between renderer log writes forwarded to the main process. */
 export const LOG_WRITE_THROTTLE_MS = 100;
 

@@ -111,6 +111,22 @@ describe('EditorController', () => {
     expect(onDirty).toHaveBeenLastCalledWith('a');
   });
 
+  it('resetText replaces content silently with a fresh state and clears undo history', () => {
+    const { controller, view, onDirty } = createAttachedController();
+    controller.createDocument('a', 'alpha');
+    controller.activate('a');
+    view.dispatch({ changes: { from: 5, insert: ' edit' }, userEvent: 'input' });
+    onDirty.mockClear();
+
+    controller.resetText('a', 'disk content');
+
+    expect(controller.getText('a')).toBe('disk content');
+    expect(view.state.doc.toString()).toBe('disk content');
+    expect(onDirty).not.toHaveBeenCalled();
+    expect(undo(view)).toBe(false);
+    expect(controller.getText('a')).toBe('disk content');
+  });
+
   it('destroys a document so it can no longer be read and activates remaining tabs', () => {
     const { controller, view } = createAttachedController();
     controller.createDocument('a', 'alpha');

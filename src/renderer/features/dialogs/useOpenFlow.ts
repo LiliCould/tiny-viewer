@@ -30,6 +30,8 @@ export interface OpenFlowDeps {
   getContext(): WindowContext | null;
   /** 当前语言下的未保存（untitled）文档标题。 */
   untitledTitle(): string;
+  /** 开始新的打开流程时清理临时弹窗（如上次保存遗留的缺失提示）。 */
+  onBeforeOpen?(): void;
   setContext?(context: WindowContext): void;
   setTitle?(title: string): void;
   setError?(error: ErrorPayload | null): void;
@@ -99,6 +101,7 @@ export function useOpenFlow(deps: OpenFlowDeps): OpenFlow {
     if (!prompt) {
       return;
     }
+    current.onBeforeOpen?.();
     current.setError?.(null);
 
     if (prompt.untitled) {
@@ -228,6 +231,7 @@ export function useOpenFlow(deps: OpenFlowDeps): OpenFlow {
     const openDirectly = (target: AppOnOpenRequestEvent['target']): void => {
       void (async () => {
         const current = depsRef.current;
+        current.onBeforeOpen?.();
         current.setError?.(null);
         const context = await resolveContext(current);
         if (!context) {

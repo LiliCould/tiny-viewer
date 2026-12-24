@@ -6,22 +6,31 @@ import { decodeTinyViewerError } from '../../shared/errors';
 import type { OpenChoice, ProjectWithExists, Settings } from '../../shared/types';
 import { EditorController } from '../editor/EditorController';
 import { SourceEditor } from '../editor/SourceEditor';
+import { ConflictBanner } from '../features/dialogs/ConflictBanner';
 import { DialogHost } from '../features/dialogs/DialogHost';
+import { MissingDialog } from '../features/dialogs/MissingDialog';
+import { useExternalChange } from '../features/dialogs/useExternalChange';
 import { useOpenFlow } from '../features/dialogs/useOpenFlow';
 import { createUnsavedGuard, createWindowCloseHandler } from '../features/dialogs/useUnsavedGuard';
 import {
   closeDocumentInWindow,
   resetWindowDocuments,
-  saveDocumentInWindow,
   syncWindowDocuments,
   type DocumentActionDeps,
 } from '../features/documents/documentActions';
+import { resolveConflict } from '../features/documents/resolveConflict';
+import {
+  saveDocument,
+  type SaveDocumentOptions,
+  type SaveDocumentResult,
+} from '../features/documents/saveDocument';
 import { ActionErrorBanner, FatalErrorView } from '../features/errors/AppError';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { TabBar } from '../features/tabs/TabBar';
 import { WelcomePage } from '../features/welcome/WelcomePage';
 import { useRemoveProject } from '../features/workspace/useRemoveProject';
 import { WorkspaceSidebar } from '../features/workspace/WorkspaceSidebar';
+import { useRecoveryDraft } from '../hooks/useRecoveryDraft';
 import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
 import { rendererI18n, resolveLocale } from '../i18n';
 import { createAppStore } from '../stores/appStore';
@@ -43,6 +52,7 @@ function AppContent() {
       }),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [missingDialogDocId, setMissingDialogDocId] = useState<string | null>(null);
   const { i18n } = useTranslation();
   const ready = useStore(store, (state) => state.ready);
   const settings = useStore(store, (state) => state.settings);
@@ -82,6 +92,98 @@ function AppContent() {
     [api, controller, documentStore, store],
   );
 
+  useExternalChange({ api, store: documentStore, controller });
+  const recoveryDraft = useRecoveryDraft({ api, docs, controller });
+
+  const requestOverwriteConfirm = useCallback(
+    async (filePath: string): Promise<boolean> => {
+      const response = await api.dialog.message({
+        type: 'warning',
+        messageKey: 'conflict.overwriteConfirm',
+        params: { path: filePath },
+        confirm: true,
+      });
+      return response.confirmed;
+    },
+    [api],
+  );
+
+  const performSave = useCallback(
+    async (docId: string, options: SaveDocumentOptions = {}): Promise<SaveDocumentResult> => {
+      store.getState().setError(null);
+      const result = await saveDocument(
+        docId,
+        {
+          api,
+          store: documentStore,
+          controller,
+          requestOverwriteConfirm,
+        },
+        options,
+      );
+      if (result.status === 'failed') {
+        store.getState().setError(result.error);
+      } else if (result.status === 'missing') {
+        setMissingDialogDocId(docId);
+      } else if (result.status === 'saved') {
+        setMissingDialogDocId((current) => (current === docId ? null : current));
+        const updated = documentStore.getState().docs[docId];
+        if (updated) {
+          document.title = updated.title;
+        }
+      }
+      return result;
+    },
+    [api, controller, documentStore, requestOverwriteConfirm, store],
+  );
+
+  const handleSaveActive = useCallback(
+    (saveAs: boolean): void => {
+      const active = documentStore.getState().activeId;
+      if (active === null) {
+        return;
+      }
+      void performSave(active, saveAs ? { saveAs: true } : {});
+    },
+    [documentStore, performSave],
+  );
+
+  const handleResolveConflict = useCallback(
+    async (docId: string, action: 'load-disk' | 'keep-mine'): Promise<void> => {
+      store.getState().setError(null);
+      const result = await resolveConflict(docId, action, {
+        api,
+        store: documentStore,
+        controller,
+      });
+      if (result.status === 'failed') {
+        store.getState().setError(result.error);
+      }
+    },
+    [api, controller, documentStore, store],
+  );
+
+  const handleMissingRecreate = useCallback(
+    async (docId: string): Promise<void> => {
+      const result = await performSave(docId, { recreate: true });
+      if (result.status !== 'missing') {
+        setMissingDialogDocId(null);
+      }
+    },
+    [performSave],
+  );
+
+  const handleMissingSaveAs = useCallback(
+    async (docId: string): Promise<void> => {
+      setMissingDialogDocId(null);
+      const result = await performSave(docId, { saveAs: true });
+      if (result.status === 'missing') {
+        setMissingDialogDocId(docId);
+      }
+    },
+    [performSave],
+  );
+
   const guard = useMemo(
     () =>
       createUnsavedGuard({
@@ -108,9 +210,12 @@ function AppContent() {
               },
             });
           }),
-        saveDocument: (docId) => saveDocumentInWindow(docId, actionDeps),
+        saveDocument: async (docId) => {
+          const result = await performSave(docId);
+          return result.status === 'saved';
+        },
       }),
-    [documentStore, actionDeps],
+    [documentStore, performSave],
   );
 
   const openFlow = useOpenFlow({
@@ -119,17 +224,26 @@ function AppContent() {
     guard,
     getContext: () => store.getState().context,
     untitledTitle: () => i18n.t('window.untitledName'),
+    onBeforeOpen: () => {
+      setMissingDialogDocId(null);
+    },
   });
 
-  const handleCloseRequest = useMemo(
-    () =>
-      createWindowCloseHandler({
-        guard,
-        confirmCloseWindow: (request) => api.app.confirmCloseWindow(request),
-        onError: reportError,
-      }),
-    [api, guard, reportError],
-  );
+  const handleCloseRequest = useMemo(() => {
+    const closeHandler = createWindowCloseHandler({
+      guard: async () => {
+        const result = await guard();
+        if (result === 'proceed') {
+          // 守卫通过后仍为脏的文档即用户选择放弃的文档：清理草稿并阻止关闭前再次写盘。
+          recoveryDraft.discardDirty();
+        }
+        return result;
+      },
+      confirmCloseWindow: (request) => api.app.confirmCloseWindow(request),
+      onError: reportError,
+    });
+    return closeHandler;
+  }, [api, guard, recoveryDraft, reportError]);
 
   const removeFlow = useRemoveProject({
     api,
@@ -255,6 +369,12 @@ function AppContent() {
   }, [store]);
 
   useEffect(() => {
+    if (missingDialogDocId !== null && docs[missingDialogDocId] === undefined) {
+      setMissingDialogDocId(null);
+    }
+  }, [docs, missingDialogDocId]);
+
+  useEffect(() => {
     const sync = (): void => {
       void syncWindowDocuments(actionDeps).catch(() => undefined);
     };
@@ -287,6 +407,12 @@ function AppContent() {
     commandHandlers.set(COMMANDS.fileOpenFolder, () => {
       void handleOpenFolder();
     });
+    commandHandlers.set(COMMANDS.fileSave, () => {
+      handleSaveActive(false);
+    });
+    commandHandlers.set(COMMANDS.fileSaveAs, () => {
+      handleSaveActive(true);
+    });
     commandHandlers.set(COMMANDS.windowNew, () => {
       store.getState().setError(null);
       void api.app.newWindow().catch(reportError);
@@ -315,6 +441,7 @@ function AppContent() {
     handleOpenFolder,
     handleNewUntitled,
     handleRequestCloseTab,
+    handleSaveActive,
     reportError,
     store,
   ]);
@@ -358,6 +485,8 @@ function AppContent() {
   }
 
   const hasDocuments = tabs.length > 0 || activeId !== null;
+  const activeDoc = activeId === null ? null : (docs[activeId] ?? null);
+  const missingDialogDoc = missingDialogDocId === null ? null : (docs[missingDialogDocId] ?? null);
   const workspacePath = context.kind === 'workspace' ? context.workspacePath : null;
   const sidebar =
     workspacePath === null ? undefined : (
@@ -405,6 +534,17 @@ function AppContent() {
             }}
           />
         ) : null}
+        {activeDoc?.conflict ? (
+          <ConflictBanner
+            title={activeDoc.title}
+            onLoadDisk={() => {
+              void handleResolveConflict(activeDoc.id, 'load-disk');
+            }}
+            onKeepMine={() => {
+              void handleResolveConflict(activeDoc.id, 'keep-mine');
+            }}
+          />
+        ) : null}
         {hasDocuments ? (
           <SourceEditor controller={controller} activeId={activeId} />
         ) : (
@@ -430,6 +570,21 @@ function AppContent() {
           settings={settings}
           onOpenChange={setSettingsOpen}
           onUpdate={handleSettingsUpdate}
+        />
+      ) : null}
+      {missingDialogDoc ? (
+        <MissingDialog
+          open
+          title={missingDialogDoc.title}
+          onRecreate={() => {
+            void handleMissingRecreate(missingDialogDoc.id);
+          }}
+          onSaveAs={() => {
+            void handleMissingSaveAs(missingDialogDoc.id);
+          }}
+          onCancel={() => {
+            setMissingDialogDocId(null);
+          }}
         />
       ) : null}
       <DialogHost

@@ -114,6 +114,7 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
   const { services, windows, ui, openService } = deps;
   const approvedSavePaths = new Map<string, Set<string>>();
   const treeSubscriptions = new Map<string, TreeSubscription>();
+  const trackedFileKeysByWindow = new Map<string, Set<string>>();
   const lastLogAt = new Map<string, number>();
 
   const approveSavePath = (windowId: string, filePath: string): void => {
@@ -207,6 +208,58 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
     treeSubscriptions.set(windowId, { pathKey: key, unsubscribe });
   };
 
+  const untrackWindowFiles = (windowId: string): void => {
+    trackedFileKeysByWindow.delete(windowId);
+    services.fileWatcher.untrack(windowId);
+  };
+
+  const syncWindowFileTracking = async (windowId: string): Promise<void> => {
+    const entries = services.openFiles.listByWindow(windowId);
+    const desiredKeys = new Set(entries.map((entry) => pathKey(entry.filePath)));
+    const previousKeys = trackedFileKeysByWindow.get(windowId);
+    const sameSet =
+      previousKeys !== undefined &&
+      previousKeys.size === desiredKeys.size &&
+      [...desiredKeys].every((key) => previousKeys.has(key));
+    if (!sameSet) {
+      services.fileWatcher.untrack(windowId);
+      if (desiredKeys.size === 0) {
+        trackedFileKeysByWindow.delete(windowId);
+      } else {
+        trackedFileKeysByWindow.set(windowId, desiredKeys);
+      }
+    }
+    if (entries.length === 0) {
+      return;
+    }
+    try {
+      await services.fileWatcher.track(
+        entries.map((entry) => ({
+          filePath: entry.filePath,
+          version: entry.version ?? null,
+        })),
+        windowId,
+      );
+    } catch (error) {
+      services.logger.warn('Failed to track open file changes', error);
+    }
+  };
+
+  const unsubscribeFileChange = services.onFileChange((event) => {
+    const entry = services.openFiles.findByFile(event.filePath);
+    if (!entry) {
+      return;
+    }
+    try {
+      ui.sendToWindow(entry.windowId, IPC_EVENTS.fileOnExternalChange, {
+        filePath: normalizePath(entry.filePath),
+        kind: event.kind,
+      });
+    } catch (error) {
+      services.logger.warn('Failed to forward external file change', error);
+    }
+  });
+
   /* ------------------------------ app ------------------------------ */
 
   handle(IPC.appGetInfo, appGetInfoRequestSchema, async () => deps.getAppInfo());
@@ -268,6 +321,7 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
       }
       if (bound) {
         services.openFiles.releaseWindow(bound.id);
+        untrackWindowFiles(bound.id);
         releaseTreeSubscription(bound.id);
         try {
           ui.replaceContext(bound.id, {
@@ -357,6 +411,7 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
       activeFilePath,
       hasLocalDocuments: request.hasLocalDocuments,
     });
+    await syncWindowFileTracking(sender.windowId);
     return { synced: true };
   });
 
@@ -416,6 +471,7 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
   handle(IPC.workspaceSwitch, workspaceSwitchRequestSchema, async (request, sender) => {
     const normalized = await services.workspace.validateFolder(request.workspacePath);
     services.openFiles.releaseWindow(sender.windowId);
+    untrackWindowFiles(sender.windowId);
     releaseTreeSubscription(sender.windowId);
     const updated = ui.replaceContext(sender.windowId, {
       kind: 'workspace',
@@ -457,8 +513,12 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
         windowId: sender.windowId,
         tabId: fileTabId(normalized),
         filePath: normalized,
+        version: result.version,
       });
+    } else {
+      services.openFiles.markSaved(normalized, result.version);
     }
+    await syncWindowFileTracking(sender.windowId);
     return result;
   });
 
@@ -488,12 +548,19 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
       ...(request.overwrite === undefined ? {} : { overwrite: request.overwrite }),
       ...(request.recreate === undefined ? {} : { recreate: request.recreate }),
     });
-    if (outcome.status === 'saved' && !existing) {
-      services.openFiles.claim({
-        windowId: sender.windowId,
-        tabId: fileTabId(normalized),
-        filePath: normalized,
-      });
+    if (outcome.status === 'saved') {
+      if (!existing) {
+        services.openFiles.claim({
+          windowId: sender.windowId,
+          tabId: fileTabId(normalized),
+          filePath: normalized,
+          version: outcome.version,
+        });
+      } else {
+        services.openFiles.markSaved(normalized, outcome.version);
+      }
+      services.fileWatcher.markSaved(normalized, outcome.version);
+      await syncWindowFileTracking(sender.windowId);
     }
     return outcome;
   });
@@ -503,9 +570,6 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
     const withinAllowed = sender.allowedRoots.some((root) => isPathInside(root, normalized));
     if (!withinAllowed && !isSavePathApproved(sender.windowId, normalized)) {
       throw new AppError('PATH_OUTSIDE_ALLOWED_ROOTS', { path: normalized });
-    }
-    if (services.openFiles.isPathOpen(normalized)) {
-      throw new AppError('FILE_ALREADY_OPEN', { path: normalized });
     }
     let activeEntry;
     if (request.sourceFilePath === undefined) {
@@ -522,6 +586,15 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
         activeEntry = source;
       }
     }
+    const destinationOwner = services.openFiles.findByFile(normalized);
+    const ownedBySourceTab =
+      destinationOwner !== undefined &&
+      activeEntry !== undefined &&
+      destinationOwner.windowId === activeEntry.windowId &&
+      destinationOwner.tabId === activeEntry.tabId;
+    if (destinationOwner && !ownedBySourceTab) {
+      throw new AppError('FILE_ALREADY_OPEN', { path: normalized });
+    }
     const outcome = await services.files.save({
       filePath: normalized,
       text: request.text,
@@ -535,13 +608,16 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
       consumeSavePathApproval(sender.windowId, normalized);
       if (activeEntry) {
         services.openFiles.rebind(activeEntry.windowId, activeEntry.tabId, normalized);
+        services.openFiles.markSaved(normalized, outcome.version);
       } else {
         services.openFiles.claim({
           windowId: sender.windowId,
           tabId: fileTabId(normalized),
           filePath: normalized,
+          version: outcome.version,
         });
       }
+      services.fileWatcher.markSaved(normalized, outcome.version);
       const record = services.windows.get(sender.windowId);
       if (record) {
         let nextFilePaths = [...record.filePaths];
@@ -585,6 +661,7 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
           }
         }
       }
+      await syncWindowFileTracking(sender.windowId);
     }
     return outcome;
   });
@@ -701,10 +778,12 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
     lastLogAt.delete(windowId);
     approvedSavePaths.delete(windowId);
     services.openFiles.releaseWindow(windowId);
+    untrackWindowFiles(windowId);
   });
 
   return {
     dispose(): void {
+      unsubscribeFileChange();
       unsubscribeConfig();
       unsubscribeClosed();
       for (const subscription of treeSubscriptions.values()) {
@@ -712,7 +791,9 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
       }
       treeSubscriptions.clear();
       approvedSavePaths.clear();
+      trackedFileKeysByWindow.clear();
       lastLogAt.clear();
+      void services.fileWatcher.close();
       void services.workspace.stopAll();
     },
   };
