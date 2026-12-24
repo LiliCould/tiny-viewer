@@ -7,7 +7,10 @@ import type {
   AppConfirmRemoveProjectRequest,
   AppConfirmRemoveProjectResponse,
   AppInfo,
+  AppNewWindowRequest,
+  AppNewWindowResponse,
   AppOnMenuCommandEvent,
+  AppOnNewUntitledEvent,
   AppOnOpenRequestEvent,
   AppOpenTargetRequest,
   AppOpenTargetResponse,
@@ -92,14 +95,56 @@ async function invoke<T>(channel: IpcChannel, payload?: unknown): Promise<T> {
   throw createBridgeError({ code: 'UNKNOWN_ERROR' });
 }
 
+type EventListener = (payload: unknown) => void;
+
+/**
+ * 事件缓冲：主进程可能在渲染层 React 订阅前派发初始事件（如新窗口直接打开目标）。
+ * preload 在加载时即监听全部已知事件通道，订阅者出现前先暂存载荷，首个订阅注册时
+ * 同步回放，避免丢失初始打开请求；不向渲染层暴露任何通道字符串。
+ */
+const eventListeners = new Map<IpcEventChannel, Set<EventListener>>();
+const bufferedEvents = new Map<IpcEventChannel, unknown[]>();
+
+for (const channel of Object.values(IPC_EVENTS)) {
+  eventListeners.set(channel, new Set<EventListener>());
+  ipcRenderer.on(channel, (_event: IpcRendererEvent, ...args: unknown[]) => {
+    const payload = args[0];
+    const listeners = eventListeners.get(channel);
+    if (listeners && listeners.size > 0) {
+      for (const listener of [...listeners]) {
+        listener(payload);
+      }
+      return;
+    }
+    const queue = bufferedEvents.get(channel);
+    if (queue) {
+      queue.push(payload);
+    } else {
+      bufferedEvents.set(channel, [payload]);
+    }
+  });
+}
+
 /** Subscribe to a main-to-renderer event and return an unsubscribe function. */
 function subscribe<T>(channel: IpcEventChannel, listener: (payload: T) => void): () => void {
-  const wrapped = (_event: IpcRendererEvent, ...args: unknown[]): void => {
-    listener(args[0] as T);
+  let listeners = eventListeners.get(channel);
+  if (!listeners) {
+    listeners = new Set<EventListener>();
+    eventListeners.set(channel, listeners);
+  }
+  const wrapped: EventListener = (payload) => {
+    listener(payload as T);
   };
-  ipcRenderer.on(channel, wrapped);
+  listeners.add(wrapped);
+  const queued = bufferedEvents.get(channel);
+  if (queued && queued.length > 0) {
+    const pending = queued.splice(0, queued.length);
+    for (const payload of pending) {
+      listener(payload as T);
+    }
+  }
   return () => {
-    ipcRenderer.removeListener(channel, wrapped);
+    listeners.delete(wrapped);
   };
 }
 
@@ -108,6 +153,8 @@ const api: TinyViewerApi = {
     getInfo: () => invoke<AppInfo>(IPC.appGetInfo),
     openTarget: (request: AppOpenTargetRequest) =>
       invoke<AppOpenTargetResponse>(IPC.appOpenTarget, request),
+    newWindow: (request?: AppNewWindowRequest) =>
+      invoke<AppNewWindowResponse>(IPC.appNewWindow, request),
     confirmCloseWindow: (request: AppConfirmCloseWindowRequest) =>
       invoke<AppConfirmCloseWindowResponse>(IPC.appConfirmCloseWindow, request),
     confirmRemoveProject: (request: AppConfirmRemoveProjectRequest) =>
@@ -115,6 +162,8 @@ const api: TinyViewerApi = {
     logWrite: (request: LogWriteRequest) => invoke<LogWriteResponse>(IPC.logWrite, request),
     onOpenRequest: (listener) =>
       subscribe<AppOnOpenRequestEvent>(IPC_EVENTS.appOnOpenRequest, listener),
+    onNewUntitled: (listener) =>
+      subscribe<AppOnNewUntitledEvent>(IPC_EVENTS.appOnNewUntitled, listener),
     onMenuCommand: (listener) =>
       subscribe<AppOnMenuCommandEvent>(IPC_EVENTS.appOnMenuCommand, listener),
   },

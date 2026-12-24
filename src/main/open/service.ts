@@ -233,6 +233,7 @@ export function createOpenService(deps: OpenServiceDeps): OpenService {
     windowId: string,
     target: OpenTarget,
     replace: boolean,
+    notifyRenderer = true,
   ): Promise<WindowContext> => {
     const existing = registry.get(windowId);
     if (!existing) {
@@ -270,7 +271,10 @@ export function createOpenService(deps: OpenServiceDeps): OpenService {
     if (plan.projectFolder) {
       await ensureProject(plan.projectFolder);
     }
-    ui.sendToWindow(windowId, IPC_EVENTS.appOnOpenRequest, { target, mode: 'direct' });
+    // 响应驱动的“当前窗口打开”由渲染端在拿到 opened-current 后执行，避免重复派发。
+    if (notifyRenderer) {
+      ui.sendToWindow(windowId, IPC_EVENTS.appOnOpenRequest, { target, mode: 'direct' });
+    }
     return updated;
   };
 
@@ -298,7 +302,7 @@ export function createOpenService(deps: OpenServiceDeps): OpenService {
       return { status: 'cancelled' };
     }
     ui.focusWindow(senderWindowId);
-    await openInWindow(senderWindowId, target, true);
+    await openInWindow(senderWindowId, target, true, false);
     return { status: 'opened-current' };
   };
 

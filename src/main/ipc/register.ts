@@ -6,6 +6,7 @@ import {
   appConfirmCloseWindowRequestSchema,
   appConfirmRemoveProjectRequestSchema,
   appGetInfoRequestSchema,
+  appNewWindowRequestSchema,
   appOpenTargetRequestSchema,
   configGetRequestSchema,
   configUpdateRequestSchema,
@@ -45,6 +46,7 @@ import type { RecoveryDraft } from '../../shared/schemas/recovery';
 import type { VersionCheck } from '../../shared/schemas/ipc';
 import type { AppInfo, ProjectWithExists, Settings, WindowContext } from '../../shared/types';
 import type { AppServices } from '../app-services';
+import { pickInitialWindowKind } from '../open/coordinator';
 import { fileTabId, type OpenService, type OpenUiPort } from '../open/service';
 import { isPathInside, normalizePath, pathKey } from '../platform/path';
 import { classifyRecovery } from '../recovery/classify';
@@ -209,12 +211,32 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
   handle(IPC.appGetInfo, appGetInfoRequestSchema, async () => deps.getAppInfo());
 
   handle(IPC.appOpenTarget, appOpenTargetRequestSchema, async (request, sender) => {
+    if (request.choice === 'cancel') {
+      return openService.handleOpenTargetRequest(request, sender.windowId);
+    }
     const resolved = await openService.resolveOpenTarget(request.target.path);
     if (resolved.kind !== request.target.kind) {
       throw new AppError('INVALID_PAYLOAD');
     }
     const normalizedRequest = { ...request, target: resolved };
     return openService.handleOpenTargetRequest(normalizedRequest, sender.windowId);
+  });
+
+  handle(IPC.appNewWindow, appNewWindowRequestSchema, async (request) => {
+    const createUntitled = request?.untitled === true;
+    const kind = createUntitled
+      ? 'single-file'
+      : pickInitialWindowKind(services.config.get().pageMode);
+    const created = ui.createWindow({
+      kind,
+      workspacePath: null,
+      filePath: null,
+      allowedRoots: [],
+    });
+    if (createUntitled) {
+      ui.sendToWindow(created.windowId, IPC_EVENTS.appOnNewUntitled, {});
+    }
+    return created;
   });
 
   handle(IPC.appConfirmCloseWindow, appConfirmCloseWindowRequestSchema, async (request, sender) => {
@@ -292,26 +314,33 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
     return project;
   });
 
-  handle(IPC.workspaceRemoveProject, workspaceRemoveProjectRequestSchema, async (request) => {
-    const project = services.projects.list().find((item) => item.id === request.projectId);
-    if (!project) {
-      return { status: 'not-found' as const };
-    }
-    const bound = services.windows.findByWorkspace(project.path);
-    if (bound) {
-      ui.sendToWindow(bound.id, IPC_EVENTS.workspaceOnRemoveRequest, {
-        projectId: project.id,
-        windowId: bound.id,
-      });
-      return { status: 'needs-close' as const, windowId: bound.id };
-    }
-    const removed = services.projects.remove(project.id);
-    if (!removed) {
-      return { status: 'not-found' as const };
-    }
-    await broadcastWorkspaceChanged();
-    return { status: 'removed' as const };
-  });
+  handle(
+    IPC.workspaceRemoveProject,
+    workspaceRemoveProjectRequestSchema,
+    async (request, sender) => {
+      const project = services.projects.list().find((item) => item.id === request.projectId);
+      if (!project) {
+        return { status: 'not-found' as const };
+      }
+      const bound = services.windows.findByWorkspace(project.path);
+      if (bound) {
+        if (bound.id !== sender.windowId) {
+          // 跨窗口移除：委托绑定窗口对自己的未保存文档执行确认；调用窗口不重复提示。
+          ui.sendToWindow(bound.id, IPC_EVENTS.workspaceOnRemoveRequest, {
+            projectId: project.id,
+            windowId: bound.id,
+          });
+        }
+        return { status: 'needs-close' as const, windowId: bound.id };
+      }
+      const removed = services.projects.remove(project.id);
+      if (!removed) {
+        return { status: 'not-found' as const };
+      }
+      await broadcastWorkspaceChanged();
+      return { status: 'removed' as const };
+    },
+  );
 
   handle(IPC.workspaceSwitch, workspaceSwitchRequestSchema, async (request, sender) => {
     const normalized = await services.workspace.validateFolder(request.workspacePath);

@@ -5,7 +5,10 @@ import type { TinyViewerApi } from '../../src/shared/types';
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
-  on: vi.fn(),
+  on: vi.fn((channel: string, callback: (...args: unknown[]) => void) => {
+    mocks.onHandlers.set(channel, callback);
+  }),
+  onHandlers: new Map<string, (...args: unknown[]) => void>(),
   removeListener: vi.fn(),
   exposeInMainWorld: vi.fn(),
   getPathForFile: vi.fn(),
@@ -148,25 +151,50 @@ describe('preload tinyViewer bridge', () => {
     expect(restored).toMatchObject({ code: 'UNKNOWN_ERROR' });
   });
 
-  it('subscribes to events and returns an unsubscribe function', () => {
+  it('delivers subscribed events and stops after unsubscribe', () => {
     const api = getExposedApi();
     const handler = vi.fn();
-    const listener = vi.fn();
-    mocks.on.mockImplementation((_channel: string, cb: (...args: unknown[]) => void) => {
-      listener.mockImplementation((...args: unknown[]) => cb({}, ...args));
-    });
 
     const unsubscribe = api.file.onExternalChange(handler);
-    const channel = mocks.on.mock.calls[0]?.[0];
-    expect(channel).toBe(IPC_EVENTS.fileOnExternalChange);
+    const listener = mocks.onHandlers.get(IPC_EVENTS.fileOnExternalChange);
+    expect(listener).toBeDefined();
 
     const payload = { filePath: 'C:\\Notes\\a.md', kind: 'changed' as const };
-    listener(payload);
+    listener?.({}, payload);
     expect(handler).toHaveBeenCalledWith(payload);
 
     expect(typeof unsubscribe).toBe('function');
     unsubscribe();
-    expect(mocks.removeListener).toHaveBeenCalledWith(channel, expect.any(Function));
+    listener?.({}, { filePath: 'C:\\Notes\\a.md', kind: 'deleted' as const });
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('buffers initial events until the renderer subscribes', () => {
+    const api = getExposedApi();
+    const listener = mocks.onHandlers.get(IPC_EVENTS.appOnNewUntitled);
+    expect(listener).toBeDefined();
+
+    listener?.({}, {});
+    const handler = vi.fn();
+    const unsubscribe = api.app.onNewUntitled(handler);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler).toHaveBeenCalledWith({});
+    unsubscribe();
+  });
+
+  it('invokes the new-window channel with optional untitled flag', async () => {
+    const api = getExposedApi();
+    const created = {
+      windowId: 'w2',
+      kind: 'single-file',
+      workspacePath: null,
+      filePath: null,
+      allowedRoots: [],
+    };
+    mocks.invoke.mockResolvedValueOnce({ ok: true, data: created });
+
+    await expect(api.app.newWindow({ untitled: true })).resolves.toEqual(created);
+    expect(mocks.invoke).toHaveBeenLastCalledWith(IPC.appNewWindow, { untitled: true });
   });
 
   it('resolves dropped file paths through webUtils', () => {

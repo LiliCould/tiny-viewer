@@ -80,10 +80,12 @@ function createFakeApi() {
     app: {
       getInfo,
       openTarget: vi.fn(),
+      newWindow: vi.fn(),
       confirmCloseWindow: vi.fn(),
       confirmRemoveProject: vi.fn(),
       logWrite: vi.fn(),
       onOpenRequest: vi.fn(),
+      onNewUntitled: vi.fn(),
       onMenuCommand: vi.fn(),
     },
     window: {
@@ -315,16 +317,23 @@ describe('uiStore', () => {
 
   it('stores the current open-choice and unsaved prompts without document contents', () => {
     const resolve = vi.fn();
-    useUiStore.getState().setOpenChoice({ target: { kind: 'folder', path: 'C:\\Notes' } });
+    useUiStore.getState().setOpenChoice({
+      target: { kind: 'folder', path: 'C:\\Notes' },
+      mode: 'ask',
+      restoreDraftId: 'draft-1',
+    });
     expect(useUiStore.getState().openChoice).toEqual({
       target: { kind: 'folder', path: 'C:\\Notes' },
+      mode: 'ask',
+      restoreDraftId: 'draft-1',
     });
 
     useUiStore.getState().setUnsaved({
-      documents: [{ id: 'doc-1', title: 'a.md' }],
+      docId: 'doc-1',
+      title: 'a.md',
       resolve,
     });
-    expect(useUiStore.getState().unsaved?.documents).toEqual([{ id: 'doc-1', title: 'a.md' }]);
+    expect(useUiStore.getState().unsaved).toMatchObject({ docId: 'doc-1', title: 'a.md' });
 
     useUiStore.getState().unsaved?.resolve('discard');
     expect(resolve).toHaveBeenCalledWith('discard');

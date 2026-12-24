@@ -574,11 +574,10 @@ describe('registerIpcHandlers', () => {
         status: 'needs-close',
         windowId: 'bound',
       });
-      expect(harness.ui.sent).toContainEqual({
-        windowId: 'bound',
-        event: IPC_EVENTS.workspaceOnRemoveRequest,
-        payload: { projectId: project.id, windowId: 'bound' },
-      });
+      // 绑定窗口主动移除时走响应驱动流程，主进程不再并行发送确认事件。
+      expect(harness.ui.sent).not.toContainEqual(
+        expect.objectContaining({ event: IPC_EVENTS.workspaceOnRemoveRequest }),
+      );
       expect(harness.services.projects.list()).toHaveLength(1);
 
       const cancelled = await harness.invoke(IPC.appConfirmRemoveProject, 301, {
@@ -618,6 +617,99 @@ describe('registerIpcHandlers', () => {
         payload: { projects: [] },
       });
       expect(harness.services.windows.get('bound')?.workspacePath).toBeNull();
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('workspace.removeProject delegates cross-window removals to the bound window', async () => {
+    const harness = createHarness();
+    try {
+      const project = harness.services.projects.add(workspaceDir);
+      harness.addWindow(
+        'bound',
+        {
+          kind: 'workspace',
+          workspacePath: project.path,
+          filePath: null,
+          allowedRoots: [project.path],
+        },
+        311,
+      );
+      harness.addWindow(
+        'caller',
+        {
+          kind: 'workspace',
+          workspacePath: null,
+          filePath: null,
+          allowedRoots: [],
+        },
+        312,
+      );
+
+      const response = await harness.invoke(IPC.workspaceRemoveProject, 312, {
+        projectId: project.id,
+      });
+
+      expect(expectOk(response)).toEqual({ status: 'needs-close', windowId: 'bound' });
+      expect(harness.ui.sent).toContainEqual({
+        windowId: 'bound',
+        event: IPC_EVENTS.workspaceOnRemoveRequest,
+        payload: { projectId: project.id, windowId: 'bound' },
+      });
+      expect(harness.services.projects.list()).toHaveLength(1);
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('app.newWindow creates welcome windows by page mode and emits untitled creation for new untitled windows', async () => {
+    const harness = createHarness();
+    try {
+      harness.addWindow(
+        'win-1',
+        {
+          kind: 'workspace',
+          workspacePath: null,
+          filePath: null,
+          allowedRoots: [],
+        },
+        351,
+      );
+
+      const workspaceWindow = await harness.invoke(IPC.appNewWindow, 351);
+      expect(expectOk(workspaceWindow)).toMatchObject({
+        kind: 'workspace',
+        workspacePath: null,
+        filePath: null,
+        allowedRoots: [],
+      });
+
+      harness.services.config.update({ pageMode: 'single-page' });
+      const singlePageWindow = await harness.invoke(IPC.appNewWindow, 351, {});
+      expect(expectOk(singlePageWindow)).toMatchObject({
+        kind: 'single-file',
+        workspacePath: null,
+        filePath: null,
+      });
+
+      harness.services.config.update({ pageMode: 'multi-tab' });
+      const untitledWindow = expectOk<WindowContext>(
+        await harness.invoke(IPC.appNewWindow, 351, { untitled: true }),
+      );
+      expect(untitledWindow).toMatchObject({
+        kind: 'single-file',
+        workspacePath: null,
+        filePath: null,
+      });
+      expect(harness.ui.sent).toContainEqual({
+        windowId: untitledWindow.windowId,
+        event: IPC_EVENTS.appOnNewUntitled,
+        payload: {},
+      });
+
+      const invalid = await harness.invoke(IPC.appNewWindow, 351, { untitled: 'yes' });
+      expect(expectError(invalid)).toMatchObject({ code: 'INVALID_PAYLOAD' });
     } finally {
       harness.dispose();
     }

@@ -5,6 +5,7 @@
 export const IPC = {
   appGetInfo: 'app:get-info',
   appOpenTarget: 'app:open-target',
+  appNewWindow: 'app:new-window',
   appConfirmCloseWindow: 'app:confirm-close-window',
   appConfirmRemoveProject: 'app:confirm-remove-project',
   windowGetContext: 'window:get-context',
@@ -35,6 +36,7 @@ export const IPC = {
 /** Main-to-renderer push events. */
 export const IPC_EVENTS = {
   appOnOpenRequest: 'app:on-open-request',
+  appOnNewUntitled: 'app:on-new-untitled',
   appOnMenuCommand: 'app:on-menu-command',
   configOnChanged: 'config:on-changed',
   workspaceOnChanged: 'workspace:on-changed',

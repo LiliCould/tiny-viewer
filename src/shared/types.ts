@@ -29,7 +29,10 @@ import type {
   AppConfirmRemoveProjectRequest,
   AppConfirmRemoveProjectResponse,
   AppInfo,
+  AppNewWindowRequest,
+  AppNewWindowResponse,
   AppOnMenuCommandEvent,
+  AppOnNewUntitledEvent,
   AppOnOpenRequestEvent,
   AppOpenTargetRequest,
   AppOpenTargetResponse,
@@ -135,6 +138,7 @@ export interface TinyViewerApi {
   app: {
     getInfo(): Promise<AppInfo>;
     openTarget(request: AppOpenTargetRequest): Promise<AppOpenTargetResponse>;
+    newWindow(request?: AppNewWindowRequest): Promise<AppNewWindowResponse>;
     confirmCloseWindow(
       request: AppConfirmCloseWindowRequest,
     ): Promise<AppConfirmCloseWindowResponse>;
@@ -143,6 +147,7 @@ export interface TinyViewerApi {
     ): Promise<AppConfirmRemoveProjectResponse>;
     logWrite(request: LogWriteRequest): Promise<LogWriteResponse>;
     onOpenRequest(listener: EventListener<AppOnOpenRequestEvent>): Unsubscribe;
+    onNewUntitled(listener: EventListener<AppOnNewUntitledEvent>): Unsubscribe;
     onMenuCommand(listener: EventListener<AppOnMenuCommandEvent>): Unsubscribe;
   };
   window: {

@@ -178,6 +178,7 @@ async function bootstrap(): Promise<void> {
   const browserWindows = new Map<string, BrowserWindow>();
   const windowsAllowClose = new Set<string>();
   const closingPrompts = new Set<string>();
+  const loadedWindows = new Set<string>();
   const pendingEvents = new Map<string, Array<{ event: IpcEventChannel; payload: unknown }>>();
   let quitting = false;
   let quitQueue: string[] = [];
@@ -211,6 +212,7 @@ async function bootstrap(): Promise<void> {
       unbindIpcSender(windowId);
       windowsAllowClose.delete(windowId);
       closingPrompts.delete(windowId);
+      loadedWindows.delete(windowId);
       pendingEvents.delete(windowId);
       services.openFiles.releaseWindow(windowId);
       handleQuitWindowClosed(windowId);
@@ -218,32 +220,30 @@ async function bootstrap(): Promise<void> {
   };
   const windowManager: WindowManager = createWindowManager(windowManagerDeps);
 
+  function flushPendingEvents(windowId: string): void {
+    const queued = pendingEvents.get(windowId);
+    if (!queued || queued.length === 0) {
+      return;
+    }
+    pendingEvents.delete(windowId);
+    for (const item of queued) {
+      try {
+        windowManager.sendToWindow(windowId, item.event, item.payload);
+      } catch (error) {
+        services.logger.warn('Failed to deliver queued window event', error);
+      }
+    }
+  }
+
   function sendToWindow(windowId: string, event: IpcEventChannel, payload: unknown): void {
     const browserWindow = browserWindows.get(windowId);
-    if (
-      browserWindow &&
-      !browserWindow.isDestroyed() &&
-      browserWindow.webContents.isLoadingMainFrame()
-    ) {
+    if (browserWindow && !browserWindow.isDestroyed() && !loadedWindows.has(windowId)) {
       let queue = pendingEvents.get(windowId);
       if (!queue) {
         queue = [];
         pendingEvents.set(windowId, queue);
       }
       queue.push({ event, payload });
-      if (queue.length === 1) {
-        browserWindow.webContents.once('did-finish-load', () => {
-          const queued = pendingEvents.get(windowId) ?? [];
-          pendingEvents.delete(windowId);
-          for (const item of queued) {
-            try {
-              windowManager.sendToWindow(windowId, item.event, item.payload);
-            } catch (error) {
-              services.logger.warn('Failed to deliver queued window event', error);
-            }
-          }
-        });
-      }
       return;
     }
     windowManager.sendToWindow(windowId, event, payload);
@@ -276,6 +276,13 @@ async function bootstrap(): Promise<void> {
       browserWindows.set(created.windowId, browserWindow);
       bindIpcSender(created.windowId, browserWindow.webContents.id);
       attachCloseHandler(created.windowId, browserWindow);
+      browserWindow.webContents.once('did-finish-load', () => {
+        if (browserWindows.get(created.windowId) !== browserWindow) {
+          return;
+        }
+        loadedWindows.add(created.windowId);
+        flushPendingEvents(created.windowId);
+      });
     }
     return created;
   }

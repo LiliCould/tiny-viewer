@@ -1,20 +1,31 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
 import { COMMANDS, type CommandId } from '../../shared/constants/commands';
 import { decodeTinyViewerError } from '../../shared/errors';
-import type { ProjectWithExists, Settings } from '../../shared/types';
+import type { OpenChoice, ProjectWithExists, Settings } from '../../shared/types';
 import { EditorController } from '../editor/EditorController';
 import { SourceEditor } from '../editor/SourceEditor';
+import { DialogHost } from '../features/dialogs/DialogHost';
+import { useOpenFlow } from '../features/dialogs/useOpenFlow';
+import { createUnsavedGuard, createWindowCloseHandler } from '../features/dialogs/useUnsavedGuard';
+import {
+  closeDocumentInWindow,
+  resetWindowDocuments,
+  saveDocumentInWindow,
+  type DocumentActionDeps,
+} from '../features/documents/documentActions';
 import { ActionErrorBanner, FatalErrorView } from '../features/errors/AppError';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { TabBar } from '../features/tabs/TabBar';
 import { WelcomePage } from '../features/welcome/WelcomePage';
+import { useRemoveProject } from '../features/workspace/useRemoveProject';
 import { WorkspaceSidebar } from '../features/workspace/WorkspaceSidebar';
 import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
 import { rendererI18n, resolveLocale } from '../i18n';
 import { createAppStore } from '../stores/appStore';
 import { createDocumentStore, type DocumentMeta } from '../stores/documentStore';
+import { useUiStore } from '../stores/uiStore';
 import { AppShell } from './AppShell';
 import { ErrorBoundary } from './ErrorBoundary';
 
@@ -45,6 +56,183 @@ function AppContent() {
     [docs, tabOrder],
   );
 
+  const reportError = useCallback(
+    (caught: unknown): void => {
+      store.getState().setError(decodeTinyViewerError(caught).toPayload());
+    },
+    [store],
+  );
+
+  const actionDeps = useMemo<DocumentActionDeps>(
+    () => ({
+      api,
+      controller,
+      documentStore,
+      setContext: (nextContext) => {
+        store.getState().setContext(nextContext);
+      },
+      setTitle: (title) => {
+        document.title = title;
+      },
+      setError: (nextError) => {
+        store.getState().setError(nextError);
+      },
+    }),
+    [api, controller, documentStore, store],
+  );
+
+  const guard = useMemo(
+    () =>
+      createUnsavedGuard({
+        getDirtyDocs: () =>
+          Object.values(documentStore.getState().docs)
+            .filter((doc) => doc.dirty)
+            .map((doc) => ({ id: doc.id, title: doc.title })),
+        requestChoice: (doc) =>
+          new Promise((resolve) => {
+            let settled = false;
+            useUiStore.getState().setUnsaved({
+              docId: doc.id,
+              title: doc.title,
+              resolve: (choice) => {
+                if (settled) {
+                  return;
+                }
+                settled = true;
+                const current = useUiStore.getState().unsaved;
+                if (current && current.docId === doc.id) {
+                  useUiStore.getState().setUnsaved(null);
+                }
+                resolve(choice);
+              },
+            });
+          }),
+        saveDocument: (docId) => saveDocumentInWindow(docId, actionDeps),
+      }),
+    [documentStore, actionDeps],
+  );
+
+  const openFlow = useOpenFlow({
+    ...actionDeps,
+    api,
+    guard,
+    getContext: () => store.getState().context,
+    untitledTitle: () => i18n.t('window.untitledName'),
+  });
+
+  const handleCloseRequest = useMemo(
+    () =>
+      createWindowCloseHandler({
+        guard,
+        confirmCloseWindow: (request) => api.app.confirmCloseWindow(request),
+        onError: reportError,
+      }),
+    [api, guard, reportError],
+  );
+
+  const removeFlow = useRemoveProject({
+    api,
+    controller,
+    documentStore,
+    guard,
+    getWindowId: () => store.getState().context?.windowId ?? null,
+    setProjects: (nextProjects) => {
+      store.getState().setProjects(nextProjects);
+    },
+    setContext: (nextContext) => {
+      store.getState().setContext(nextContext);
+    },
+    setError: (nextError) => {
+      store.getState().setError(nextError);
+    },
+  });
+  const { handleNewUntitled } = openFlow;
+  const { confirmRemovalById } = removeFlow;
+
+  const handleOpenFolder = useCallback(async (): Promise<void> => {
+    store.getState().setError(null);
+    try {
+      const picked = await api.dialog.openFolder();
+      if (picked.canceled) {
+        return;
+      }
+      await api.app.openTarget({ target: { kind: 'folder', path: picked.path } });
+    } catch (caught) {
+      reportError(caught);
+    }
+  }, [api, reportError, store]);
+
+  const handleOpenFile = useCallback(async (): Promise<void> => {
+    store.getState().setError(null);
+    try {
+      const picked = await api.dialog.openFile();
+      if (picked.canceled) {
+        return;
+      }
+      await api.app.openTarget({ target: { kind: 'file', path: picked.path } });
+    } catch (caught) {
+      reportError(caught);
+    }
+  }, [api, reportError, store]);
+
+  const handleOpenTreeFile = useCallback(
+    async (filePath: string): Promise<void> => {
+      store.getState().setError(null);
+      try {
+        await api.app.openTarget({ target: { kind: 'file', path: filePath } });
+      } catch (caught) {
+        reportError(caught);
+      }
+    },
+    [api, reportError, store],
+  );
+
+  const handleRequestCloseTab = useCallback(
+    async (id: string): Promise<void> => {
+      store.getState().setError(null);
+      const result = await guard([id]);
+      if (result !== 'proceed') {
+        return;
+      }
+      closeDocumentInWindow(id, actionDeps);
+    },
+    [actionDeps, guard, store],
+  );
+
+  const handleSwitchProject = useCallback(
+    async (project: ProjectWithExists): Promise<void> => {
+      store.getState().setError(null);
+      const result = await guard();
+      if (result !== 'proceed') {
+        return;
+      }
+      await api.workspace.switch({ workspacePath: project.path });
+      resetWindowDocuments(controller, documentStore);
+      try {
+        const nextContext = await api.window.getContext();
+        store.getState().setContext(nextContext);
+      } catch (caught) {
+        reportError(caught);
+      }
+    },
+    [api, controller, documentStore, guard, reportError, store],
+  );
+
+  const handleSettingsUpdate = useCallback(
+    async (patch: Partial<Settings>): Promise<void> => {
+      const updated = await api.config.update(patch);
+      store.getState().applySettings(updated);
+    },
+    [api, store],
+  );
+
+  const handleSelectTab = useCallback(
+    (id: string): void => {
+      documentStore.getState().activate(id);
+    },
+    [documentStore],
+  );
+
   useEffect(() => {
     void store.getState().initialize();
     return () => store.getState().dispose();
@@ -62,78 +250,68 @@ function AppContent() {
   }, [i18n, settings]);
 
   useEffect(() => {
-    // 命令处理器骨架：Task 14 在此注册打开/关闭等具体命令，本任务先接入设置。
     const commandHandlers = new Map<CommandId, () => void>();
-    commandHandlers.set(COMMANDS.appSettings, () => setSettingsOpen(true));
+    commandHandlers.set(COMMANDS.fileNew, () => {
+      void handleNewUntitled();
+    });
+    commandHandlers.set(COMMANDS.fileOpen, () => {
+      void handleOpenFile();
+    });
+    commandHandlers.set(COMMANDS.fileOpenFolder, () => {
+      void handleOpenFolder();
+    });
+    commandHandlers.set(COMMANDS.windowNew, () => {
+      store.getState().setError(null);
+      void api.app.newWindow().catch(reportError);
+    });
+    commandHandlers.set(COMMANDS.fileClose, () => {
+      const currentActiveId = documentStore.getState().activeId;
+      if (currentActiveId === null) {
+        return;
+      }
+      void handleRequestCloseTab(currentActiveId);
+    });
+    commandHandlers.set(COMMANDS.appSettings, () => {
+      setSettingsOpen(true);
+    });
+    commandHandlers.set(COMMANDS.windowClose, () => {
+      void api.window.close().catch(reportError);
+    });
+    // 恢复草稿入口占位到 Task 16；其余未实现命令暂不处理。
     return api.app.onMenuCommand(({ commandId }) => {
       commandHandlers.get(commandId)?.();
     });
-  }, [api]);
+  }, [
+    api,
+    documentStore,
+    handleOpenFile,
+    handleOpenFolder,
+    handleNewUntitled,
+    handleRequestCloseTab,
+    reportError,
+    store,
+  ]);
 
-  function reportError(caught: unknown): void {
-    store.getState().setError(decodeTinyViewerError(caught).toPayload());
-  }
+  useEffect(
+    () =>
+      api.window.onCloseRequest(({ windowId }) => {
+        void handleCloseRequest(windowId);
+      }),
+    [api, handleCloseRequest],
+  );
 
-  async function handleOpenFolder(): Promise<void> {
-    store.getState().setError(null);
-    try {
-      const picked = await api.dialog.openFolder();
-      if (picked.canceled) {
-        return;
-      }
-      await api.app.openTarget({ target: { kind: 'folder', path: picked.path } });
-    } catch (caught) {
-      reportError(caught);
-    }
-  }
-
-  async function handleOpenFile(): Promise<void> {
-    store.getState().setError(null);
-    try {
-      const picked = await api.dialog.openFile();
-      if (picked.canceled) {
-        return;
-      }
-      await api.app.openTarget({ target: { kind: 'file', path: picked.path } });
-    } catch (caught) {
-      reportError(caught);
-    }
-  }
-
-  async function handleRemoveProject(project: ProjectWithExists): Promise<void> {
-    store.getState().setError(null);
-    try {
-      // Task 14 补齐待确认项目关闭流程；当前直接走主进程移除/通知逻辑。
-      await api.workspace.removeProject({ projectId: project.id });
-    } catch (caught) {
-      reportError(caught);
-    }
-  }
-
-  async function handleOpenTreeFile(filePath: string): Promise<void> {
-    store.getState().setError(null);
-    try {
-      // Task 14 接入统一打开流程与文档重置；当前直接请求主进程打开目标文件。
-      await api.app.openTarget({ target: { kind: 'file', path: filePath } });
-    } catch (caught) {
-      reportError(caught);
-    }
-  }
-
-  async function handleSettingsUpdate(patch: Partial<Settings>): Promise<void> {
-    const updated = await api.config.update(patch);
-    store.getState().applySettings(updated);
-  }
-
-  function handleSelectTab(id: string): void {
-    documentStore.getState().activate(id);
-  }
-
-  function handleRequestCloseTab(id: string): void {
-    // Task 14 将在此接入未保存确认与统一关闭流程；当前先同步清理编辑器与文档元数据。
-    controller.destroyDocument(id);
-    documentStore.getState().removeDocument(id);
-  }
+  useEffect(
+    () =>
+      api.workspace.onRemoveRequest(({ projectId, windowId }) => {
+        const currentContext = store.getState().context;
+        if (!currentContext || currentContext.windowId !== windowId) {
+          return;
+        }
+        const project = store.getState().projects.find((item) => item.id === projectId);
+        void confirmRemovalById(projectId, project?.name ?? projectId);
+      }),
+    [api, confirmRemovalById, store],
+  );
 
   if (!ready) {
     return null;
@@ -152,7 +330,6 @@ function AppContent() {
     );
   }
 
-  const isWelcome = context.workspacePath === null && context.filePath === null;
   const hasDocuments = tabs.length > 0 || activeId !== null;
   const workspacePath = context.kind === 'workspace' ? context.workspacePath : null;
   const sidebar =
@@ -166,9 +343,10 @@ function AppContent() {
         onOpenFolder={() => {
           void handleOpenFolder();
         }}
-        onRemoveProject={(project) => {
-          void handleRemoveProject(project);
+        onRemoveProject={(project: ProjectWithExists) => {
+          void removeFlow.removeProject(project);
         }}
+        onSwitchProject={handleSwitchProject}
       />
     );
   const tabBar =
@@ -177,7 +355,9 @@ function AppContent() {
         tabs={tabs}
         activeId={activeId}
         onSelect={handleSelectTab}
-        onRequestClose={handleRequestCloseTab}
+        onRequestClose={(id) => {
+          void handleRequestCloseTab(id);
+        }}
       />
     ) : undefined;
 
@@ -199,7 +379,7 @@ function AppContent() {
         ) : null}
         {hasDocuments ? (
           <SourceEditor controller={controller} activeId={activeId} />
-        ) : isWelcome ? (
+        ) : (
           <WelcomePage
             mode={context.kind}
             projects={projects}
@@ -210,11 +390,11 @@ function AppContent() {
               void handleOpenFile();
             }}
             onRemoveProject={(project) => {
-              void handleRemoveProject(project);
+              void removeFlow.removeProject(project);
             }}
             onSettings={() => setSettingsOpen(true)}
           />
-        ) : null}
+        )}
       </AppShell>
       {settings ? (
         <SettingsDialog
@@ -224,6 +404,11 @@ function AppContent() {
           onUpdate={handleSettingsUpdate}
         />
       ) : null}
+      <DialogHost
+        onOpenChoice={(choice: OpenChoice) => {
+          void openFlow.handleOpenChoice(choice);
+        }}
+      />
     </>
   );
 }

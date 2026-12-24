@@ -564,11 +564,13 @@ describe('handleOpenRequest', () => {
     });
     expect(harness.openFiles.isPathOpen(fileB)).toBe(false);
     expect(harness.openFiles.isPathOpen(fileOther)).toBe(true);
-    expect(harness.ui.sent).toContainEqual({
+    // “当前窗口打开”由渲染端收到 opened-current 后执行，主进程不重复派发 direct 事件。
+    expect(harness.ui.sent).not.toContainEqual({
       windowId,
       event: IPC_EVENTS.appOnOpenRequest,
       payload: { target, mode: 'direct' },
     });
+    expect(harness.ui.sent).toHaveLength(0);
   });
 
   it('cancels without changing anything when the prompt choice is cancel', async () => {

@@ -48,6 +48,7 @@ describe('shared constants', () => {
       [
         'appGetInfo',
         'appOpenTarget',
+        'appNewWindow',
         'appConfirmCloseWindow',
         'appConfirmRemoveProject',
         'windowGetContext',
@@ -87,6 +88,7 @@ describe('shared constants', () => {
     expect(Object.keys(IPC_EVENTS).sort()).toEqual(
       [
         'appOnOpenRequest',
+        'appOnNewUntitled',
         'appOnMenuCommand',
         'configOnChanged',
         'workspaceOnChanged',

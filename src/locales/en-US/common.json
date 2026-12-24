@@ -37,7 +37,22 @@
     "appOpenRepository": "Visit Repository"
   },
   "open": {
-    "folderRequiresMultiTab": "Opening folders requires multi-tab mode. Switch the page mode to “Multi-tab” in Settings."
+    "folderRequiresMultiTab": "Opening folders requires multi-tab mode. Switch the page mode to “Multi-tab” in Settings.",
+    "choiceTitle": "Open Target",
+    "choiceDescription": "Choose how to open this target. Opening it in the current window asks about unsaved changes first.",
+    "currentWindow": "Open in Current Window",
+    "newWindow": "Open in New Window",
+    "cancel": "Cancel"
+  },
+  "unsaved": {
+    "title": "Unsaved Changes",
+    "description": "“{{title}}” has unsaved changes. Save them?",
+    "save": "Save",
+    "discard": "Don't Save",
+    "cancel": "Cancel"
+  },
+  "window": {
+    "untitledName": "Untitled"
   },
   "dialog": {
     "markdownFilter": "Markdown Files"
@@ -51,6 +66,7 @@
   "projects": {
     "title": "Projects",
     "remove": "Remove project",
+    "removeConfirmMessage": "Remove project “{{name}}” and all tabs in its window? Files on disk will not be deleted.",
     "missing": "Path not found",
     "empty": "No folders yet. Open a folder to get started."
   },

@@ -125,6 +125,11 @@ export const appOpenTargetResponseSchema = z.object({
 });
 export type AppOpenTargetResponse = z.infer<typeof appOpenTargetResponseSchema>;
 
+export const appNewWindowRequestSchema = z.object({ untitled: z.boolean().optional() }).optional();
+export type AppNewWindowRequest = z.infer<typeof appNewWindowRequestSchema>;
+export const appNewWindowResponseSchema = WindowContextSchema;
+export type AppNewWindowResponse = z.infer<typeof appNewWindowResponseSchema>;
+
 export const appConfirmCloseWindowRequestSchema = z.object({
   windowId: nonBlankString,
   confirmed: z.boolean(),
@@ -342,6 +347,9 @@ export const appOnOpenRequestEventSchema = z.object({
 });
 export type AppOnOpenRequestEvent = z.infer<typeof appOnOpenRequestEventSchema>;
 
+export const appOnNewUntitledEventSchema = z.object({});
+export type AppOnNewUntitledEvent = z.infer<typeof appOnNewUntitledEventSchema>;
+
 export const appOnMenuCommandEventSchema = z.object({ commandId: commandIdSchema });
 export type AppOnMenuCommandEvent = z.infer<typeof appOnMenuCommandEventSchema>;
 
@@ -378,6 +386,7 @@ export type WindowOnFocusFileEvent = z.infer<typeof windowOnFocusFileEventSchema
 export const IPC_SCHEMAS = {
   appGetInfo: { request: appGetInfoRequestSchema, response: appGetInfoResponseSchema },
   appOpenTarget: { request: appOpenTargetRequestSchema, response: appOpenTargetResponseSchema },
+  appNewWindow: { request: appNewWindowRequestSchema, response: appNewWindowResponseSchema },
   appConfirmCloseWindow: {
     request: appConfirmCloseWindowRequestSchema,
     response: appConfirmCloseWindowResponseSchema,
@@ -455,6 +464,7 @@ export const IPC_SCHEMAS = {
 
 export const IPC_EVENT_SCHEMAS = {
   appOnOpenRequest: appOnOpenRequestEventSchema,
+  appOnNewUntitled: appOnNewUntitledEventSchema,
   appOnMenuCommand: appOnMenuCommandEventSchema,
   configOnChanged: configOnChangedEventSchema,
   workspaceOnChanged: workspaceOnChangedEventSchema,

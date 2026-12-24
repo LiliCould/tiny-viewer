@@ -54,7 +54,7 @@ export function AppShell({
         if (droppedPath.trim().length === 0) {
           continue;
         }
-        await api.workspace.addProject({ folderPath: droppedPath });
+        // 项目登记由主进程在打开协调确认后完成，取消打开时不会留下多余项目。
         await api.app.openTarget({ target: { kind: 'folder', path: droppedPath } });
       } catch (error) {
         onDropError?.(error);

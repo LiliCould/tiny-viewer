@@ -137,10 +137,12 @@ function createFakeApi(options: { context?: WindowContext; tree?: FileTreeNode[]
     app: {
       getInfo: vi.fn(async () => ({ name: 'tiny-viewer', version: '0.1.0', isDev: true })),
       openTarget,
+      newWindow: vi.fn(async () => context),
       confirmCloseWindow: vi.fn(),
       confirmRemoveProject: vi.fn(),
       logWrite: vi.fn(),
       onOpenRequest: vi.fn(() => () => {}),
+      onNewUntitled: vi.fn(() => () => {}),
       onMenuCommand: vi.fn(() => () => {}),
     },
     window: {
@@ -317,6 +319,22 @@ describe('WorkspaceSidebar', () => {
     expect(props.onOpenFolder).toHaveBeenCalledTimes(1);
   });
 
+  it('delegates project switching through onSwitchProject when provided', async () => {
+    const fake = createFakeApi();
+    window.tinyViewer = fake.api;
+    const onSwitchProject = vi.fn(async () => {});
+    const user = userEvent.setup();
+    renderSidebar({ onSwitchProject });
+
+    const archive = await screen.findByRole('button', { name: /^归档/ });
+    await user.click(archive);
+
+    await waitFor(() => {
+      expect(onSwitchProject).toHaveBeenCalledWith(PROJECTS[1]);
+    });
+    expect(fake.switchWorkspace).not.toHaveBeenCalled();
+  });
+
   it('renders localized project controls in en-US resources', async () => {
     const fake = createFakeApi();
     window.tinyViewer = fake.api;
@@ -453,7 +471,7 @@ function rendererI18nGet(key: string): string {
 }
 
 describe('AppShell folder drop', () => {
-  it('adds the dropped folder as a project and opens it in multi-tab mode', async () => {
+  it('opens the dropped folder through the unified open target flow', async () => {
     const fake = createFakeApi();
     window.tinyViewer = fake.api;
     const onDropError = vi.fn();
@@ -469,12 +487,12 @@ describe('AppShell folder drop', () => {
     });
 
     await waitFor(() => {
-      expect(fake.addProject).toHaveBeenCalledWith({ folderPath: 'C:\\Dropped' });
+      expect(fake.openTarget).toHaveBeenCalledWith({
+        target: { kind: 'folder', path: 'C:\\Dropped' },
+      });
     });
     expect(fake.getDroppedPath).toHaveBeenCalledWith(droppedFile);
-    expect(fake.openTarget).toHaveBeenCalledWith({
-      target: { kind: 'folder', path: 'C:\\Dropped' },
-    });
+    expect(fake.addProject).not.toHaveBeenCalled();
     expect(onDropError).not.toHaveBeenCalled();
   });
 

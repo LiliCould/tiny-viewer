@@ -37,7 +37,22 @@
     "appOpenRepository": "访问仓库"
   },
   "open": {
-    "folderRequiresMultiTab": "打开文件夹需要切换到多标签模式，请在设置中将页面模式切换为“多标签”。"
+    "folderRequiresMultiTab": "打开文件夹需要切换到多标签模式，请在设置中将页面模式切换为“多标签”。",
+    "choiceTitle": "打开目标",
+    "choiceDescription": "请选择打开方式。若选择当前窗口打开，会先确认未保存的更改。",
+    "currentWindow": "当前窗口打开",
+    "newWindow": "新建窗口打开",
+    "cancel": "取消"
+  },
+  "unsaved": {
+    "title": "未保存的更改",
+    "description": "“{{title}}”有未保存的更改。要保存吗？",
+    "save": "保存",
+    "discard": "不保存",
+    "cancel": "取消"
+  },
+  "window": {
+    "untitledName": "未命名文档"
   },
   "dialog": {
     "markdownFilter": "Markdown 文件"
@@ -51,6 +66,7 @@
   "projects": {
     "title": "项目",
     "remove": "移除项目",
+    "removeConfirmMessage": "移除项目“{{name}}”及其窗口中的全部标签？磁盘上的文件不会被删除。",
     "missing": "路径不存在",
     "empty": "还没有打开过文件夹。打开一个文件夹开始使用。"
   },

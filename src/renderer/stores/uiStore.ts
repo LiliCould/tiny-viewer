@@ -4,11 +4,16 @@ import type { OpenTarget } from '../../shared/types';
 /** 打开目标需要用户选择“当前窗口 / 新窗口 / 取消”时的提示数据。 */
 export interface OpenChoicePrompt {
   target: OpenTarget;
+  mode: 'ask' | 'direct';
+  restoreDraftId?: string;
+  /** 本地“新建未保存文档”复用同一提示时标记目标为 untitled。 */
+  untitled?: boolean;
 }
 
-/** 未保存确认提示；仅携带标签元数据与决定回调，不包含文档正文。 */
+/** 未保存确认提示；仅携带单个文档元数据与决定回调，不包含文档正文。 */
 export interface UnsavedPrompt {
-  documents: Array<{ id: string; title: string }>;
+  docId: string;
+  title: string;
   resolve(choice: 'save' | 'discard' | 'cancel'): void;
 }
 

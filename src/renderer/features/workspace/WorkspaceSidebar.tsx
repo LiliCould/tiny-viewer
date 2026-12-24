@@ -18,6 +18,8 @@ export interface WorkspaceSidebarProps {
   onOpenFile(filePath: string): void;
   onOpenFolder(): void;
   onRemoveProject(project: ProjectWithExists): void;
+  /** 由应用层接入未保存守护与文档重置后再切换工作区。 */
+  onSwitchProject?(project: ProjectWithExists): void | Promise<void>;
 }
 
 /** 大小写不敏感、忽略尾部分隔符的路径比较，用于匹配当前项目。 */
@@ -32,6 +34,7 @@ export function WorkspaceSidebar({
   onOpenFile,
   onOpenFolder,
   onRemoveProject,
+  onSwitchProject,
 }: WorkspaceSidebarProps) {
   const { t } = useTranslation();
   const api = useTinyViewerApi();
@@ -58,6 +61,10 @@ export function WorkspaceSidebar({
     }
     setSwitchError(null);
     try {
+      if (onSwitchProject) {
+        await onSwitchProject(project);
+        return;
+      }
       await api.workspace.switch({ workspacePath: project.path });
     } catch (caught) {
       setSwitchError(decodeTinyViewerError(caught).toPayload());

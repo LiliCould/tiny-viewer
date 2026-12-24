@@ -46,10 +46,12 @@ function createFakeApi() {
     app: {
       getInfo,
       openTarget,
+      newWindow: vi.fn(async () => WELCOME_CONTEXT),
       confirmCloseWindow: vi.fn(),
       confirmRemoveProject: vi.fn(),
       logWrite: vi.fn(),
       onOpenRequest: vi.fn(() => () => {}),
+      onNewUntitled: vi.fn(() => () => {}),
       onMenuCommand: vi.fn(() => () => {}),
     },
     window: {
