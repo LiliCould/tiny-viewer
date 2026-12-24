@@ -4,9 +4,10 @@ import {
   SUPPORTED_LOCALES,
   type SupportedLocale,
 } from '../../shared/constants/app';
+import type { LanguageSetting } from '../../shared/types';
 import { localeResources } from './resources.generated';
 
-export type LanguageSetting = 'system' | SupportedLocale;
+export type { LanguageSetting };
 export type LocaleResources = Record<string, Record<string, unknown>>;
 
 export function resolveLocale(setting: LanguageSetting, systemLanguage: string): SupportedLocale {

@@ -1,29 +1,17 @@
 {
-  "file": {
-    "saveFailed": "Failed to save file: {{path}}",
-    "readFailed": "Failed to read file: {{path}}",
-    "notFound": "File not found: {{path}}",
-    "deleted": "File was deleted: {{path}}",
-    "conflict": "File was modified externally: {{path}}",
-    "alreadyOpen": "File is already open in another tab or window: {{path}}",
-    "unsupportedEncoding": "Unsupported file encoding: {{path}}",
-    "permissionDenied": "Permission denied: {{path}}"
-  },
-  "path": {
-    "invalid": "Invalid path: {{path}}",
-    "outsideAllowedRoots": "Path is outside the allowed roots: {{path}}"
-  },
-  "ipc": {
-    "invalidPayload": "Invalid request payload"
-  },
-  "project": {
-    "notFound": "Project not found: {{path}}"
-  },
-  "workspace": {
-    "openFailed": "Failed to open workspace: {{path}}"
-  },
-  "recovery": {
-    "invalid": "Recovery draft is invalid"
-  },
-  "unknown": "An unknown error occurred"
+  "UNSUPPORTED_ENCODING": "Unsupported file encoding: {{path}}",
+  "FILE_NOT_FOUND": "File not found: {{path}}",
+  "FILE_DELETED": "File was deleted: {{path}}",
+  "FILE_CONFLICT": "File was modified externally: {{path}}",
+  "FILE_ALREADY_OPEN": "File is already open in another tab or window: {{path}}",
+  "INVALID_PATH": "Invalid path: {{path}}",
+  "PATH_OUTSIDE_ALLOWED_ROOTS": "Path is outside the allowed roots: {{path}}",
+  "PERMISSION_DENIED": "Permission denied: {{path}}",
+  "SAVE_FAILED": "Failed to save file: {{path}}",
+  "READ_FAILED": "Failed to read file: {{path}}",
+  "INVALID_PAYLOAD": "Invalid request payload",
+  "PROJECT_NOT_FOUND": "Project not found: {{path}}",
+  "WORKSPACE_OPEN_FAILED": "Failed to open workspace: {{path}}",
+  "RECOVERY_INVALID": "Recovery draft is invalid",
+  "UNKNOWN_ERROR": "An unknown error occurred"
 }

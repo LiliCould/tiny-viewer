@@ -1,0 +1,13 @@
+/** Central timing/threshold constants. Runtime code must reference these. */
+
+/** Debounce before writing a crash-recovery draft after edits. */
+export const RECOVERY_DEBOUNCE_MS = 1500;
+
+/** Debounce for coalescing workspace/file watcher events. */
+export const WATCH_DEBOUNCE_MS = 150;
+
+/** Minimum interval between renderer log writes forwarded to the main process. */
+export const LOG_WRITE_THROTTLE_MS = 100;
+
+/** Maximum number of recovery drafts listed in one response. */
+export const RECOVERY_LIST_LIMIT = 100;

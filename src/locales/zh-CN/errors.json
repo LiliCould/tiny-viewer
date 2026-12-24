@@ -1,29 +1,17 @@
 {
-  "file": {
-    "saveFailed": "保存文件失败：{{path}}",
-    "readFailed": "读取文件失败：{{path}}",
-    "notFound": "文件不存在：{{path}}",
-    "deleted": "文件已被删除：{{path}}",
-    "conflict": "文件已被外部修改：{{path}}",
-    "alreadyOpen": "文件已在其他标签或窗口中打开：{{path}}",
-    "unsupportedEncoding": "不支持的文件编码：{{path}}",
-    "permissionDenied": "没有访问权限：{{path}}"
-  },
-  "path": {
-    "invalid": "无效路径：{{path}}",
-    "outsideAllowedRoots": "路径不在允许的范围内：{{path}}"
-  },
-  "ipc": {
-    "invalidPayload": "请求参数无效"
-  },
-  "project": {
-    "notFound": "项目不存在：{{path}}"
-  },
-  "workspace": {
-    "openFailed": "打开工作区失败：{{path}}"
-  },
-  "recovery": {
-    "invalid": "恢复草稿无效"
-  },
-  "unknown": "发生未知错误"
+  "UNSUPPORTED_ENCODING": "不支持的文件编码：{{path}}",
+  "FILE_NOT_FOUND": "文件不存在：{{path}}",
+  "FILE_DELETED": "文件已被删除：{{path}}",
+  "FILE_CONFLICT": "文件已被外部修改：{{path}}",
+  "FILE_ALREADY_OPEN": "文件已在其他标签或窗口中打开：{{path}}",
+  "INVALID_PATH": "无效路径：{{path}}",
+  "PATH_OUTSIDE_ALLOWED_ROOTS": "路径不在允许的范围内：{{path}}",
+  "PERMISSION_DENIED": "没有访问权限：{{path}}",
+  "SAVE_FAILED": "保存文件失败：{{path}}",
+  "READ_FAILED": "读取文件失败：{{path}}",
+  "INVALID_PAYLOAD": "请求参数无效",
+  "PROJECT_NOT_FOUND": "项目不存在：{{path}}",
+  "WORKSPACE_OPEN_FAILED": "打开工作区失败：{{path}}",
+  "RECOVERY_INVALID": "恢复草稿无效",
+  "UNKNOWN_ERROR": "发生未知错误"
 }

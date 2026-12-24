@@ -1,0 +1,468 @@
+import { z } from 'zod';
+import { COMMAND_IDS, type CommandId } from '../constants/commands';
+import { SettingsPatchSchema, SettingsSchema } from './config';
+import { ErrorPayloadSchema } from '../errors';
+import {
+  EolSchema,
+  FileChangeEventSchema,
+  FileTreeNodeSchema,
+  OpenChoiceSchema,
+  OpenTargetSchema,
+  ProjectSchema,
+  ProjectWithExistsSchema,
+  RecoveryDraftSchema,
+  RecoveryListItemSchema,
+  RecoveryStateSchema,
+  TextEncodingSchema,
+  WindowContextSchema,
+} from './documents';
+
+const nonBlankString = z
+  .string()
+  .min(1)
+  .refine((value) => value.trim().length > 0, { message: 'Must not be blank' });
+
+const emptyRequestSchema = z.undefined();
+
+/* -------------------------------------------------------------------------- */
+/* Response envelope                                                          */
+/* -------------------------------------------------------------------------- */
+
+export const ipcSuccessSchema = <T extends z.ZodType>(dataSchema: T) =>
+  z.object({ ok: z.literal(true), data: dataSchema });
+
+export const errorPayloadSchema = z.object({
+  ok: z.literal(false),
+  error: ErrorPayloadSchema,
+});
+export type IpcErrorResponse = z.infer<typeof errorPayloadSchema>;
+
+export const ipcResultSchema = <T extends z.ZodType>(dataSchema: T) =>
+  z.union([ipcSuccessSchema(dataSchema), errorPayloadSchema]);
+
+export type IpcResult<T> = { ok: true; data: T } | IpcErrorResponse;
+
+/* -------------------------------------------------------------------------- */
+/* Shared domain payloads used by IPC                                         */
+/* -------------------------------------------------------------------------- */
+
+export const appInfoSchema = z.object({
+  name: nonBlankString,
+  version: nonBlankString,
+  isDev: z.boolean(),
+});
+export type AppInfo = z.infer<typeof appInfoSchema>;
+
+export const commandIdSchema = z.custom<CommandId>(
+  (value) => typeof value === 'string' && (COMMAND_IDS as readonly string[]).includes(value),
+  { message: 'Unknown command id' },
+);
+
+export const versionCheckSchema = z.discriminatedUnion('exists', [
+  z.object({
+    exists: z.literal(true),
+    version: nonBlankString,
+    mtimeMs: z.number().finite(),
+  }),
+  z.object({ exists: z.literal(false) }),
+]);
+export type VersionCheck = z.infer<typeof versionCheckSchema>;
+
+export const readFileResultSchema = z.object({
+  filePath: nonBlankString,
+  text: z.string(),
+  encoding: TextEncodingSchema,
+  eol: EolSchema,
+  version: nonBlankString,
+  mtimeMs: z.number().finite(),
+});
+export type ReadFileResult = z.infer<typeof readFileResultSchema>;
+
+export const saveBaselineSchema = z.discriminatedUnion('exists', [
+  z.object({ exists: z.literal(true), version: nonBlankString }),
+  z.object({ exists: z.literal(false) }),
+]);
+export type SaveBaseline = z.infer<typeof saveBaselineSchema>;
+
+export const saveOutcomeSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('saved'),
+    version: nonBlankString,
+    mtimeMs: z.number().finite(),
+  }),
+  z.object({
+    status: z.literal('conflict'),
+    currentVersion: nonBlankString,
+    currentMtimeMs: z.number().finite(),
+  }),
+  z.object({ status: z.literal('missing') }),
+]);
+export type SaveOutcome = z.infer<typeof saveOutcomeSchema>;
+
+export const dialogPickResultSchema = z.discriminatedUnion('canceled', [
+  z.object({ canceled: z.literal(true) }),
+  z.object({ canceled: z.literal(false), path: nonBlankString }),
+]);
+export type DialogPickResult = z.infer<typeof dialogPickResultSchema>;
+
+export const fileChangeEventPayloadSchema = FileChangeEventSchema;
+export type FileChangeEventPayload = z.infer<typeof fileChangeEventPayloadSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* app                                                                        */
+/* -------------------------------------------------------------------------- */
+
+export const appGetInfoRequestSchema = emptyRequestSchema;
+export type AppGetInfoRequest = z.infer<typeof appGetInfoRequestSchema>;
+export const appGetInfoResponseSchema = appInfoSchema;
+export type AppGetInfoResponse = z.infer<typeof appGetInfoResponseSchema>;
+
+export const appOpenTargetRequestSchema = z.object({
+  target: OpenTargetSchema,
+  choice: OpenChoiceSchema.optional(),
+});
+export type AppOpenTargetRequest = z.infer<typeof appOpenTargetRequestSchema>;
+export const appOpenTargetResponseSchema = z.object({
+  status: z.enum(['opened-current', 'opened-new-window', 'cancelled', 'prompted', 'rejected']),
+});
+export type AppOpenTargetResponse = z.infer<typeof appOpenTargetResponseSchema>;
+
+export const appConfirmCloseWindowRequestSchema = z.object({
+  windowId: nonBlankString,
+  confirmed: z.boolean(),
+});
+export type AppConfirmCloseWindowRequest = z.infer<typeof appConfirmCloseWindowRequestSchema>;
+export const appConfirmCloseWindowResponseSchema = z.object({ closed: z.boolean() });
+export type AppConfirmCloseWindowResponse = z.infer<typeof appConfirmCloseWindowResponseSchema>;
+
+export const appConfirmRemoveProjectRequestSchema = z.object({
+  projectId: nonBlankString,
+  confirmed: z.boolean(),
+});
+export type AppConfirmRemoveProjectRequest = z.infer<typeof appConfirmRemoveProjectRequestSchema>;
+export const appConfirmRemoveProjectResponseSchema = z.object({ removed: z.boolean() });
+export type AppConfirmRemoveProjectResponse = z.infer<typeof appConfirmRemoveProjectResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* window                                                                     */
+/* -------------------------------------------------------------------------- */
+
+export const windowGetContextRequestSchema = emptyRequestSchema;
+export type WindowGetContextRequest = z.infer<typeof windowGetContextRequestSchema>;
+export const windowGetContextResponseSchema = WindowContextSchema;
+export type WindowGetContextResponse = z.infer<typeof windowGetContextResponseSchema>;
+
+export const windowCloseRequestSchema = emptyRequestSchema;
+export type WindowCloseRequest = z.infer<typeof windowCloseRequestSchema>;
+export const windowCloseResponseSchema = z.object({
+  status: z.enum(['closing', 'intercepted']),
+});
+export type WindowCloseResponse = z.infer<typeof windowCloseResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* config                                                                     */
+/* -------------------------------------------------------------------------- */
+
+export const configGetRequestSchema = emptyRequestSchema;
+export type ConfigGetRequest = z.infer<typeof configGetRequestSchema>;
+export const configGetResponseSchema = SettingsSchema;
+export type ConfigGetResponse = z.infer<typeof configGetResponseSchema>;
+
+export const configUpdateRequestSchema = SettingsPatchSchema;
+export type ConfigUpdateRequest = z.infer<typeof configUpdateRequestSchema>;
+export const configUpdateResponseSchema = SettingsSchema;
+export type ConfigUpdateResponse = z.infer<typeof configUpdateResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* workspace                                                                  */
+/* -------------------------------------------------------------------------- */
+
+export const workspaceListProjectsRequestSchema = emptyRequestSchema;
+export type WorkspaceListProjectsRequest = z.infer<typeof workspaceListProjectsRequestSchema>;
+export const workspaceListProjectsResponseSchema = z.array(ProjectWithExistsSchema);
+export type WorkspaceListProjectsResponse = z.infer<typeof workspaceListProjectsResponseSchema>;
+
+export const workspaceAddProjectRequestSchema = z.object({
+  folderPath: nonBlankString,
+});
+export type WorkspaceAddProjectRequest = z.infer<typeof workspaceAddProjectRequestSchema>;
+export const workspaceAddProjectResponseSchema = ProjectSchema;
+export type WorkspaceAddProjectResponse = z.infer<typeof workspaceAddProjectResponseSchema>;
+
+export const workspaceRemoveProjectRequestSchema = z.object({
+  projectId: nonBlankString,
+});
+export type WorkspaceRemoveProjectRequest = z.infer<typeof workspaceRemoveProjectRequestSchema>;
+export const workspaceRemoveProjectResponseSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('removed') }),
+  z.object({ status: z.literal('needs-close'), windowId: nonBlankString }),
+  z.object({ status: z.literal('not-found') }),
+]);
+export type WorkspaceRemoveProjectResponse = z.infer<typeof workspaceRemoveProjectResponseSchema>;
+
+export const workspaceSwitchRequestSchema = z.object({
+  workspacePath: nonBlankString,
+});
+export type WorkspaceSwitchRequest = z.infer<typeof workspaceSwitchRequestSchema>;
+export const workspaceSwitchResponseSchema = WindowContextSchema;
+export type WorkspaceSwitchResponse = z.infer<typeof workspaceSwitchResponseSchema>;
+
+export const workspaceGetTreeRequestSchema = z.object({
+  workspacePath: nonBlankString,
+});
+export type WorkspaceGetTreeRequest = z.infer<typeof workspaceGetTreeRequestSchema>;
+export const workspaceGetTreeResponseSchema = z.array(FileTreeNodeSchema);
+export type WorkspaceGetTreeResponse = z.infer<typeof workspaceGetTreeResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* file                                                                       */
+/* -------------------------------------------------------------------------- */
+
+export const fileReadRequestSchema = z.object({ filePath: nonBlankString });
+export type FileReadRequest = z.infer<typeof fileReadRequestSchema>;
+export const fileReadResponseSchema = readFileResultSchema;
+export type FileReadResponse = z.infer<typeof fileReadResponseSchema>;
+
+export const fileSaveRequestSchema = z.object({
+  filePath: nonBlankString,
+  text: z.string(),
+  encoding: TextEncodingSchema,
+  eol: EolSchema,
+  baseline: saveBaselineSchema,
+  overwrite: z.boolean().optional(),
+  recreate: z.boolean().optional(),
+});
+export type FileSaveRequest = z.infer<typeof fileSaveRequestSchema>;
+export const fileSaveResponseSchema = saveOutcomeSchema;
+export type FileSaveResponse = z.infer<typeof fileSaveResponseSchema>;
+
+export const fileSaveAsRequestSchema = z.object({
+  filePath: nonBlankString,
+  text: z.string(),
+  encoding: TextEncodingSchema,
+  eol: EolSchema,
+});
+export type FileSaveAsRequest = z.infer<typeof fileSaveAsRequestSchema>;
+export const fileSaveAsResponseSchema = saveOutcomeSchema;
+export type FileSaveAsResponse = z.infer<typeof fileSaveAsResponseSchema>;
+
+export const fileCheckVersionRequestSchema = z.object({ filePath: nonBlankString });
+export type FileCheckVersionRequest = z.infer<typeof fileCheckVersionRequestSchema>;
+export const fileCheckVersionResponseSchema = versionCheckSchema;
+export type FileCheckVersionResponse = z.infer<typeof fileCheckVersionResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* dialog                                                                     */
+/* -------------------------------------------------------------------------- */
+
+const dialogPathRequestSchema = z.object({ defaultPath: nonBlankString.optional() }).optional();
+
+export const dialogOpenFolderRequestSchema = dialogPathRequestSchema;
+export type DialogOpenFolderRequest = z.infer<typeof dialogOpenFolderRequestSchema>;
+export const dialogOpenFolderResponseSchema = dialogPickResultSchema;
+export type DialogOpenFolderResponse = z.infer<typeof dialogOpenFolderResponseSchema>;
+
+export const dialogOpenFileRequestSchema = dialogPathRequestSchema;
+export type DialogOpenFileRequest = z.infer<typeof dialogOpenFileRequestSchema>;
+export const dialogOpenFileResponseSchema = dialogPickResultSchema;
+export type DialogOpenFileResponse = z.infer<typeof dialogOpenFileResponseSchema>;
+
+export const dialogSaveFileRequestSchema = z
+  .object({
+    defaultPath: nonBlankString.optional(),
+    suggestedName: nonBlankString.optional(),
+  })
+  .optional();
+export type DialogSaveFileRequest = z.infer<typeof dialogSaveFileRequestSchema>;
+export const dialogSaveFileResponseSchema = dialogPickResultSchema;
+export type DialogSaveFileResponse = z.infer<typeof dialogSaveFileResponseSchema>;
+
+export const dialogMessageRequestSchema = z.object({
+  type: z.enum(['info', 'warning', 'question', 'error']),
+  messageKey: nonBlankString,
+  params: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+  confirm: z.boolean().optional(),
+});
+export type DialogMessageRequest = z.infer<typeof dialogMessageRequestSchema>;
+export const dialogMessageResponseSchema = z.object({ confirmed: z.boolean() });
+export type DialogMessageResponse = z.infer<typeof dialogMessageResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* recovery                                                                   */
+/* -------------------------------------------------------------------------- */
+
+export const recoveryListRequestSchema = emptyRequestSchema;
+export type RecoveryListRequest = z.infer<typeof recoveryListRequestSchema>;
+export const recoveryListResponseSchema = z.array(RecoveryListItemSchema);
+export type RecoveryListResponse = z.infer<typeof recoveryListResponseSchema>;
+
+export const recoveryLoadRequestSchema = z.object({ id: nonBlankString });
+export type RecoveryLoadRequest = z.infer<typeof recoveryLoadRequestSchema>;
+export const recoveryLoadResponseSchema = z.object({
+  draft: RecoveryDraftSchema,
+  state: RecoveryStateSchema,
+  currentVersion: nonBlankString.optional(),
+});
+export type RecoveryLoadResponse = z.infer<typeof recoveryLoadResponseSchema>;
+
+export const recoveryDiscardRequestSchema = z.object({ id: nonBlankString });
+export type RecoveryDiscardRequest = z.infer<typeof recoveryDiscardRequestSchema>;
+export const recoveryDiscardResponseSchema = z.object({ discarded: z.boolean() });
+export type RecoveryDiscardResponse = z.infer<typeof recoveryDiscardResponseSchema>;
+
+export const recoveryWriteDraftRequestSchema = RecoveryDraftSchema;
+export type RecoveryWriteDraftRequest = z.infer<typeof recoveryWriteDraftRequestSchema>;
+export const recoveryWriteDraftResponseSchema = z.object({ written: z.boolean() });
+export type RecoveryWriteDraftResponse = z.infer<typeof recoveryWriteDraftResponseSchema>;
+
+export const recoveryClearDraftRequestSchema = z.object({ id: nonBlankString });
+export type RecoveryClearDraftRequest = z.infer<typeof recoveryClearDraftRequestSchema>;
+export const recoveryClearDraftResponseSchema = z.object({ cleared: z.boolean() });
+export type RecoveryClearDraftResponse = z.infer<typeof recoveryClearDraftResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* log                                                                        */
+/* -------------------------------------------------------------------------- */
+
+export const logWriteRequestSchema = z.object({
+  level: z.enum(['debug', 'info', 'warn', 'error']),
+  message: nonBlankString,
+  detail: z.string().optional(),
+});
+export type LogWriteRequest = z.infer<typeof logWriteRequestSchema>;
+export const logWriteResponseSchema = z.object({ logged: z.boolean() });
+export type LogWriteResponse = z.infer<typeof logWriteResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* Event payload schemas                                                      */
+/* -------------------------------------------------------------------------- */
+
+export const appOnOpenRequestEventSchema = z.object({
+  target: OpenTargetSchema,
+  mode: z.enum(['ask', 'direct']),
+  restoreDraftId: nonBlankString.optional(),
+});
+export type AppOnOpenRequestEvent = z.infer<typeof appOnOpenRequestEventSchema>;
+
+export const appOnMenuCommandEventSchema = z.object({ commandId: commandIdSchema });
+export type AppOnMenuCommandEvent = z.infer<typeof appOnMenuCommandEventSchema>;
+
+export const configOnChangedEventSchema = SettingsSchema;
+export type ConfigOnChangedEvent = z.infer<typeof configOnChangedEventSchema>;
+
+export const workspaceOnChangedEventSchema = z.object({
+  projects: z.array(ProjectWithExistsSchema),
+});
+export type WorkspaceOnChangedEvent = z.infer<typeof workspaceOnChangedEventSchema>;
+
+export const workspaceOnRemoveRequestEventSchema = z.object({
+  projectId: nonBlankString,
+  windowId: nonBlankString,
+});
+export type WorkspaceOnRemoveRequestEvent = z.infer<typeof workspaceOnRemoveRequestEventSchema>;
+
+export const fileOnExternalChangeEventSchema = fileChangeEventPayloadSchema;
+export type FileOnExternalChangeEvent = z.infer<typeof fileOnExternalChangeEventSchema>;
+
+export const windowOnContextChangedEventSchema = WindowContextSchema;
+export type WindowOnContextChangedEvent = z.infer<typeof windowOnContextChangedEventSchema>;
+
+export const windowOnCloseRequestEventSchema = z.object({ windowId: nonBlankString });
+export type WindowOnCloseRequestEvent = z.infer<typeof windowOnCloseRequestEventSchema>;
+
+export const windowOnFocusFileEventSchema = z.object({ filePath: nonBlankString });
+export type WindowOnFocusFileEvent = z.infer<typeof windowOnFocusFileEventSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* Registry maps                                                              */
+/* -------------------------------------------------------------------------- */
+
+export const IPC_SCHEMAS = {
+  appGetInfo: { request: appGetInfoRequestSchema, response: appGetInfoResponseSchema },
+  appOpenTarget: { request: appOpenTargetRequestSchema, response: appOpenTargetResponseSchema },
+  appConfirmCloseWindow: {
+    request: appConfirmCloseWindowRequestSchema,
+    response: appConfirmCloseWindowResponseSchema,
+  },
+  appConfirmRemoveProject: {
+    request: appConfirmRemoveProjectRequestSchema,
+    response: appConfirmRemoveProjectResponseSchema,
+  },
+  windowGetContext: {
+    request: windowGetContextRequestSchema,
+    response: windowGetContextResponseSchema,
+  },
+  windowClose: { request: windowCloseRequestSchema, response: windowCloseResponseSchema },
+  configGet: { request: configGetRequestSchema, response: configGetResponseSchema },
+  configUpdate: { request: configUpdateRequestSchema, response: configUpdateResponseSchema },
+  workspaceListProjects: {
+    request: workspaceListProjectsRequestSchema,
+    response: workspaceListProjectsResponseSchema,
+  },
+  workspaceAddProject: {
+    request: workspaceAddProjectRequestSchema,
+    response: workspaceAddProjectResponseSchema,
+  },
+  workspaceRemoveProject: {
+    request: workspaceRemoveProjectRequestSchema,
+    response: workspaceRemoveProjectResponseSchema,
+  },
+  workspaceSwitch: {
+    request: workspaceSwitchRequestSchema,
+    response: workspaceSwitchResponseSchema,
+  },
+  workspaceGetTree: {
+    request: workspaceGetTreeRequestSchema,
+    response: workspaceGetTreeResponseSchema,
+  },
+  fileRead: { request: fileReadRequestSchema, response: fileReadResponseSchema },
+  fileSave: { request: fileSaveRequestSchema, response: fileSaveResponseSchema },
+  fileSaveAs: { request: fileSaveAsRequestSchema, response: fileSaveAsResponseSchema },
+  fileCheckVersion: {
+    request: fileCheckVersionRequestSchema,
+    response: fileCheckVersionResponseSchema,
+  },
+  dialogOpenFolder: {
+    request: dialogOpenFolderRequestSchema,
+    response: dialogOpenFolderResponseSchema,
+  },
+  dialogOpenFile: {
+    request: dialogOpenFileRequestSchema,
+    response: dialogOpenFileResponseSchema,
+  },
+  dialogSaveFile: {
+    request: dialogSaveFileRequestSchema,
+    response: dialogSaveFileResponseSchema,
+  },
+  dialogMessage: {
+    request: dialogMessageRequestSchema,
+    response: dialogMessageResponseSchema,
+  },
+  recoveryList: { request: recoveryListRequestSchema, response: recoveryListResponseSchema },
+  recoveryLoad: { request: recoveryLoadRequestSchema, response: recoveryLoadResponseSchema },
+  recoveryDiscard: {
+    request: recoveryDiscardRequestSchema,
+    response: recoveryDiscardResponseSchema,
+  },
+  recoveryWriteDraft: {
+    request: recoveryWriteDraftRequestSchema,
+    response: recoveryWriteDraftResponseSchema,
+  },
+  recoveryClearDraft: {
+    request: recoveryClearDraftRequestSchema,
+    response: recoveryClearDraftResponseSchema,
+  },
+  logWrite: { request: logWriteRequestSchema, response: logWriteResponseSchema },
+} as const;
+
+export const IPC_EVENT_SCHEMAS = {
+  appOnOpenRequest: appOnOpenRequestEventSchema,
+  appOnMenuCommand: appOnMenuCommandEventSchema,
+  configOnChanged: configOnChangedEventSchema,
+  workspaceOnChanged: workspaceOnChangedEventSchema,
+  workspaceOnRemoveRequest: workspaceOnRemoveRequestEventSchema,
+  fileOnExternalChange: fileOnExternalChangeEventSchema,
+  windowOnContextChanged: windowOnContextChangedEventSchema,
+  windowOnCloseRequest: windowOnCloseRequestEventSchema,
+  windowOnFocusFile: windowOnFocusFileEventSchema,
+} as const;

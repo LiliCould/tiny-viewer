@@ -60,7 +60,7 @@ describe('initRendererI18n', () => {
 
   it('interpolates placeholders in error resources', () => {
     const instance = initRendererI18n('en-US');
-    expect(instance.t('errors:file.saveFailed', { path: 'C:\\docs\\a.md' })).toContain(
+    expect(instance.t('errors:FILE_NOT_FOUND', { path: 'C:\\docs\\a.md' })).toContain(
       'C:\\docs\\a.md',
     );
   });
@@ -72,7 +72,7 @@ describe('getMainT', () => {
   });
 
   it('translates namespaced keys with interpolation params', () => {
-    const translated = getMainT('errors:file.saveFailed', { path: 'C:\\docs\\a.md' });
+    const translated = getMainT('errors:FILE_NOT_FOUND', { path: 'C:\\docs\\a.md' });
     expect(translated).toContain('C:\\docs\\a.md');
     expect(translated).not.toContain('{{path}}');
   });
