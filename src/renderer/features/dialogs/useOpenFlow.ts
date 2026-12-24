@@ -18,7 +18,7 @@ import type { UnsavedGuard } from './useUnsavedGuard';
 
 export interface OpenFlowApi extends DocumentActionApi {
   app: DocumentActionApi['app'] &
-    Pick<TinyViewerApi['app'], 'newWindow' | 'onOpenRequest' | 'onNewUntitled'>;
+    Pick<TinyViewerApi['app'], 'newWindow' | 'onOpenRequest' | 'onNewUntitled' | 'restoreDraft'>;
   window: DocumentActionApi['window'] & Pick<TinyViewerApi['window'], 'onFocusFile'>;
 }
 
@@ -103,6 +103,42 @@ export function useOpenFlow(deps: OpenFlowDeps): OpenFlow {
     }
     current.onBeforeOpen?.();
     current.setError?.(null);
+
+    if (prompt.restoreDraftId !== undefined) {
+      const draftId = prompt.restoreDraftId;
+      if (choice === 'cancel') {
+        try {
+          await current.api.app.restoreDraft({ draftId, choice: 'cancel' });
+        } catch {
+          // 仅结束恢复提示；现有文档与窗口保持原样。
+        }
+        return;
+      }
+      if (choice === 'new-window') {
+        try {
+          await current.api.app.restoreDraft({ draftId, choice: 'new-window' });
+        } catch (caught) {
+          reportError(current, caught);
+        }
+        return;
+      }
+      const guardResult = await current.guard();
+      if (guardResult !== 'proceed') {
+        try {
+          await current.api.app.restoreDraft({ draftId, choice: 'cancel' });
+        } catch {
+          // 未保存守护取消：保持旧内容、窗口绑定与草稿不变。
+        }
+        return;
+      }
+      await syncBeforeMainAction(current);
+      try {
+        await current.api.app.restoreDraft({ draftId, choice: 'current-window' });
+      } catch (caught) {
+        reportError(current, caught);
+      }
+      return;
+    }
 
     if (prompt.untitled) {
       if (choice === 'cancel') {

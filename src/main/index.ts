@@ -45,6 +45,7 @@ import {
   type OpenUiPort,
 } from './open/service';
 import { normalizePath } from './platform/path';
+import { resolveUserDataDir } from './user-data';
 import {
   createWindowManager,
   type BrowserWindowLike,
@@ -541,6 +542,16 @@ async function bootstrap(): Promise<void> {
   for (const queuedPath of pendingOpenPaths.splice(0)) {
     await openPath(queuedPath);
   }
+}
+
+// E2E/测试隔离：仅在开发/测试模式无条件接受 userData 重定向，打包版只接受已存在目录。
+const defaultUserDataPath = app.getPath('userData');
+const resolvedUserDataPath = resolveUserDataDir({
+  defaultPath: defaultUserDataPath,
+  isDev: !app.isPackaged,
+});
+if (resolvedUserDataPath !== normalizePath(defaultUserDataPath)) {
+  app.setPath('userData', resolvedUserDataPath);
 }
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();

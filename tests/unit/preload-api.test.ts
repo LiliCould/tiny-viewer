@@ -98,6 +98,12 @@ describe('preload tinyViewer bridge', () => {
     expect(mocks.invoke).toHaveBeenLastCalledWith(IPC.workspaceGetTree, {
       workspacePath: 'C:\\Notes',
     });
+
+    mocks.invoke.mockResolvedValueOnce({ ok: true, data: { status: 'restored' } });
+    await expect(api.app.restoreDraft({ draftId: 'draft-1' })).resolves.toEqual({
+      status: 'restored',
+    });
+    expect(mocks.invoke).toHaveBeenLastCalledWith(IPC.appRestoreDraft, { draftId: 'draft-1' });
   });
 
   it('carries ErrorPayload across contextBridge Error copies', async () => {
@@ -180,6 +186,22 @@ describe('preload tinyViewer bridge', () => {
     expect(handler).toHaveBeenCalledTimes(1);
     expect(handler).toHaveBeenCalledWith({});
     unsubscribe();
+  });
+
+  it('buffers restore-draft events for newly created windows until subscribed', () => {
+    const api = getExposedApi();
+    const listener = mocks.onHandlers.get(IPC_EVENTS.windowOnRestoreDraft);
+    expect(listener).toBeDefined();
+
+    listener?.({}, { draftId: 'draft-1' });
+    const handler = vi.fn();
+    const unsubscribe = api.window.onRestoreDraft(handler);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler).toHaveBeenCalledWith({ draftId: 'draft-1' });
+    unsubscribe();
+
+    listener?.({}, { draftId: 'draft-2' });
+    expect(handler).toHaveBeenCalledTimes(1);
   });
 
   it('invokes the new-window channel with optional untitled flag', async () => {

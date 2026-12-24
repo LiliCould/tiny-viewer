@@ -46,6 +46,7 @@ function createFakeApi() {
     app: {
       getInfo,
       openTarget,
+      restoreDraft: vi.fn(async () => ({ status: 'restored' as const })),
       newWindow: vi.fn(async () => WELCOME_CONTEXT),
       confirmCloseWindow: vi.fn(),
       confirmRemoveProject: vi.fn(),
@@ -61,6 +62,7 @@ function createFakeApi() {
       onContextChanged: vi.fn(() => () => {}),
       onCloseRequest: vi.fn(() => () => {}),
       onFocusFile: vi.fn(() => () => {}),
+      onRestoreDraft: vi.fn(() => () => {}),
     },
     config: {
       get: getConfig,
@@ -90,7 +92,7 @@ function createFakeApi() {
       message: vi.fn(),
     },
     recovery: {
-      list: vi.fn(),
+      list: vi.fn(async () => []),
       load: vi.fn(),
       discard: vi.fn(),
       writeDraft: vi.fn(),

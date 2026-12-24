@@ -25,6 +25,8 @@ import {
   type SaveDocumentResult,
 } from '../features/documents/saveDocument';
 import { ActionErrorBanner, FatalErrorView } from '../features/errors/AppError';
+import { RecoveryDialog } from '../features/recovery/RecoveryDialog';
+import { useRecoveryRestore } from '../features/recovery/useRecoveryRestore';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { TabBar } from '../features/tabs/TabBar';
 import { WelcomePage } from '../features/welcome/WelcomePage';
@@ -95,6 +97,22 @@ function AppContent() {
 
   useExternalChange({ api, store: documentStore, controller });
   const recoveryDraft = useRecoveryDraft({ api, docs, controller });
+  const recoveryRestore = useRecoveryRestore({
+    api,
+    controller,
+    documentStore,
+    setContext: (nextContext) => {
+      store.getState().setContext(nextContext);
+    },
+    setTitle: (title) => {
+      document.title = title;
+    },
+    setError: (nextError) => {
+      store.getState().setError(nextError);
+    },
+  });
+  const { scanStartup: scanRecoveryOnStartup, openFromMenu: openRecoveryFromMenu } =
+    recoveryRestore;
 
   const requestOverwriteConfirm = useCallback(
     async (filePath: string): Promise<boolean> => {
@@ -382,6 +400,13 @@ function AppContent() {
   }, [store]);
 
   useEffect(() => {
+    if (!ready || context === null) {
+      return;
+    }
+    void scanRecoveryOnStartup();
+  }, [context, ready, scanRecoveryOnStartup]);
+
+  useEffect(() => {
     if (missingDialogDocId !== null && docs[missingDialogDocId] === undefined) {
       setMissingDialogDocId(null);
     }
@@ -440,10 +465,13 @@ function AppContent() {
     commandHandlers.set(COMMANDS.appSettings, () => {
       setSettingsOpen(true);
     });
+    commandHandlers.set(COMMANDS.appRecovery, () => {
+      void openRecoveryFromMenu();
+    });
     commandHandlers.set(COMMANDS.windowClose, () => {
       void api.window.close().catch(reportError);
     });
-    // 恢复草稿入口占位到 Task 16；其余未实现命令暂不处理。
+    // 其余未实现命令暂不处理。
     return api.app.onMenuCommand(({ commandId }) => {
       commandHandlers.get(commandId)?.();
     });
@@ -455,6 +483,7 @@ function AppContent() {
     handleNewUntitled,
     handleRequestCloseTab,
     handleSaveActive,
+    openRecoveryFromMenu,
     reportError,
     store,
   ]);
@@ -585,6 +614,18 @@ function AppContent() {
           onUpdate={handleSettingsUpdate}
         />
       ) : null}
+      <RecoveryDialog
+        open={recoveryRestore.open}
+        items={recoveryRestore.items}
+        busyId={recoveryRestore.busyId}
+        onRestore={(id) => {
+          void recoveryRestore.onRestore(id);
+        }}
+        onDiscard={(id) => {
+          void recoveryRestore.onDiscard(id);
+        }}
+        onClose={recoveryRestore.onClose}
+      />
       {missingDialogDoc ? (
         <MissingDialog
           open

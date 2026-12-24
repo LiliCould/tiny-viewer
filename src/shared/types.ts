@@ -36,6 +36,8 @@ import type {
   AppOnOpenRequestEvent,
   AppOpenTargetRequest,
   AppOpenTargetResponse,
+  AppRestoreDraftRequest,
+  AppRestoreDraftResponse,
   ConfigOnChangedEvent,
   DialogMessageRequest,
   DialogMessageResponse,
@@ -71,6 +73,7 @@ import type {
   WindowOnCloseRequestEvent,
   WindowOnContextChangedEvent,
   WindowOnFocusFileEvent,
+  WindowOnRestoreDraftEvent,
   WindowSyncDocumentsRequest,
   WindowSyncDocumentsResponse,
   WorkspaceAddProjectRequest,
@@ -110,7 +113,15 @@ export type { RecoveryDraft, RecoveryId, RecoveryListItem, RecoveryState };
 export type { ErrorCode, ErrorMessageKey, ErrorParams, ErrorPayload };
 export type { CommandId };
 
-export type { AppInfo, DialogPickResult, SaveOutcome, VersionCheck };
+export type {
+  AppInfo,
+  AppRestoreDraftRequest,
+  AppRestoreDraftResponse,
+  DialogPickResult,
+  SaveOutcome,
+  VersionCheck,
+  WindowOnRestoreDraftEvent,
+};
 
 /**
  * Main-process window registry record.
@@ -144,6 +155,7 @@ export interface TinyViewerApi {
   app: {
     getInfo(): Promise<AppInfo>;
     openTarget(request: AppOpenTargetRequest): Promise<AppOpenTargetResponse>;
+    restoreDraft(request: AppRestoreDraftRequest): Promise<AppRestoreDraftResponse>;
     newWindow(request?: AppNewWindowRequest): Promise<AppNewWindowResponse>;
     confirmCloseWindow(
       request: AppConfirmCloseWindowRequest,
@@ -163,6 +175,7 @@ export interface TinyViewerApi {
     onContextChanged(listener: EventListener<WindowOnContextChangedEvent>): Unsubscribe;
     onCloseRequest(listener: EventListener<WindowOnCloseRequestEvent>): Unsubscribe;
     onFocusFile(listener: EventListener<WindowOnFocusFileEvent>): Unsubscribe;
+    onRestoreDraft(listener: EventListener<WindowOnRestoreDraftEvent>): Unsubscribe;
   };
   config: {
     get(): Promise<Settings>;

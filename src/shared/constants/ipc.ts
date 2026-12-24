@@ -5,6 +5,7 @@
 export const IPC = {
   appGetInfo: 'app:get-info',
   appOpenTarget: 'app:open-target',
+  appRestoreDraft: 'app:restore-draft',
   appNewWindow: 'app:new-window',
   appConfirmCloseWindow: 'app:confirm-close-window',
   appConfirmRemoveProject: 'app:confirm-remove-project',
@@ -46,6 +47,7 @@ export const IPC_EVENTS = {
   windowOnContextChanged: 'window:on-context-changed',
   windowOnCloseRequest: 'window:on-close-request',
   windowOnFocusFile: 'window:on-focus-file',
+  windowOnRestoreDraft: 'window:on-restore-draft',
 } as const;
 
 export type IpcChannel = (typeof IPC)[keyof typeof IPC];

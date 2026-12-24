@@ -79,6 +79,27 @@
   "window": {
     "untitledName": "未命名文档"
   },
+  "recovery": {
+    "dialogTitle": "恢复草稿",
+    "dialogDescription": "检测到上次会话遗留的未保存草稿。可以逐份恢复或丢弃；恢复后的文档一律处于未保存状态。",
+    "emptyTitle": "没有可恢复的草稿",
+    "emptyDescription": "当前没有需要恢复的未保存文档。",
+    "listLabel": "恢复草稿列表",
+    "untitledPath": "未保存文档",
+    "untitledTitle": "未命名文档",
+    "restore": "恢复",
+    "discard": "丢弃",
+    "updatedAt": "更新于 {{time}}",
+    "state": {
+      "unsaved": "未保存",
+      "normalDirty": "原文件未变",
+      "conflict": "磁盘已变",
+      "missing": "原文件已删除"
+    },
+    "discardConfirmTitle": "丢弃恢复草稿？",
+    "discardConfirmDescription": "将永久丢弃“{{title}}”的恢复草稿，此操作无法撤销。",
+    "confirmDiscard": "确认丢弃"
+  },
   "dialog": {
     "markdownFilter": "Markdown 文件"
   },

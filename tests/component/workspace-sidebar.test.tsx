@@ -137,6 +137,7 @@ function createFakeApi(options: { context?: WindowContext; tree?: FileTreeNode[]
     app: {
       getInfo: vi.fn(async () => ({ name: 'tiny-viewer', version: '0.1.0', isDev: true })),
       openTarget,
+      restoreDraft: vi.fn(async () => ({ status: 'restored' as const })),
       newWindow: vi.fn(async () => context),
       confirmCloseWindow: vi.fn(),
       confirmRemoveProject: vi.fn(),
@@ -152,6 +153,7 @@ function createFakeApi(options: { context?: WindowContext; tree?: FileTreeNode[]
       onContextChanged: vi.fn(() => () => {}),
       onCloseRequest: vi.fn(() => () => {}),
       onFocusFile: vi.fn(() => () => {}),
+      onRestoreDraft: vi.fn(() => () => {}),
     },
     config: {
       get: vi.fn(async () => SETTINGS),
@@ -181,7 +183,7 @@ function createFakeApi(options: { context?: WindowContext; tree?: FileTreeNode[]
       message,
     },
     recovery: {
-      list: vi.fn(),
+      list: vi.fn(async () => []),
       load: vi.fn(),
       discard: vi.fn(),
       writeDraft: vi.fn(),

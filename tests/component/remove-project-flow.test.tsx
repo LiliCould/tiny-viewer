@@ -90,6 +90,7 @@ function createFakeApi(options: FakeOptions = {}) {
     app: {
       getInfo: vi.fn(async () => ({ name: 'tiny-viewer', version: '0.1.0', isDev: true })),
       openTarget: vi.fn(async () => ({ status: 'opened-current' as const })),
+      restoreDraft: vi.fn(async () => ({ status: 'restored' as const })),
       newWindow: vi.fn(async () => WELCOME_CONTEXT),
       confirmCloseWindow: vi.fn(async () => ({ closed: false })),
       confirmRemoveProject,
@@ -105,6 +106,7 @@ function createFakeApi(options: FakeOptions = {}) {
       onContextChanged: vi.fn(() => () => {}),
       onCloseRequest: vi.fn(() => () => {}),
       onFocusFile: vi.fn(() => () => {}),
+      onRestoreDraft: vi.fn(() => () => {}),
     },
     config: {
       get: vi.fn(async () => SETTINGS),
@@ -134,7 +136,7 @@ function createFakeApi(options: FakeOptions = {}) {
       message,
     },
     recovery: {
-      list: vi.fn(),
+      list: vi.fn(async () => []),
       load: vi.fn(),
       discard: vi.fn(),
       writeDraft: vi.fn(),

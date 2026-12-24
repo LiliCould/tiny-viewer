@@ -8,6 +8,7 @@ import {
   appGetInfoRequestSchema,
   appNewWindowRequestSchema,
   appOpenTargetRequestSchema,
+  appRestoreDraftRequestSchema,
   configGetRequestSchema,
   configUpdateRequestSchema,
   dialogMessageRequestSchema,
@@ -274,6 +275,14 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
     }
     const normalizedRequest = { ...request, target: resolved };
     return openService.handleOpenTargetRequest(normalizedRequest, sender.windowId);
+  });
+
+  handle(IPC.appRestoreDraft, appRestoreDraftRequestSchema, async (request, sender) => {
+    const draft = await services.recovery.load(request.draftId);
+    if (!draft) {
+      throw new AppError('RECOVERY_INVALID');
+    }
+    return openService.handleRestoreDraftRequest(draft, request, sender.windowId);
   });
 
   handle(IPC.appNewWindow, appNewWindowRequestSchema, async (request) => {

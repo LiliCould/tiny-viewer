@@ -14,6 +14,8 @@ import type {
   AppOnOpenRequestEvent,
   AppOpenTargetRequest,
   AppOpenTargetResponse,
+  AppRestoreDraftRequest,
+  AppRestoreDraftResponse,
   ConfigOnChangedEvent,
   DialogMessageRequest,
   DialogMessageResponse,
@@ -46,6 +48,7 @@ import type {
   WindowOnCloseRequestEvent,
   WindowOnContextChangedEvent,
   WindowOnFocusFileEvent,
+  WindowOnRestoreDraftEvent,
   WindowSyncDocumentsRequest,
   WindowSyncDocumentsResponse,
   WorkspaceAddProjectRequest,
@@ -155,6 +158,8 @@ const api: TinyViewerApi = {
     getInfo: () => invoke<AppInfo>(IPC.appGetInfo),
     openTarget: (request: AppOpenTargetRequest) =>
       invoke<AppOpenTargetResponse>(IPC.appOpenTarget, request),
+    restoreDraft: (request: AppRestoreDraftRequest) =>
+      invoke<AppRestoreDraftResponse>(IPC.appRestoreDraft, request),
     newWindow: (request?: AppNewWindowRequest) =>
       invoke<AppNewWindowResponse>(IPC.appNewWindow, request),
     confirmCloseWindow: (request: AppConfirmCloseWindowRequest) =>
@@ -180,6 +185,8 @@ const api: TinyViewerApi = {
       subscribe<WindowOnCloseRequestEvent>(IPC_EVENTS.windowOnCloseRequest, listener),
     onFocusFile: (listener) =>
       subscribe<WindowOnFocusFileEvent>(IPC_EVENTS.windowOnFocusFile, listener),
+    onRestoreDraft: (listener) =>
+      subscribe<WindowOnRestoreDraftEvent>(IPC_EVENTS.windowOnRestoreDraft, listener),
   },
   config: {
     get: () => invoke<Settings>(IPC.configGet),

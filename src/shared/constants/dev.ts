@@ -7,6 +7,13 @@
 /** Renderer dev server URL environment variable injected by electron-vite. */
 export const DEV_SERVER_URL_ENV = 'ELECTRON_RENDERER_URL';
 
+/**
+ * Development/test-only override for Electron `userData` (used by E2E to isolate
+ * recovery drafts, settings and project storage). Packaged builds ignore it unless
+ * the directory already exists.
+ */
+export const USER_DATA_DIR_ENV = 'TINY_VIEWER_USER_DATA_DIR';
+
 /** Local hosts accepted for the Vite dev server and HMR websocket. */
 export const VITE_DEV_SERVER_HOSTS = ['localhost', '127.0.0.1'] as const;
 

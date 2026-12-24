@@ -13,7 +13,12 @@ import {
   TextEncodingSchema,
   WindowContextSchema,
 } from './documents';
-import { RecoveryDraftSchema, RecoveryListItemSchema, RecoveryStateSchema } from './recovery';
+import {
+  RecoveryDraftSchema,
+  RecoveryIdSchema,
+  RecoveryListItemSchema,
+  RecoveryStateSchema,
+} from './recovery';
 
 const nonBlankString = z
   .string()
@@ -124,6 +129,16 @@ export const appOpenTargetResponseSchema = z.object({
   status: z.enum(['opened-current', 'opened-new-window', 'cancelled', 'prompted', 'rejected']),
 });
 export type AppOpenTargetResponse = z.infer<typeof appOpenTargetResponseSchema>;
+
+export const appRestoreDraftRequestSchema = z.object({
+  draftId: RecoveryIdSchema,
+  choice: OpenChoiceSchema.optional(),
+});
+export type AppRestoreDraftRequest = z.infer<typeof appRestoreDraftRequestSchema>;
+export const appRestoreDraftResponseSchema = z.object({
+  status: z.enum(['restored', 'focused-existing', 'prompted', 'cancelled']),
+});
+export type AppRestoreDraftResponse = z.infer<typeof appRestoreDraftResponseSchema>;
 
 export const appNewWindowRequestSchema = z.object({ untitled: z.boolean().optional() }).optional();
 export type AppNewWindowRequest = z.infer<typeof appNewWindowRequestSchema>;
@@ -390,6 +405,9 @@ export type WindowOnCloseRequestEvent = z.infer<typeof windowOnCloseRequestEvent
 export const windowOnFocusFileEventSchema = z.object({ filePath: nonBlankString });
 export type WindowOnFocusFileEvent = z.infer<typeof windowOnFocusFileEventSchema>;
 
+export const windowOnRestoreDraftEventSchema = z.object({ draftId: RecoveryIdSchema });
+export type WindowOnRestoreDraftEvent = z.infer<typeof windowOnRestoreDraftEventSchema>;
+
 /* -------------------------------------------------------------------------- */
 /* Registry maps                                                              */
 /* -------------------------------------------------------------------------- */
@@ -397,6 +415,10 @@ export type WindowOnFocusFileEvent = z.infer<typeof windowOnFocusFileEventSchema
 export const IPC_SCHEMAS = {
   appGetInfo: { request: appGetInfoRequestSchema, response: appGetInfoResponseSchema },
   appOpenTarget: { request: appOpenTargetRequestSchema, response: appOpenTargetResponseSchema },
+  appRestoreDraft: {
+    request: appRestoreDraftRequestSchema,
+    response: appRestoreDraftResponseSchema,
+  },
   appNewWindow: { request: appNewWindowRequestSchema, response: appNewWindowResponseSchema },
   appConfirmCloseWindow: {
     request: appConfirmCloseWindowRequestSchema,
@@ -488,4 +510,5 @@ export const IPC_EVENT_SCHEMAS = {
   windowOnContextChanged: windowOnContextChangedEventSchema,
   windowOnCloseRequest: windowOnCloseRequestEventSchema,
   windowOnFocusFile: windowOnFocusFileEventSchema,
+  windowOnRestoreDraft: windowOnRestoreDraftEventSchema,
 } as const;

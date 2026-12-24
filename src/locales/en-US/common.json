@@ -79,6 +79,27 @@
   "window": {
     "untitledName": "Untitled"
   },
+  "recovery": {
+    "dialogTitle": "Restore Drafts",
+    "dialogDescription": "Unsaved drafts from the previous session were found. Restore or discard them one by one; restored documents always start unsaved.",
+    "emptyTitle": "No Drafts to Restore",
+    "emptyDescription": "There are no unsaved documents to restore right now.",
+    "listLabel": "Recovery draft list",
+    "untitledPath": "Unsaved Document",
+    "untitledTitle": "Untitled Document",
+    "restore": "Restore",
+    "discard": "Discard",
+    "updatedAt": "Updated {{time}}",
+    "state": {
+      "unsaved": "Unsaved",
+      "normalDirty": "Original File Unchanged",
+      "conflict": "Disk Changed",
+      "missing": "Original File Deleted"
+    },
+    "discardConfirmTitle": "Discard Recovery Draft?",
+    "discardConfirmDescription": "The recovery draft for “{{title}}” will be permanently discarded. This cannot be undone.",
+    "confirmDiscard": "Discard Draft"
+  },
   "dialog": {
     "markdownFilter": "Markdown Files"
   },

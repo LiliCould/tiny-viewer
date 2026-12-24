@@ -80,6 +80,7 @@ function createFakeApi() {
     app: {
       getInfo,
       openTarget: vi.fn(),
+      restoreDraft: vi.fn(),
       newWindow: vi.fn(),
       confirmCloseWindow: vi.fn(),
       confirmRemoveProject: vi.fn(),
@@ -95,6 +96,7 @@ function createFakeApi() {
       onContextChanged,
       onCloseRequest: vi.fn(),
       onFocusFile: vi.fn(),
+      onRestoreDraft: vi.fn(),
     },
     config: {
       get: getConfig,

@@ -19,9 +19,12 @@ import {
   fileSaveRequestSchema,
   fileSaveResponseSchema,
   ipcResultSchema,
+  appRestoreDraftRequestSchema,
+  appRestoreDraftResponseSchema,
   recoveryWriteDraftRequestSchema,
   windowGetContextResponseSchema,
   windowOnContextChangedEventSchema,
+  windowOnRestoreDraftEventSchema,
 } from '../../src/shared/schemas/ipc';
 import { ProjectSchema, WindowContextSchema } from '../../src/shared/schemas/documents';
 import { SettingsSchema } from '../../src/shared/schemas/config';
@@ -48,6 +51,7 @@ describe('shared constants', () => {
       [
         'appGetInfo',
         'appOpenTarget',
+        'appRestoreDraft',
         'appNewWindow',
         'appConfirmCloseWindow',
         'appConfirmRemoveProject',
@@ -98,6 +102,7 @@ describe('shared constants', () => {
         'windowOnContextChanged',
         'windowOnCloseRequest',
         'windowOnFocusFile',
+        'windowOnRestoreDraft',
       ].sort(),
     );
 
@@ -357,6 +362,26 @@ describe('IPC schemas', () => {
     ).toBe(true);
     expect(fileSaveResponseSchema.safeParse({ status: 'missing' }).success).toBe(true);
     expect(fileSaveResponseSchema.safeParse({ status: 'overwritten' }).success).toBe(false);
+  });
+
+  it('validates restore-draft IPC requests, responses and window events', () => {
+    expect(appRestoreDraftRequestSchema.safeParse({ draftId: 'draft-1' }).success).toBe(true);
+    expect(
+      appRestoreDraftRequestSchema.safeParse({ draftId: 'draft-1', choice: 'current-window' })
+        .success,
+    ).toBe(true);
+    expect(appRestoreDraftRequestSchema.safeParse({ draftId: '../x' }).success).toBe(false);
+    expect(
+      appRestoreDraftRequestSchema.safeParse({ draftId: 'draft-1', choice: 'bogus' }).success,
+    ).toBe(false);
+
+    for (const status of ['restored', 'focused-existing', 'prompted', 'cancelled']) {
+      expect(appRestoreDraftResponseSchema.safeParse({ status }).success).toBe(true);
+    }
+    expect(appRestoreDraftResponseSchema.safeParse({ status: 'opened' }).success).toBe(false);
+
+    expect(windowOnRestoreDraftEventSchema.safeParse({ draftId: 'draft-1' }).success).toBe(true);
+    expect(windowOnRestoreDraftEventSchema.safeParse({ draftId: '' }).success).toBe(false);
   });
 
   it('validates recovery draft payloads', () => {

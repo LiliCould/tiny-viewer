@@ -3,7 +3,13 @@ import path from 'node:path';
 import { MARKDOWN_EXTENSION } from '../../shared/constants/app';
 import { IPC_EVENTS, type IpcEventChannel } from '../../shared/constants/ipc';
 import { AppError } from '../../shared/errors';
-import type { AppOpenTargetRequest, AppOpenTargetResponse } from '../../shared/schemas/ipc';
+import type {
+  AppOpenTargetRequest,
+  AppOpenTargetResponse,
+  AppRestoreDraftRequest,
+  AppRestoreDraftResponse,
+} from '../../shared/schemas/ipc';
+import type { RecoveryDraft } from '../../shared/schemas/recovery';
 import type { ConfigStore } from '../config/store';
 import { isPathInside, normalizePath, pathKey } from '../platform/path';
 import type { ProjectStore } from '../projects/store';
@@ -55,6 +61,11 @@ export interface OpenService {
     request: AppOpenTargetRequest,
     senderWindowId: string,
   ): Promise<AppOpenTargetResponse>;
+  handleRestoreDraftRequest(
+    draft: RecoveryDraft,
+    request: AppRestoreDraftRequest,
+    senderWindowId: string,
+  ): Promise<AppRestoreDraftResponse>;
 }
 
 /** 将文件路径映射为打开文件注册表使用的稳定标签标识。 */
@@ -349,6 +360,176 @@ export function createOpenService(deps: OpenServiceDeps): OpenService {
     }
   };
 
+  const findOpenWindowForFile = (
+    filePath: string,
+  ): { windowId: string; inTabs: boolean } | null => {
+    const tabOwner = registry.findByFile(filePath);
+    if (tabOwner) {
+      return { windowId: tabOwner.id, inTabs: true };
+    }
+    const claimed = openFiles.findByFile(filePath);
+    if (claimed) {
+      return { windowId: claimed.windowId, inTabs: false };
+    }
+    return null;
+  };
+
+  const focusExistingRestoreTarget = (
+    windowId: string,
+    filePath: string,
+    inTabs: boolean,
+  ): AppRestoreDraftResponse => {
+    ui.focusWindow(windowId);
+    if (inTabs) {
+      ui.updateContext(windowId, { filePath });
+      ui.sendToWindow(windowId, IPC_EVENTS.windowOnFocusFile, { filePath });
+    }
+    return { status: 'focused-existing' };
+  };
+
+  const dispatchRestoreEvent = (windowId: string, draftId: string): void => {
+    ui.sendToWindow(windowId, IPC_EVENTS.windowOnRestoreDraft, { draftId });
+  };
+
+  const createRestoredSingleFileWindow = (
+    draft: RecoveryDraft,
+    filePath: string | null,
+  ): AppRestoreDraftResponse => {
+    const folder = filePath === null ? null : parentFolder(filePath);
+    const created = ui.createWindow({
+      kind: 'single-file',
+      workspacePath: null,
+      filePath,
+      allowedRoots: folder === null ? [] : [folder],
+    });
+    if (filePath !== null) {
+      claimFile(created.windowId, filePath);
+    }
+    dispatchRestoreEvent(created.windowId, draft.id);
+    return { status: 'restored' };
+  };
+
+  const prepareRestoredSingleFileWindow = (
+    windowId: string,
+    draft: RecoveryDraft,
+    filePath: string | null,
+    replace: boolean,
+  ): AppRestoreDraftResponse => {
+    if (!registry.get(windowId)) {
+      throw new AppError('INVALID_PAYLOAD');
+    }
+    const folder = filePath === null ? null : parentFolder(filePath);
+    const patch: Partial<Omit<WindowContext, 'windowId'>> = {
+      kind: 'single-file',
+      workspacePath: null,
+      filePath,
+      allowedRoots: folder === null ? [] : [folder],
+    };
+    if (replace) {
+      openFiles.releaseWindow(windowId);
+    }
+    const updated = replace
+      ? ui.replaceContext(windowId, patch)
+      : ui.updateContext(windowId, patch);
+    if (filePath !== null) {
+      claimFile(windowId, filePath);
+    }
+    if (replace) {
+      ui.focusWindow(windowId);
+    }
+    dispatchRestoreEvent(updated.windowId, draft.id);
+    return { status: 'restored' };
+  };
+
+  const restoreIntoWorkspaceWindow = async (
+    draft: RecoveryDraft,
+    filePath: string | null,
+    forceNewWindow: boolean,
+  ): Promise<AppRestoreDraftResponse> => {
+    if (filePath === null) {
+      const focusedId = registry.focusedId;
+      const focused = focusedId === null ? undefined : registry.get(focusedId);
+      if (!forceNewWindow && focused && focused.kind === 'workspace') {
+        ui.focusWindow(focused.id);
+        dispatchRestoreEvent(focused.id, draft.id);
+        return { status: 'restored' };
+      }
+      const created = ui.createWindow({
+        kind: 'workspace',
+        workspacePath: null,
+        filePath: null,
+        allowedRoots: [],
+      });
+      dispatchRestoreEvent(created.windowId, draft.id);
+      return { status: 'restored' };
+    }
+
+    const folder = parentFolder(filePath);
+    if (!forceNewWindow) {
+      const bound = registry.findByWorkspace(folder);
+      if (bound) {
+        ui.focusWindow(bound.id);
+        claimFile(bound.id, filePath);
+        dispatchRestoreEvent(bound.id, draft.id);
+        return { status: 'restored' };
+      }
+    }
+    const created = ui.createWindow({
+      kind: 'workspace',
+      workspacePath: folder,
+      filePath: null,
+      allowedRoots: [folder],
+    });
+    claimFile(created.windowId, filePath);
+    await ensureProject(folder);
+    dispatchRestoreEvent(created.windowId, draft.id);
+    return { status: 'restored' };
+  };
+
+  const handleRestoreDraftRequest = async (
+    draft: RecoveryDraft,
+    request: AppRestoreDraftRequest,
+    senderWindowId: string,
+  ): Promise<AppRestoreDraftResponse> => {
+    const choice = request.choice;
+    if (choice === 'cancel') {
+      return { status: 'cancelled' };
+    }
+
+    const filePath = draft.filePath === null ? null : normalizePath(draft.filePath);
+    if (filePath !== null) {
+      const opened = findOpenWindowForFile(filePath);
+      if (opened) {
+        // 目标文件已打开：聚焦已有窗口/标签并保留草稿，避免产生第二个 EditorState。
+        return focusExistingRestoreTarget(opened.windowId, filePath, opened.inTabs);
+      }
+    }
+
+    if (config.get().pageMode === 'single-page') {
+      if (choice === 'new-window') {
+        return createRestoredSingleFileWindow(draft, filePath);
+      }
+      if (choice === 'current-window') {
+        return prepareRestoredSingleFileWindow(senderWindowId, draft, filePath, true);
+      }
+      const focusedId = registry.focusedId;
+      const focused = focusedId === null ? undefined : registry.get(focusedId);
+      if (!focused) {
+        return createRestoredSingleFileWindow(draft, filePath);
+      }
+      const focusedEmptySingleFile =
+        focused.kind === 'single-file' &&
+        focused.filePaths.length === 0 &&
+        focused.hasLocalDocuments !== true;
+      if (!focusedEmptySingleFile) {
+        return { status: 'prompted' };
+      }
+      return prepareRestoredSingleFileWindow(focused.id, draft, filePath, false);
+    }
+
+    return restoreIntoWorkspaceWindow(draft, filePath, choice === 'new-window');
+  };
+
   return {
     resolveOpenTarget: resolveTarget,
     async handleOpenRequest(target) {
@@ -360,5 +541,6 @@ export function createOpenService(deps: OpenServiceDeps): OpenService {
       }
       return processOpenRequest(request.target);
     },
+    handleRestoreDraftRequest,
   };
 }

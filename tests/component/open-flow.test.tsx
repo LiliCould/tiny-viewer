@@ -92,6 +92,7 @@ function createFakeApi(initialContext: WindowContext) {
   const api: OpenFlowApi = {
     app: {
       openTarget,
+      restoreDraft: vi.fn(async () => ({ status: 'restored' as const })),
       newWindow,
       logWrite,
       onOpenRequest: (listener) => {

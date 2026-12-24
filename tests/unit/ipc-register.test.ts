@@ -27,8 +27,11 @@ import {
   type IpcEventChannel,
 } from '../../src/shared/constants/ipc';
 import { LOG_WRITE_THROTTLE_MS } from '../../src/shared/constants/limits';
+import { RECOVERY_SCHEMA_VERSION } from '../../src/shared/constants/storage';
 import { AppError, type ErrorPayload } from '../../src/shared/errors';
 import type {
+  AppRestoreDraftRequest,
+  AppRestoreDraftResponse,
   DialogMessageRequest,
   DialogMessageResponse,
   DialogOpenFileRequest,
@@ -39,6 +42,7 @@ import type {
   DialogSaveFileResponse,
   WindowCloseResponse,
 } from '../../src/shared/schemas/ipc';
+import type { RecoveryDraft } from '../../src/shared/schemas/recovery';
 import type { Settings, WindowContext } from '../../src/shared/types';
 
 type Envelope<T> = { ok: true; data: T } | { ok: false; error: ErrorPayload };
@@ -279,6 +283,12 @@ class FakeBrowserWindow implements BrowserWindowLike {
   }
 }
 
+const restoreCalls: Array<{
+  draft: RecoveryDraft;
+  request: AppRestoreDraftRequest;
+  senderWindowId: string;
+}> = [];
+
 const openServiceStub: OpenService = {
   async resolveOpenTarget(rawPath: string) {
     return { kind: 'file', path: rawPath };
@@ -288,6 +298,14 @@ const openServiceStub: OpenService = {
   },
   async handleOpenTargetRequest() {
     return { status: 'opened-current' };
+  },
+  async handleRestoreDraftRequest(
+    draft,
+    request,
+    senderWindowId,
+  ): Promise<AppRestoreDraftResponse> {
+    restoreCalls.push({ draft, request, senderWindowId });
+    return { status: request.choice === 'cancel' ? 'cancelled' : 'restored' };
   },
 };
 
@@ -299,6 +317,7 @@ let backgroundFile: string;
 let openFile: string;
 
 beforeEach(async () => {
+  restoreCalls.length = 0;
   tempDir = await mkdtemp(path.join(os.tmpdir(), 'tiny-viewer-ipc-register-'));
   workspaceDir = path.join(tempDir, '工作 区');
   otherDir = path.join(tempDir, 'other');
@@ -1193,6 +1212,65 @@ describe('registerIpcHandlers', () => {
         },
         { timeout: 4000, interval: 25 },
       );
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('routes appRestoreDraft through schema validation and loaded draft lookup', async () => {
+    const harness = createHarness();
+    try {
+      harness.addWindow(
+        'win-1',
+        {
+          kind: 'workspace',
+          workspacePath: workspaceDir,
+          filePath: null,
+          allowedRoots: [workspaceDir],
+          filePaths: [],
+        },
+        911,
+      );
+      const draft: RecoveryDraft = {
+        schemaVersion: RECOVERY_SCHEMA_VERSION,
+        id: 'draft-1',
+        filePath: activeFile,
+        title: 'active.md',
+        text: '# draft',
+        encoding: 'utf8',
+        eol: 'lf',
+        baselineVersion: 'v1',
+        updatedAt: 1_000,
+      };
+      await harness.services.recovery.write(draft);
+
+      const restored = await harness.invoke(IPC.appRestoreDraft, 911, { draftId: 'draft-1' });
+      expect(expectOk(restored)).toEqual({ status: 'restored' });
+      expect(restoreCalls).toEqual([
+        { draft, request: { draftId: 'draft-1' }, senderWindowId: 'win-1' },
+      ]);
+
+      const withChoice = await harness.invoke(IPC.appRestoreDraft, 911, {
+        draftId: 'draft-1',
+        choice: 'cancel',
+      });
+      expect(expectOk(withChoice)).toEqual({ status: 'cancelled' });
+      expect(restoreCalls[1]).toEqual({
+        draft,
+        request: { draftId: 'draft-1', choice: 'cancel' },
+        senderWindowId: 'win-1',
+      });
+
+      const invalidId = await harness.invoke(IPC.appRestoreDraft, 911, { draftId: '../x' });
+      expect(expectError(invalidId)).toEqual({ code: 'INVALID_PAYLOAD' });
+      const invalidChoice = await harness.invoke(IPC.appRestoreDraft, 911, {
+        draftId: 'draft-1',
+        choice: 'bogus',
+      });
+      expect(expectError(invalidChoice)).toEqual({ code: 'INVALID_PAYLOAD' });
+      const missing = await harness.invoke(IPC.appRestoreDraft, 911, { draftId: 'missing-draft' });
+      expect(expectError(missing)).toEqual({ code: 'RECOVERY_INVALID' });
+      expect(restoreCalls).toHaveLength(2);
     } finally {
       harness.dispose();
     }
