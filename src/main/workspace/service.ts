@@ -20,7 +20,8 @@ export interface WorkspaceService {
 
 interface WatcherEntry {
   watcher: WorkspaceWatcher;
-  listeners: Set<() => void>;
+  /** 每次订阅以唯一 token 记录，同一函数多次订阅也各自独立计数。 */
+  listeners: Map<symbol, () => void>;
   active: boolean;
   closePromise: Promise<void> | null;
 }
@@ -82,19 +83,20 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps = {}): Workspa
     subscribe(rootPath, listener) {
       const normalized = normalizePath(rootPath);
       const key = pathKey(normalized);
+      const token = Symbol('workspace-subscription');
       let entry = entries.get(key);
       if (!entry) {
-        const listeners = new Set<() => void>();
-        listeners.add(listener);
+        const listeners = new Map<symbol, () => void>();
+        listeners.set(token, listener);
         const createdWatcher = watch(normalized, () => {
-          for (const currentListener of [...listeners]) {
+          for (const currentListener of [...listeners.values()]) {
             currentListener();
           }
         });
         entry = { watcher: createdWatcher, listeners, active: true, closePromise: null };
         entries.set(key, entry);
       } else {
-        entry.listeners.add(listener);
+        entry.listeners.set(token, listener);
       }
       const targetEntry = entry;
 
@@ -102,7 +104,7 @@ export function createWorkspaceService(deps: WorkspaceServiceDeps = {}): Workspa
         if (!targetEntry.active) {
           return;
         }
-        if (!targetEntry.listeners.delete(listener)) {
+        if (!targetEntry.listeners.delete(token)) {
           return;
         }
         if (targetEntry.listeners.size === 0) {

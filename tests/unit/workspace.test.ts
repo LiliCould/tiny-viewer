@@ -268,6 +268,30 @@ describe('createWorkspaceService', () => {
     expect(seen).toEqual(['first', 'second', 'second']);
   });
 
+  it('counts every subscription independently even when the same listener is subscribed twice', () => {
+    const fake = createFakeWatch();
+    const service = createWorkspaceService({ watch: fake.watch });
+    const root = normalizePath(tempDir);
+    const listener = vi.fn();
+
+    const unsubscribeFirst = service.subscribe(root, listener);
+    const unsubscribeSecond = service.subscribe(root, listener);
+
+    expect(fake.watch).toHaveBeenCalledTimes(1);
+    fake.instances[0]?.onChange();
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    unsubscribeFirst();
+    expect(fake.instances[0]?.close).not.toHaveBeenCalled();
+    fake.instances[0]?.onChange();
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    unsubscribeSecond();
+    expect(fake.instances[0]?.close).toHaveBeenCalledTimes(1);
+    fake.instances[0]?.onChange();
+    expect(listener).toHaveBeenCalledTimes(3);
+  });
+
   it('uses separate watchers for different workspaces', () => {
     const fake = createFakeWatch();
     const service = createWorkspaceService({ watch: fake.watch });
