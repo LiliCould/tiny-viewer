@@ -2,7 +2,88 @@
  * Shared public domain types. Types are inferred from the zod schemas so the
  * runtime contracts and compile-time types cannot drift apart.
  */
-export type { LanguageSetting, PageMode, Settings, SettingsPatch } from './schemas/config';
+import type { LanguageSetting, PageMode, Settings, SettingsPatch } from './schemas/config';
+import type {
+  DirNode,
+  Eol,
+  FileChangeEvent,
+  FileNode,
+  FileTreeNode,
+  OpenChoice,
+  OpenTarget,
+  Project,
+  ProjectWithExists,
+  TextEncoding,
+  WindowContext,
+  WindowKind,
+} from './schemas/documents';
+import type {
+  RecoveryDraft,
+  RecoveryId,
+  RecoveryListItem,
+  RecoveryState,
+} from './schemas/recovery';
+import type {
+  AppConfirmCloseWindowRequest,
+  AppConfirmCloseWindowResponse,
+  AppConfirmRemoveProjectRequest,
+  AppConfirmRemoveProjectResponse,
+  AppInfo,
+  AppOnMenuCommandEvent,
+  AppOnOpenRequestEvent,
+  AppOpenTargetRequest,
+  AppOpenTargetResponse,
+  ConfigOnChangedEvent,
+  DialogMessageRequest,
+  DialogMessageResponse,
+  DialogOpenFileRequest,
+  DialogOpenFileResponse,
+  DialogOpenFolderRequest,
+  DialogOpenFolderResponse,
+  DialogPickResult,
+  DialogSaveFileRequest,
+  DialogSaveFileResponse,
+  FileCheckVersionRequest,
+  FileCheckVersionResponse,
+  FileOnExternalChangeEvent,
+  FileReadRequest,
+  FileReadResponse,
+  FileSaveAsRequest,
+  FileSaveAsResponse,
+  FileSaveRequest,
+  FileSaveResponse,
+  LogWriteRequest,
+  LogWriteResponse,
+  RecoveryClearDraftResponse,
+  RecoveryDiscardRequest,
+  RecoveryDiscardResponse,
+  RecoveryListResponse,
+  RecoveryLoadRequest,
+  RecoveryLoadResponse,
+  RecoveryWriteDraftRequest,
+  RecoveryWriteDraftResponse,
+  SaveOutcome,
+  VersionCheck,
+  WindowCloseResponse,
+  WindowOnCloseRequestEvent,
+  WindowOnContextChangedEvent,
+  WindowOnFocusFileEvent,
+  WorkspaceAddProjectRequest,
+  WorkspaceAddProjectResponse,
+  WorkspaceGetTreeRequest,
+  WorkspaceGetTreeResponse,
+  WorkspaceListProjectsResponse,
+  WorkspaceOnChangedEvent,
+  WorkspaceOnRemoveRequestEvent,
+  WorkspaceRemoveProjectRequest,
+  WorkspaceRemoveProjectResponse,
+  WorkspaceSwitchRequest,
+  WorkspaceSwitchResponse,
+} from './schemas/ipc';
+import type { CommandId } from './constants/commands';
+import type { ErrorCode, ErrorMessageKey, ErrorParams, ErrorPayload } from './errors';
+
+export type { LanguageSetting, PageMode, Settings, SettingsPatch };
 
 export type {
   DirNode,
@@ -17,14 +98,93 @@ export type {
   TextEncoding,
   WindowContext,
   WindowKind,
-} from './schemas/documents';
+};
 
-export type {
-  RecoveryDraft,
-  RecoveryId,
-  RecoveryListItem,
-  RecoveryState,
-} from './schemas/recovery';
+export type { RecoveryDraft, RecoveryId, RecoveryListItem, RecoveryState };
 
-export type { ErrorCode, ErrorMessageKey, ErrorParams, ErrorPayload } from './errors';
-export type { CommandId } from './constants/commands';
+export type { ErrorCode, ErrorMessageKey, ErrorParams, ErrorPayload };
+export type { CommandId };
+
+export type { AppInfo, DialogPickResult, SaveOutcome, VersionCheck };
+
+/**
+ * Main-process window registry record.
+ * Workspace windows can be on the welcome page (`workspacePath === null`), and
+ * carry their open tab files in `filePaths`. Single-file windows never bind a
+ * workspace and hold at most one file.
+ */
+export interface WindowRecord {
+  id: string;
+  kind: WindowKind;
+  workspacePath: string | null;
+  filePaths: string[];
+  allowedRoots: string[];
+}
+
+type Unsubscribe = () => void;
+type EventListener<T> = (payload: T) => void;
+
+/**
+ * Narrow typed bridge exposed to the renderer as `window.tinyViewer`.
+ * Every invoke unwraps `{ ok: true, data } | { ok: false, error }` and rejects
+ * with an error carrying `ErrorPayload`; every subscription returns an
+ * unsubscribe function.
+ */
+export interface TinyViewerApi {
+  app: {
+    getInfo(): Promise<AppInfo>;
+    openTarget(request: AppOpenTargetRequest): Promise<AppOpenTargetResponse>;
+    confirmCloseWindow(
+      request: AppConfirmCloseWindowRequest,
+    ): Promise<AppConfirmCloseWindowResponse>;
+    confirmRemoveProject(
+      request: AppConfirmRemoveProjectRequest,
+    ): Promise<AppConfirmRemoveProjectResponse>;
+    logWrite(request: LogWriteRequest): Promise<LogWriteResponse>;
+    onOpenRequest(listener: EventListener<AppOnOpenRequestEvent>): Unsubscribe;
+    onMenuCommand(listener: EventListener<AppOnMenuCommandEvent>): Unsubscribe;
+  };
+  window: {
+    getContext(): Promise<WindowContext>;
+    close(): Promise<WindowCloseResponse>;
+    onContextChanged(listener: EventListener<WindowOnContextChangedEvent>): Unsubscribe;
+    onCloseRequest(listener: EventListener<WindowOnCloseRequestEvent>): Unsubscribe;
+    onFocusFile(listener: EventListener<WindowOnFocusFileEvent>): Unsubscribe;
+  };
+  config: {
+    get(): Promise<Settings>;
+    update(patch: SettingsPatch): Promise<Settings>;
+    onChanged(listener: EventListener<ConfigOnChangedEvent>): Unsubscribe;
+  };
+  workspace: {
+    listProjects(): Promise<WorkspaceListProjectsResponse>;
+    addProject(request: WorkspaceAddProjectRequest): Promise<WorkspaceAddProjectResponse>;
+    removeProject(request: WorkspaceRemoveProjectRequest): Promise<WorkspaceRemoveProjectResponse>;
+    switch(request: WorkspaceSwitchRequest): Promise<WorkspaceSwitchResponse>;
+    getTree(request: WorkspaceGetTreeRequest): Promise<WorkspaceGetTreeResponse>;
+    onChanged(listener: EventListener<WorkspaceOnChangedEvent>): Unsubscribe;
+    onRemoveRequest(listener: EventListener<WorkspaceOnRemoveRequestEvent>): Unsubscribe;
+  };
+  file: {
+    read(request: FileReadRequest): Promise<FileReadResponse>;
+    save(request: FileSaveRequest): Promise<FileSaveResponse>;
+    saveAs(request: FileSaveAsRequest): Promise<FileSaveAsResponse>;
+    checkVersion(request: FileCheckVersionRequest): Promise<FileCheckVersionResponse>;
+    onExternalChange(listener: EventListener<FileOnExternalChangeEvent>): Unsubscribe;
+  };
+  dialog: {
+    openFolder(request?: DialogOpenFolderRequest): Promise<DialogOpenFolderResponse>;
+    openFile(request?: DialogOpenFileRequest): Promise<DialogOpenFileResponse>;
+    saveFile(request?: DialogSaveFileRequest): Promise<DialogSaveFileResponse>;
+    message(request: DialogMessageRequest): Promise<DialogMessageResponse>;
+  };
+  recovery: {
+    list(): Promise<RecoveryListResponse>;
+    load(request: RecoveryLoadRequest): Promise<RecoveryLoadResponse>;
+    discard(request: RecoveryDiscardRequest): Promise<RecoveryDiscardResponse>;
+    writeDraft(request: RecoveryWriteDraftRequest): Promise<RecoveryWriteDraftResponse>;
+    clearDraft(id: string): Promise<RecoveryClearDraftResponse>;
+  };
+  /** Resolve the real path of a dropped file inside the sandboxed preload. */
+  getDroppedPath(file: File): string;
+}

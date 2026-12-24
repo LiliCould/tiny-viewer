@@ -1,0 +1,30 @@
+/**
+ * Pure error-code constants and payload types.
+ * Kept free of zod/Electron imports so the sandboxed preload bundle only needs
+ * the lightweight `electron` runtime module.
+ */
+export const ERROR_CODES = [
+  'UNSUPPORTED_ENCODING',
+  'FILE_NOT_FOUND',
+  'FILE_DELETED',
+  'FILE_CONFLICT',
+  'FILE_ALREADY_OPEN',
+  'INVALID_PATH',
+  'PATH_OUTSIDE_ALLOWED_ROOTS',
+  'PERMISSION_DENIED',
+  'SAVE_FAILED',
+  'READ_FAILED',
+  'INVALID_PAYLOAD',
+  'PROJECT_NOT_FOUND',
+  'WORKSPACE_OPEN_FAILED',
+  'RECOVERY_INVALID',
+  'UNKNOWN_ERROR',
+] as const;
+
+export type ErrorCode = (typeof ERROR_CODES)[number];
+export type ErrorParams = Record<string, string | number>;
+
+export interface ErrorPayload {
+  code: ErrorCode;
+  params?: ErrorParams;
+}

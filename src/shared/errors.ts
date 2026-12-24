@@ -1,25 +1,13 @@
 import { z } from 'zod';
+import {
+  ERROR_CODES,
+  type ErrorCode,
+  type ErrorParams,
+  type ErrorPayload,
+} from './constants/errors';
 
-/** Closed error-code union shared by main, preload and renderer. */
-export const ERROR_CODES = [
-  'UNSUPPORTED_ENCODING',
-  'FILE_NOT_FOUND',
-  'FILE_DELETED',
-  'FILE_CONFLICT',
-  'FILE_ALREADY_OPEN',
-  'INVALID_PATH',
-  'PATH_OUTSIDE_ALLOWED_ROOTS',
-  'PERMISSION_DENIED',
-  'SAVE_FAILED',
-  'READ_FAILED',
-  'INVALID_PAYLOAD',
-  'PROJECT_NOT_FOUND',
-  'WORKSPACE_OPEN_FAILED',
-  'RECOVERY_INVALID',
-  'UNKNOWN_ERROR',
-] as const;
-
-export type ErrorCode = (typeof ERROR_CODES)[number];
+export { ERROR_CODES };
+export type { ErrorCode, ErrorParams, ErrorPayload };
 
 export const ErrorCodeSchema = z.enum(ERROR_CODES);
 
@@ -30,10 +18,6 @@ export const ErrorPayloadSchema = z.object({
   params: z.record(z.string(), errorParamValueSchema).optional(),
 });
 
-export type ErrorPayload = z.infer<typeof ErrorPayloadSchema>;
-
-export type ErrorParams = Record<string, string | number>;
-
 /**
  * Static ErrorCode -> namespaced i18n key mapping.
  * Explicit entries keep every key statically discoverable (no dynamic key
@@ -43,8 +27,8 @@ export const ERROR_MESSAGE_KEYS = {
   UNSUPPORTED_ENCODING: 'errors:UNSUPPORTED_ENCODING',
   FILE_NOT_FOUND: 'errors:FILE_NOT_FOUND',
   FILE_DELETED: 'errors:FILE_DELETED',
-  FILE_CONFLICT: 'errors:FILE_CONFLICT',
   FILE_ALREADY_OPEN: 'errors:FILE_ALREADY_OPEN',
+  FILE_CONFLICT: 'errors:FILE_CONFLICT',
   INVALID_PATH: 'errors:INVALID_PATH',
   PATH_OUTSIDE_ALLOWED_ROOTS: 'errors:PATH_OUTSIDE_ALLOWED_ROOTS',
   PERMISSION_DENIED: 'errors:PERMISSION_DENIED',
