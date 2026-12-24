@@ -12,7 +12,10 @@
     "settings": "设置",
     "close": "关闭",
     "newWindow": "新建窗口",
-    "ok": "确定"
+    "ok": "确定",
+    "retry": "重试",
+    "unexpectedErrorTitle": "界面出现错误",
+    "unexpectedErrorDescription": "界面遇到意外错误，请重试。"
   },
   "menu": {
     "file": "文件",
@@ -36,5 +39,29 @@
   },
   "dialog": {
     "markdownFilter": "Markdown 文件"
+  },
+  "welcome": {
+    "title": "欢迎使用 tiny-viewer",
+    "openFolder": "打开文件夹",
+    "openFile": "打开文件",
+    "singlePageHint": "单页模式每次只打开一个 Markdown 文件，窗口内不显示项目列表。"
+  },
+  "projects": {
+    "title": "项目",
+    "remove": "移除项目",
+    "missing": "路径不存在",
+    "empty": "还没有打开过文件夹。打开一个文件夹开始使用。"
+  },
+  "settings": {
+    "title": "设置",
+    "description": "调整界面语言与默认页面模式。",
+    "languageLegend": "界面语言",
+    "languageSystem": "跟随系统",
+    "languageZhCn": "简体中文",
+    "languageEnUs": "English",
+    "pageModeLegend": "默认页面模式",
+    "pageModeMultiTab": "多标签",
+    "pageModeSinglePage": "单页",
+    "pageModeNote": "只影响之后启动、新窗口和新打开的目标"
   }
 }

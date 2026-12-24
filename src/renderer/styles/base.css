@@ -1,0 +1,73 @@
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    height: var(--tv-size-full);
+  }
+
+  body,
+  h1,
+  h2,
+  h3,
+  p,
+  ul,
+  fieldset,
+  legend {
+    margin: var(--tv-spacing-0);
+    padding: var(--tv-spacing-0);
+  }
+
+  ul {
+    list-style: none;
+  }
+
+  button,
+  input {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    padding: var(--tv-spacing-0);
+    border: none;
+    background: none;
+    cursor: pointer;
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--tv-color-bg);
+    color: var(--tv-color-text);
+    font-family: var(--tv-font-body);
+    font-size: var(--tv-font-size-md);
+    line-height: var(--tv-line-height-body);
+    text-rendering: optimizelegibility;
+  }
+
+  :focus-visible {
+    outline: var(--tv-focus-outline);
+    outline-offset: var(--tv-focus-ring-offset);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: var(--tv-duration-reduced);
+      animation-iteration-count: 1;
+      transition-duration: var(--tv-duration-reduced);
+      scroll-behavior: auto;
+    }
+  }
+}

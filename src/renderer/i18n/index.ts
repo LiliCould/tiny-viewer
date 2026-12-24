@@ -50,3 +50,6 @@ export function initRendererI18n(
   void instance.init(options);
   return instance;
 }
+
+/** 渲染进程共享的 i18n 实例；初始按系统语言解析，随后由 App 按设置同步。 */
+export const rendererI18n = initRendererI18n('system');

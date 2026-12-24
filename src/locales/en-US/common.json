@@ -12,7 +12,10 @@
     "settings": "Settings",
     "close": "Close",
     "newWindow": "New Window",
-    "ok": "OK"
+    "ok": "OK",
+    "retry": "Retry",
+    "unexpectedErrorTitle": "Something went wrong",
+    "unexpectedErrorDescription": "The interface ran into an unexpected error. Please try again."
   },
   "menu": {
     "file": "File",
@@ -36,5 +39,29 @@
   },
   "dialog": {
     "markdownFilter": "Markdown Files"
+  },
+  "welcome": {
+    "title": "Welcome to tiny-viewer",
+    "openFolder": "Open Folder",
+    "openFile": "Open File",
+    "singlePageHint": "Single-page mode opens one Markdown file at a time and does not show the project list."
+  },
+  "projects": {
+    "title": "Projects",
+    "remove": "Remove project",
+    "missing": "Path not found",
+    "empty": "No folders yet. Open a folder to get started."
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "Adjust the interface language and default page mode.",
+    "languageLegend": "Interface language",
+    "languageSystem": "Follow system",
+    "languageZhCn": "简体中文",
+    "languageEnUs": "English",
+    "pageModeLegend": "Default page mode",
+    "pageModeMultiTab": "Multi-tab",
+    "pageModeSinglePage": "Single-page",
+    "pageModeNote": "Only affects later launches, new windows, and newly opened targets"
   }
 }

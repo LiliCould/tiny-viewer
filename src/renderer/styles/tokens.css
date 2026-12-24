@@ -1,0 +1,119 @@
+@layer reset, tokens, base, components, document;
+
+@layer tokens {
+  :root {
+    color-scheme: light;
+
+    /* primitive：字体栈与字重 */
+    --tv-font-body:
+      system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+    --tv-font-mono: ui-monospace, 'Cascadia Mono', consolas, 'Courier New', monospace;
+    --tv-font-weight-regular: 400;
+    --tv-font-weight-medium: 500;
+    --tv-font-weight-semibold: 600;
+
+    /* primitive：字号与行高 */
+    --tv-font-size-xs: 0.75rem;
+    --tv-font-size-sm: 0.875rem;
+    --tv-font-size-md: 1rem;
+    --tv-font-size-lg: 1.25rem;
+    --tv-font-size-xl: 1.5rem;
+    --tv-font-size-2xl: 2rem;
+    --tv-line-height-tight: 1.25;
+    --tv-line-height-body: 1.6;
+
+    /* primitive：间距 */
+    --tv-spacing-0: 0;
+    --tv-spacing-1: 0.25rem;
+    --tv-spacing-2: 0.5rem;
+    --tv-spacing-3: 0.75rem;
+    --tv-spacing-4: 1rem;
+    --tv-spacing-5: 1.25rem;
+    --tv-spacing-6: 1.5rem;
+    --tv-spacing-8: 2rem;
+    --tv-spacing-10: 2.5rem;
+    --tv-spacing-12: 3rem;
+
+    /* primitive：尺寸 */
+    --tv-size-full: 100%;
+    --tv-size-icon-sm: 1rem;
+    --tv-size-icon-md: 1.25rem;
+    --tv-size-control-height: 2.25rem;
+    --tv-size-control-icon: 2rem;
+    --tv-size-remove-min-height: 2rem;
+    --tv-size-welcome-max-width: 44rem;
+    --tv-size-dialog-width: 32rem;
+    --tv-size-dialog-max-width: calc(100vw - var(--tv-spacing-8));
+    --tv-size-dialog-max-height: 80vh;
+    --tv-size-sidebar-width: 16rem;
+
+    /* primitive：圆角与边框 */
+    --tv-radius-sm: 0.25rem;
+    --tv-radius-md: 0.5rem;
+    --tv-border-width: 1px;
+    --tv-focus-ring-width: 2px;
+    --tv-focus-ring-offset: 2px;
+
+    /* primitive：颜色 */
+    --tv-color-white: #fff;
+    --tv-color-neutral-50: #f7f8fa;
+    --tv-color-neutral-100: #eef0f4;
+    --tv-color-neutral-200: #d9dde5;
+    --tv-color-neutral-600: #4b5563;
+    --tv-color-neutral-900: #1f2933;
+    --tv-color-blue-100: #dbeafe;
+    --tv-color-blue-600: #1d4ed8;
+    --tv-color-blue-700: #1e40af;
+    --tv-color-red-50: #fef2f2;
+    --tv-color-red-600: #b91c1c;
+    --tv-color-red-700: #991b1b;
+    --tv-color-amber-50: #fff7ed;
+    --tv-color-amber-700: #b45309;
+
+    /* semantic：背景、文本、边框与交互状态 */
+    --tv-color-bg: var(--tv-color-white);
+    --tv-color-surface: var(--tv-color-neutral-50);
+    --tv-color-border: var(--tv-color-neutral-200);
+    --tv-color-text: var(--tv-color-neutral-900);
+    --tv-color-text-muted: var(--tv-color-neutral-600);
+    --tv-color-accent: var(--tv-color-blue-600);
+    --tv-color-accent-hover: var(--tv-color-blue-700);
+    --tv-color-accent-subtle: var(--tv-color-blue-100);
+    --tv-color-accent-contrast: var(--tv-color-white);
+    --tv-color-danger: var(--tv-color-red-600);
+    --tv-color-danger-hover: var(--tv-color-red-700);
+    --tv-color-danger-subtle: var(--tv-color-red-50);
+    --tv-color-warning-subtle: var(--tv-color-amber-50);
+    --tv-color-warning-text: var(--tv-color-amber-700);
+    --tv-color-hover: var(--tv-color-neutral-100);
+    --tv-color-focus: var(--tv-color-blue-600);
+    --tv-color-overlay: rgb(31 41 51 / 45%);
+
+    /* semantic：阴影、动效与层级 */
+    --tv-shadow-dialog: 0 12px 32px rgb(31 41 51 / 18%);
+    --tv-duration-fast: 120ms;
+    --tv-duration-reduced: 0.01ms;
+    --tv-ease-standard: ease;
+    --tv-z-overlay: 1000;
+    --tv-z-dialog: 1001;
+
+    /* semantic：布局辅助 */
+    --tv-flex-fill: 1 1 0;
+    --tv-flex-fixed: 0 0 auto;
+    --tv-dialog-anchor: 50%;
+    --tv-dialog-translate: -50%;
+
+    /* component：边框与焦点 */
+    --tv-focus-outline: var(--tv-focus-ring-width) solid var(--tv-color-focus);
+    --tv-table-border: var(--tv-border-width) solid var(--tv-color-border);
+
+    /* component：图标与控件 */
+    --tv-icon-size-sm: var(--tv-size-icon-sm);
+    --tv-icon-size-md: var(--tv-size-icon-md);
+    --tv-sidebar-width: var(--tv-size-sidebar-width);
+    --tv-welcome-max-width: var(--tv-size-welcome-max-width);
+    --tv-dialog-width: var(--tv-size-dialog-width);
+    --tv-dialog-max-width: var(--tv-size-dialog-max-width);
+    --tv-dialog-max-height: var(--tv-size-dialog-max-height);
+  }
+}
