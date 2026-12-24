@@ -19,7 +19,7 @@ export const editorTheme = EditorView.theme({
     overflow: 'auto',
     fontFamily: 'var(--tv-font-mono)',
     fontSize: 'var(--tv-font-size-md)',
-    lineHeight: 'var(--tv-line-height-body)',
+    lineHeight: 'var(--tv-line-height-ui)',
   },
   '.cm-content': {
     padding: 'var(--tv-spacing-4)',
