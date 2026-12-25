@@ -66,6 +66,13 @@ export function SourceEditor({
     controller.activate(activeId);
   }, [controller, activeId, hasDocument]);
 
+  useEffect(() => {
+    if (activeId === null || !hasDocument) {
+      return;
+    }
+    controller.restoreScrollAnchor(activeId);
+  }, [controller, activeId, hasDocument, mode]);
+
   if (!hasActiveId) {
     return null;
   }

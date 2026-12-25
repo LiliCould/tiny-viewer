@@ -13,6 +13,7 @@ import { EditorController } from '../editor/EditorController';
 import { SourceEditor } from '../editor/SourceEditor';
 import { resolveImageSource } from '../markdown/images';
 import { ConflictBanner } from '../features/dialogs/ConflictBanner';
+import { ReaderView } from '../features/reader/ReaderView';
 import { DialogHost } from '../features/dialogs/DialogHost';
 import { MissingDialog } from '../features/dialogs/MissingDialog';
 import { useExternalChange } from '../features/dialogs/useExternalChange';
@@ -40,6 +41,7 @@ import { useRemoveProject } from '../features/workspace/useRemoveProject';
 import { useSwitchProject } from '../features/workspace/useSwitchProject';
 import { WorkspaceSidebar } from '../features/workspace/WorkspaceSidebar';
 import { useAppTheme } from '../hooks/useAppTheme';
+import { useDocumentText } from '../hooks/useDocumentText';
 import { useDocumentWidth } from '../hooks/useDocumentWidth';
 import { useRecoveryDraft } from '../hooks/useRecoveryDraft';
 import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
@@ -72,7 +74,7 @@ function AppContent() {
   const [aboutVersion, setAboutVersion] = useState<string | null>(null);
   const [missingDialogDocId, setMissingDialogDocId] = useState<string | null>(null);
   const pendingSavesRef = useRef(new Map<string, Promise<SaveDocumentResult>>());
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
   const ready = useStore(store, (state) => state.ready);
   const settings = useStore(store, (state) => state.settings);
   useAppTheme(settings?.theme);
@@ -83,6 +85,8 @@ function AppContent() {
   const docs = useStore(documentStore, (state) => state.docs);
   const tabOrder = useStore(documentStore, (state) => state.tabOrder);
   const activeId = useStore(documentStore, (state) => state.activeId);
+  const { text: activeText } = useDocumentText(controller, activeId);
+  const [activeAnchor, setActiveAnchor] = useState<string | null>(null);
   const tabs = useMemo(
     () => tabOrder.map((id) => docs[id]).filter((doc): doc is DocumentMeta => doc !== undefined),
     [docs, tabOrder],
@@ -434,8 +438,17 @@ function AppContent() {
         return;
       }
       controller.flushDocument(docId);
+      if (current.mode !== 'read' && mode === 'read') {
+        const line = controller.captureTopSourceLine(docId);
+        if (line !== null) {
+          controller.setScrollAnchor(docId, line);
+        }
+      }
       controller.setMode(docId, mode);
       documentStore.getState().updateDocument(docId, { mode });
+      if (mode !== 'read') {
+        setActiveAnchor(null);
+      }
     },
     [controller, documentStore],
   );
@@ -611,6 +624,7 @@ function AppContent() {
 
   const hasDocuments = tabs.length > 0 || activeId !== null;
   const activeDoc = activeId === null ? null : (docs[activeId] ?? null);
+  const isReadMode = activeDoc?.mode === 'read';
   const missingDialogDoc = missingDialogDocId === null ? null : (docs[missingDialogDocId] ?? null);
   const workspacePath = context.kind === 'workspace' ? context.workspacePath : null;
   const sidebar =
@@ -705,16 +719,31 @@ function AppContent() {
           />
         ) : null}
         {hasDocuments ? (
-          <SourceEditor
-            controller={controller}
-            activeId={activeId}
-            mode={activeDoc?.mode === 'source' ? 'source' : 'edit'}
-            onModeChange={(mode) => {
-              if (activeId !== null) {
-                handleSetMode(activeId, mode);
-              }
-            }}
-          />
+          isReadMode && activeDoc ? (
+            <ReaderView
+              text={activeText}
+              docFilePath={activeDoc.filePath}
+              imageFallbackText={t('reader.imageUnavailable')}
+              initialSourceLine={controller.getScrollAnchor(activeDoc.id)}
+              activeAnchor={activeAnchor}
+              onTopLineChange={(line) => {
+                controller.setScrollAnchor(activeDoc.id, line);
+              }}
+              onActiveAnchorChange={setActiveAnchor}
+              onLinkClick={() => undefined}
+            />
+          ) : (
+            <SourceEditor
+              controller={controller}
+              activeId={activeId}
+              mode={activeDoc?.mode === 'source' ? 'source' : 'edit'}
+              onModeChange={(mode) => {
+                if (activeId !== null) {
+                  handleSetMode(activeId, mode);
+                }
+              }}
+            />
+          )
         ) : (
           <WelcomePage
             mode={context.kind}

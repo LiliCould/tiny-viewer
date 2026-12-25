@@ -8,6 +8,7 @@ import {
 import { EditorView } from '@codemirror/view';
 import { DEFAULT_EDITOR_MODE, type EditorMode } from '../../shared/constants/editor';
 import type { ImageResolution } from '../markdown/images';
+import { sourceLineToCmLine } from '../markdown/scrollMapping';
 import { sourceEditorBaseExtensions } from './editorTheme';
 import {
   livePreviewExtension,
@@ -78,6 +79,8 @@ export class EditorController {
   private tableSession: TableSession | null = null;
   private readonly tableSessionListeners = new Set<(session: TableSession | null) => void>();
   private readonly tableFlushHandlers = new Map<string, Set<() => void>>();
+  private readonly scrollAnchors = new Map<string, number>();
+  private readonly pendingScrollRestore = new Set<string>();
 
   constructor(options: EditorControllerOptions = {}) {
     this.onDirty = options.onDirty;
@@ -157,6 +160,8 @@ export class EditorController {
 
   createDocument(docId: string, text: string, mode: EditorMode = DEFAULT_EDITOR_MODE): void {
     this.modes.set(docId, mode);
+    this.scrollAnchors.delete(docId);
+    this.pendingScrollRestore.delete(docId);
     const state = this.createState(docId, text, mode);
     this.states.set(docId, state);
     if (this.activeId === docId && this.view) {
@@ -204,6 +209,12 @@ export class EditorController {
     this.flushDocument(docId);
     if (this.tableSession?.docId === docId) {
       this.closeTableEditor();
+    }
+    const previousMode = this.modes.get(docId) ?? DEFAULT_EDITOR_MODE;
+    if (previousMode === 'read' && mode !== 'read') {
+      this.pendingScrollRestore.add(docId);
+    } else if (mode === 'read') {
+      this.pendingScrollRestore.delete(docId);
     }
     this.modes.set(docId, mode);
     if (this.activeId === docId && this.view !== null) {
@@ -365,6 +376,60 @@ export class EditorController {
     return true;
   }
 
+  captureTopSourceLine(docId: string): number | null {
+    if (this.activeId !== docId || this.view === null) {
+      return null;
+    }
+    const state = this.view.state;
+    const block = this.view.lineBlockAtHeight(this.view.scrollDOM.scrollTop);
+    return state.doc.lineAt(block.from).number - 1;
+  }
+
+  setScrollAnchor(docId: string, sourceLine: number): void {
+    this.scrollAnchors.set(docId, Math.max(0, Math.floor(sourceLine)));
+  }
+
+  getScrollAnchor(docId: string): number | null {
+    return this.scrollAnchors.get(docId) ?? null;
+  }
+
+  restoreScrollAnchor(docId: string): void {
+    if (!this.pendingScrollRestore.delete(docId)) {
+      return;
+    }
+    if (this.activeId !== docId || this.view === null) {
+      return;
+    }
+    const anchor = this.scrollAnchors.get(docId);
+    if (anchor === undefined) {
+      return;
+    }
+    const state = this.view.state;
+    const lineNumber = sourceLineToCmLine(anchor, state.doc.lines);
+    const pos = state.doc.line(Math.min(lineNumber, state.doc.lines)).from;
+    this.view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'start' }) });
+    this.states.set(docId, this.view.state);
+  }
+
+  gotoLine(docId: string, line: number): void {
+    this.requireState(docId);
+    if (this.activeId !== docId) {
+      this.activate(docId);
+    }
+    if (this.view === null) {
+      return;
+    }
+    const state = this.view.state;
+    const target = Math.min(Math.max(1, Math.floor(line)), state.doc.lines);
+    const pos = state.doc.line(target).from;
+    this.view.dispatch({
+      selection: { anchor: pos },
+      effects: EditorView.scrollIntoView(pos, { y: 'center' }),
+    });
+    this.states.set(docId, this.view.state);
+    this.view.focus();
+  }
+
   private notifyTableSession(session: TableSession | null): void {
     this.tableSession = session;
     this.onTableSessionChange?.(session);
@@ -412,6 +477,8 @@ export class EditorController {
     }
     this.states.delete(docId);
     this.modes.delete(docId);
+    this.scrollAnchors.delete(docId);
+    this.pendingScrollRestore.delete(docId);
     if (this.activeId !== docId) {
       return;
     }
