@@ -155,6 +155,21 @@
   "reader": {
     "imageUnavailable": "Image unavailable"
   },
+  "table": {
+    "toolbarLabel": "Table editing",
+    "addRow": "Add row",
+    "removeRow": "Remove last row",
+    "addColumn": "Add column",
+    "removeColumn": "Remove last column",
+    "align": "Column alignment",
+    "alignDefault": "Default",
+    "alignLeft": "Align left",
+    "alignCenter": "Center",
+    "alignRight": "Align right",
+    "editSource": "Edit source",
+    "headerRow": "Header",
+    "cellLabel": "Row {{row}}, column {{column}}"
+  },
   "drop": {
     "overlayHint": "Drop to open a file or workspace"
   },

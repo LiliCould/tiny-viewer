@@ -12,6 +12,7 @@ export interface RecoveryDraftApi {
 
 export interface RecoveryDraftController {
   getText(docId: string): string;
+  flushDocument?(docId: string): void;
 }
 
 export interface UseRecoveryDraftOptions {
@@ -49,6 +50,12 @@ export function useRecoveryDraft({
   const scheduledTextRef = useRef(new Map<string, string>());
   const discardedTextRef = useRef(new Map<string, string>());
   const dirtyIdsRef = useRef(new Set<string>());
+
+  const getDraftText = useCallback((docId: string): string => {
+    const controller = controllerRef.current;
+    controller.flushDocument?.(docId);
+    return controller.getText(docId);
+  }, []);
 
   const reportFailure = useCallback((message: string, detail?: string): void => {
     const logWrite = apiRef.current.app?.logWrite;
@@ -107,7 +114,7 @@ export function useRecoveryDraft({
       }
       let text: string;
       try {
-        text = controllerRef.current.getText(docId);
+        text = getDraftText(docId);
       } catch {
         return Promise.resolve();
       }
@@ -133,7 +140,7 @@ export function useRecoveryDraft({
         return Promise.resolve();
       }
     },
-    [buildDraft, reportFailure],
+    [buildDraft, getDraftText, reportFailure],
   );
 
   const scheduleDraft = useCallback(
@@ -169,7 +176,7 @@ export function useRecoveryDraft({
         dirtyIds.add(doc.id);
         let text: string;
         try {
-          text = controllerRef.current.getText(doc.id);
+          text = getDraftText(doc.id);
         } catch {
           continue;
         }
@@ -197,7 +204,7 @@ export function useRecoveryDraft({
         clearDraftQuietly(docId);
       }
     },
-    [cancelTimer, clearDraftQuietly, scheduleDraft],
+    [cancelTimer, clearDraftQuietly, getDraftText, scheduleDraft],
   );
 
   const flush = useCallback(async (): Promise<void> => {
@@ -208,7 +215,7 @@ export function useRecoveryDraft({
       }
       let text: string;
       try {
-        text = controllerRef.current.getText(doc.id);
+        text = getDraftText(doc.id);
       } catch {
         continue;
       }
@@ -221,7 +228,7 @@ export function useRecoveryDraft({
       writes.push(writeDraftFor(doc.id));
     }
     await Promise.all(writes);
-  }, [cancelTimer, writeDraftFor]);
+  }, [cancelTimer, getDraftText, writeDraftFor]);
 
   const discardDirty = useCallback((): void => {
     for (const doc of Object.values(docsRef.current)) {
@@ -233,14 +240,14 @@ export function useRecoveryDraft({
       scheduledTextRef.current.delete(doc.id);
       let text: string;
       try {
-        text = controllerRef.current.getText(doc.id);
+        text = getDraftText(doc.id);
       } catch {
         text = '';
       }
       discardedTextRef.current.set(doc.id, text);
       clearDraftQuietly(doc.id);
     }
-  }, [cancelTimer, clearDraftQuietly]);
+  }, [cancelTimer, clearDraftQuietly, getDraftText]);
 
   useEffect(() => {
     processDocs(docs);

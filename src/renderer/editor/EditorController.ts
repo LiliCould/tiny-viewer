@@ -14,7 +14,12 @@ import {
   refreshLivePreviewEffect,
   type LivePreviewOptions,
 } from './livePreview';
-import { tablePreviewExtension, type TableRange } from './livePreview/tablePreview';
+import {
+  setActiveTableEffect,
+  tablePreviewExtension,
+  type TableRange,
+} from './livePreview/tablePreview';
+import { parseTableBlock, serializeTableBlock, type TableModel } from './table/tableModel';
 import { editModeExtensions, sourceModeExtensions } from './markdownLanguage';
 
 /** 程序化替换时的内部标记：本次事务不触发 dirty 通知。 */
@@ -35,11 +40,19 @@ export interface EditorControllerOptions {
   onCursorLineChange?(docId: string, line: number): void;
   /** 即时渲染态点击表格时激活编辑会话。 */
   onTableActivate?(docId: string, range: TableRange): void;
+  /** 表格会话打开/更新/关闭时通知。 */
+  onTableSessionChange?(session: TableSession | null): void;
 }
 
 export interface ReplaceTextOptions {
   /** 为 true 时本次程序化替换不触发 dirty 回调。 */
   suppressDirty?: boolean;
+}
+
+export interface TableSession {
+  docId: string;
+  range: TableRange;
+  model: TableModel;
 }
 
 /**
@@ -61,6 +74,10 @@ export class EditorController {
   private readonly imageFallbackText: (() => string) | undefined;
   private readonly onCursorLineChange: ((docId: string, line: number) => void) | undefined;
   private readonly onTableActivate: ((docId: string, range: TableRange) => void) | undefined;
+  private readonly onTableSessionChange: ((session: TableSession | null) => void) | undefined;
+  private tableSession: TableSession | null = null;
+  private readonly tableSessionListeners = new Set<(session: TableSession | null) => void>();
+  private readonly tableFlushHandlers = new Map<string, Set<() => void>>();
 
   constructor(options: EditorControllerOptions = {}) {
     this.onDirty = options.onDirty;
@@ -70,6 +87,7 @@ export class EditorController {
     this.imageFallbackText = options.imageFallbackText;
     this.onCursorLineChange = options.onCursorLineChange;
     this.onTableActivate = options.onTableActivate;
+    this.onTableSessionChange = options.onTableSessionChange;
   }
 
   private livePreviewOptions(docId: string): LivePreviewOptions {
@@ -91,6 +109,7 @@ export class EditorController {
       livePreviewExtension(this.livePreviewOptions(docId)),
       tablePreviewExtension({
         onActivateTable: (range) => {
+          this.openTableEditor(range);
           if (this.activeId !== null) {
             this.onTableActivate?.(this.activeId, range);
           }
@@ -151,6 +170,10 @@ export class EditorController {
    */
   resetText(docId: string, text: string): void {
     this.requireState(docId);
+    this.flushDocument(docId);
+    if (this.tableSession?.docId === docId) {
+      this.closeTableEditor();
+    }
     const mode = this.getMode(docId);
     const state = this.createState(docId, text, mode);
     this.states.set(docId, state);
@@ -178,6 +201,10 @@ export class EditorController {
     if ((this.modes.get(docId) ?? DEFAULT_EDITOR_MODE) === mode) {
       return;
     }
+    this.flushDocument(docId);
+    if (this.tableSession?.docId === docId) {
+      this.closeTableEditor();
+    }
     this.modes.set(docId, mode);
     if (this.activeId === docId && this.view !== null) {
       const transaction = this.view.state.update({
@@ -200,6 +227,150 @@ export class EditorController {
     }
     this.view.dispatch({ effects: refreshLivePreviewEffect.of(null) });
     this.states.set(docId, this.view.state);
+  }
+
+  openTableEditor(range: TableRange): void {
+    if (this.activeId === null || this.view === null) {
+      return;
+    }
+    const docId = this.activeId;
+    if (
+      this.tableSession !== null &&
+      (this.tableSession.docId !== docId ||
+        this.tableSession.range.from !== range.from ||
+        this.tableSession.range.to !== range.to)
+    ) {
+      this.flushDocument(this.tableSession.docId);
+      this.closeTableEditor();
+    }
+    const model = parseTableBlock(this.view.state.doc.sliceString(range.from, range.to));
+    if (model === null) {
+      return;
+    }
+    const session: TableSession = {
+      docId,
+      range: { from: range.from, to: range.to },
+      model,
+    };
+    this.tableSession = session;
+    this.view.dispatch({ effects: setActiveTableEffect.of({ ...range }) });
+    this.states.set(docId, this.view.state);
+    this.notifyTableSession(session);
+  }
+
+  getTableSession(): TableSession | null {
+    return this.tableSession;
+  }
+
+  subscribeTableSession(listener: (session: TableSession | null) => void): () => void {
+    this.tableSessionListeners.add(listener);
+    return () => {
+      this.tableSessionListeners.delete(listener);
+    };
+  }
+
+  updateTableSessionModel(model: TableModel): void {
+    const session = this.tableSession;
+    if (session === null || this.view === null || this.activeId !== session.docId) {
+      return;
+    }
+    const text = serializeTableBlock(model);
+    const current = this.view.state.doc.sliceString(session.range.from, session.range.to);
+    if (current === text) {
+      this.notifyTableSession({ ...session, model });
+      return;
+    }
+    const nextRange = { from: session.range.from, to: session.range.from + text.length };
+    this.view.dispatch({
+      changes: { from: session.range.from, to: session.range.to, insert: text },
+      userEvent: 'input.table',
+      effects: setActiveTableEffect.of(nextRange),
+    });
+    this.states.set(session.docId, this.view.state);
+    this.notifyTableSession({ docId: session.docId, range: nextRange, model });
+  }
+
+  closeTableEditor(): void {
+    const session = this.tableSession;
+    if (session === null) {
+      return;
+    }
+    this.tableSession = null;
+    if (this.activeId === session.docId && this.view !== null) {
+      this.view.dispatch({ effects: setActiveTableEffect.of(null) });
+      this.states.set(session.docId, this.view.state);
+    }
+    this.notifyTableSession(null);
+  }
+
+  registerTableFlush(docId: string, handler: () => void): () => void {
+    let handlers = this.tableFlushHandlers.get(docId);
+    if (!handlers) {
+      handlers = new Set();
+      this.tableFlushHandlers.set(docId, handlers);
+    }
+    handlers.add(handler);
+    return () => {
+      const current = this.tableFlushHandlers.get(docId);
+      if (!current) {
+        return;
+      }
+      current.delete(handler);
+      if (current.size === 0) {
+        this.tableFlushHandlers.delete(docId);
+      }
+    };
+  }
+
+  flushDocument(docId: string): void {
+    const handlers = this.tableFlushHandlers.get(docId);
+    if (!handlers) {
+      return;
+    }
+    for (const handler of [...handlers]) {
+      handler();
+    }
+  }
+
+  flushAll(): void {
+    for (const docId of [...this.tableFlushHandlers.keys()]) {
+      this.flushDocument(docId);
+    }
+  }
+
+  formatActiveTableAndFocusSource(): boolean {
+    const session = this.tableSession;
+    if (session === null || this.view === null || this.activeId !== session.docId) {
+      return false;
+    }
+    this.flushDocument(session.docId);
+    const text = serializeTableBlock(session.model);
+    const current = this.view.state.doc.sliceString(session.range.from, session.range.to);
+    if (current !== text) {
+      this.view.dispatch({
+        changes: { from: session.range.from, to: session.range.to, insert: text },
+        userEvent: 'input.table',
+      });
+      this.states.set(session.docId, this.view.state);
+    }
+    const start = session.range.from;
+    this.closeTableEditor();
+    const line = this.view.state.doc.lineAt(Math.min(start, this.view.state.doc.length));
+    this.view.dispatch({
+      selection: { anchor: line.from },
+      effects: EditorView.scrollIntoView(line.from, { y: 'start' }),
+    });
+    this.states.set(session.docId, this.view.state);
+    this.view.focus();
+    return true;
+  }
+
+  private notifyTableSession(session: TableSession | null): void {
+    this.tableSession = session;
+    this.onTableSessionChange?.(session);
+    for (const listener of [...this.tableSessionListeners]) {
+      listener(session);
+    }
   }
 
   subscribeDocumentChanges(listener: (docId: string) => void): () => void {
@@ -235,6 +406,10 @@ export class EditorController {
   }
 
   destroyDocument(docId: string): void {
+    this.flushDocument(docId);
+    if (this.tableSession?.docId === docId) {
+      this.closeTableEditor();
+    }
     this.states.delete(docId);
     this.modes.delete(docId);
     if (this.activeId !== docId) {
@@ -274,6 +449,12 @@ export class EditorController {
     // 重复激活当前标签时不重建视图状态，避免用旧 Map 快照覆盖最新选区。
     if (this.activeId === docId) {
       return;
+    }
+    if (this.activeId !== null) {
+      this.flushDocument(this.activeId);
+      if (this.tableSession?.docId === this.activeId) {
+        this.closeTableEditor();
+      }
     }
     if (this.view === null) {
       this.activeId = docId;

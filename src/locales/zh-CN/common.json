@@ -155,6 +155,21 @@
   "reader": {
     "imageUnavailable": "图片无法显示"
   },
+  "table": {
+    "toolbarLabel": "表格编辑",
+    "addRow": "添加行",
+    "removeRow": "删除最后一行",
+    "addColumn": "添加列",
+    "removeColumn": "删除最后一列",
+    "align": "列对齐",
+    "alignDefault": "默认",
+    "alignLeft": "左对齐",
+    "alignCenter": "居中",
+    "alignRight": "右对齐",
+    "editSource": "编辑源码",
+    "headerRow": "表头",
+    "cellLabel": "第 {{row}} 行第 {{column}} 列"
+  },
   "drop": {
     "overlayHint": "松开以打开文件或工作区"
   },

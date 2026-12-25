@@ -1,0 +1,94 @@
+@layer components {
+  .overlay {
+    position: absolute;
+    top: var(--tv-table-overlay-top, 0);
+    left: var(--tv-table-overlay-left, 0);
+    z-index: var(--tv-z-overlay);
+    display: flex;
+    flex-direction: column;
+    gap: var(--tv-spacing-2);
+    max-width: var(--tv-size-full);
+    padding: var(--tv-spacing-3);
+    border: var(--tv-border-width) solid var(--tv-color-border-strong);
+    border-radius: var(--tv-radius-md);
+    background-color: var(--tv-color-surface);
+    box-shadow: var(--tv-shadow-dialog);
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tv-spacing-1);
+  }
+
+  .toolbar-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tv-size-control-small);
+    height: var(--tv-size-control-small);
+    padding: var(--tv-spacing-0);
+    border-radius: var(--tv-radius-button);
+    background-color: transparent;
+    color: var(--tv-color-text-secondary);
+  }
+
+  .toolbar-button:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+
+  .toolbar-button:hover:not(:disabled) {
+    background-color: var(--tv-color-hover);
+    color: var(--tv-color-text);
+  }
+
+  .icon {
+    width: var(--tv-icon-size-sm);
+    height: var(--tv-icon-size-sm);
+  }
+
+  .align-select {
+    height: var(--tv-size-control-small);
+    padding: var(--tv-spacing-0) var(--tv-spacing-2);
+    border: var(--tv-border-width) solid var(--tv-color-border);
+    border-radius: var(--tv-radius-button);
+    background-color: var(--tv-color-bg);
+    color: var(--tv-color-text);
+    font-size: var(--tv-font-size-sm);
+  }
+
+  .table-wrap {
+    overflow: auto;
+  }
+
+  .table {
+    width: var(--tv-size-full);
+    border-collapse: collapse;
+    font-size: var(--tv-font-size-md);
+  }
+
+  .table th,
+  .table td {
+    padding: var(--tv-spacing-1);
+    border: var(--tv-table-border);
+  }
+
+  .cell-input {
+    width: var(--tv-size-full);
+    min-width: var(--tv-spacing-12);
+    padding: var(--tv-spacing-1) var(--tv-spacing-2);
+    border: var(--tv-border-width) solid transparent;
+    border-radius: var(--tv-radius-sm);
+    background-color: transparent;
+    color: var(--tv-color-text);
+    font: inherit;
+  }
+
+  .cell-input:focus {
+    border-color: var(--tv-color-accent);
+    background-color: var(--tv-color-bg);
+    outline: none;
+  }
+}

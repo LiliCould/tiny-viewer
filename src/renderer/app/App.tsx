@@ -385,6 +385,7 @@ function AppContent() {
   const handleRequestCloseTab = useCallback(
     async (id: string): Promise<void> => {
       store.getState().setError(null);
+      controller.flushDocument(id);
       const result = await guard([id]);
       if (result !== 'proceed') {
         return;
@@ -392,7 +393,7 @@ function AppContent() {
       closeDocumentInWindow(id, actionDeps);
       await syncWindowDocuments(actionDeps).catch(reportError);
     },
-    [actionDeps, guard, reportError, store],
+    [actionDeps, controller, guard, reportError, store],
   );
 
   const handleSettingsUpdate = useCallback(
@@ -417,9 +418,13 @@ function AppContent() {
 
   const handleSelectTab = useCallback(
     (id: string): void => {
+      const current = documentStore.getState().activeId;
+      if (current !== null) {
+        controller.flushDocument(current);
+      }
       documentStore.getState().activate(id);
     },
-    [documentStore],
+    [controller, documentStore],
   );
 
   const handleSetMode = useCallback(
@@ -428,6 +433,7 @@ function AppContent() {
       if (!current || current.mode === mode) {
         return;
       }
+      controller.flushDocument(docId);
       controller.setMode(docId, mode);
       documentStore.getState().updateDocument(docId, { mode });
     },
