@@ -6,6 +6,7 @@ import {
   Menu,
   nativeTheme,
   protocol,
+  screen,
   shell,
   type OpenDialogOptions,
   type SaveDialogOptions,
@@ -16,6 +17,7 @@ import { APP_NAME, MARKDOWN_EXTENSION } from '../shared/constants/app';
 import { IPC_EVENTS, type IpcEventChannel } from '../shared/constants/ipc';
 import { ASSET_PROTOCOL } from '../shared/constants/markdown';
 import { STORAGE_FILE_NAMES } from '../shared/constants/storage';
+import { WINDOW_DEFAULT_SIZE, WINDOW_STATE_SAVE_DEBOUNCE_MS } from '../shared/constants/window';
 import { AppError, ERROR_MESSAGE_KEYS } from '../shared/errors';
 import type {
   AppInfo,
@@ -31,7 +33,7 @@ import type {
   ThemeExportCssRequest,
   ThemeExportCssResponse,
 } from '../shared/schemas/ipc';
-import type { OpenTarget, Settings, WindowContext } from '../shared/types';
+import type { OpenTarget, Settings, WindowContext, WindowKind } from '../shared/types';
 import { createAppServices, type AppServices } from './app-services';
 import type { KeyValueStore } from './config/store';
 import { atomicWriteFile } from './files/atomic-write';
@@ -54,6 +56,7 @@ import {
 import { normalizePath } from './platform/path';
 import { loadAsset } from './protocol/asset';
 import { applyNativeTheme } from './theme/native';
+import { clampWindowBounds, createWindowStateStore } from './window/state';
 import { resolveUserDataDir } from './user-data';
 import { resolveAppIconPath } from './window/icon';
 import {
@@ -206,6 +209,14 @@ async function bootstrap(): Promise<void> {
     configStore: createElectronStoreAdapter(STORAGE_FILE_NAMES.settings),
     projectStore: createElectronStoreAdapter(STORAGE_FILE_NAMES.projects),
   });
+  const windowStateStore = createWindowStateStore(
+    createElectronStoreAdapter(STORAGE_FILE_NAMES.windowState),
+    {
+      onError: (error) => {
+        services.logger.warn('Failed to read window state', error);
+      },
+    },
+  );
   applyNativeTheme(nativeTheme, services.config.get().theme);
 
   protocol.handle(ASSET_PROTOCOL, async (request) => {
@@ -260,6 +271,19 @@ async function bootstrap(): Promise<void> {
       return owner.loadURL(url);
     },
     isPackaged: app.isPackaged,
+    resolveInitialWindowState: (kind: WindowKind) => {
+      const workAreas = screen.getAllDisplays().map((display) => display.workArea);
+      const primary = screen.getPrimaryDisplay().workArea;
+      const stored = windowStateStore.load(kind);
+      const fallback = {
+        x: Math.round(primary.x + Math.max(0, (primary.width - WINDOW_DEFAULT_SIZE.width) / 2)),
+        y: Math.round(primary.y + Math.max(0, (primary.height - WINDOW_DEFAULT_SIZE.height) / 2)),
+        width: WINDOW_DEFAULT_SIZE.width,
+        height: WINDOW_DEFAULT_SIZE.height,
+      };
+      const bounds = clampWindowBounds(stored ?? fallback, workAreas);
+      return { bounds, maximized: stored?.maximized ?? false };
+    },
     onClosed: (windowId: string): void => {
       browserWindows.delete(windowId);
       unbindIpcSender(windowId);
@@ -329,6 +353,53 @@ async function bootstrap(): Promise<void> {
       browserWindows.set(created.windowId, browserWindow);
       bindIpcSender(created.windowId, browserWindow.webContents.id);
       attachCloseHandler(created.windowId, browserWindow);
+
+      const windowKind = context.kind;
+      let windowStateTimer: ReturnType<typeof setTimeout> | null = null;
+      const persistWindowState = (): void => {
+        if (browserWindow.isDestroyed()) {
+          return;
+        }
+        const maximized = browserWindow.isMaximized();
+        const rect = maximized ? browserWindow.getNormalBounds() : browserWindow.getBounds();
+        windowStateStore.save(windowKind, {
+          x: Math.round(rect.x),
+          y: Math.round(rect.y),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          maximized,
+        });
+      };
+      const scheduleWindowStateSave = (): void => {
+        if (windowStateTimer !== null) {
+          clearTimeout(windowStateTimer);
+        }
+        windowStateTimer = setTimeout(() => {
+          windowStateTimer = null;
+          if (!browserWindow.isDestroyed() && !browserWindow.isMinimized()) {
+            persistWindowState();
+          }
+        }, WINDOW_STATE_SAVE_DEBOUNCE_MS);
+      };
+      browserWindow.on('resize', scheduleWindowStateSave);
+      browserWindow.on('move', scheduleWindowStateSave);
+      browserWindow.on('maximize', scheduleWindowStateSave);
+      browserWindow.on('unmaximize', scheduleWindowStateSave);
+      browserWindow.on('close', () => {
+        if (windowStateTimer !== null) {
+          clearTimeout(windowStateTimer);
+          windowStateTimer = null;
+        }
+        if (!browserWindow.isDestroyed()) {
+          persistWindowState();
+        }
+      });
+      browserWindow.on('closed', () => {
+        if (windowStateTimer !== null) {
+          clearTimeout(windowStateTimer);
+          windowStateTimer = null;
+        }
+      });
       // 窗口以 show:false 创建以避免白屏，首帧就绪后显示；加载完成兜底确保窗口不会永久隐藏。
       browserWindow.once('ready-to-show', () => {
         if (!browserWindow.isDestroyed()) {

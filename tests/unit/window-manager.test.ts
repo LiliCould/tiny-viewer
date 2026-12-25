@@ -65,6 +65,7 @@ class FakeWindow implements BrowserWindowLike {
   readonly webContents = new FakeWebContents();
   readonly focus = vi.fn();
   readonly restore = vi.fn();
+  readonly maximize = vi.fn();
   readonly close = vi.fn(() => {
     this.emitClosed();
   });
@@ -104,6 +105,10 @@ interface HarnessOptions {
   isDev?: boolean;
   isPackaged?: boolean;
   appIconPath?: string;
+  resolveInitialWindowState?: (kind: 'workspace' | 'single-file') => {
+    bounds: { x: number; y: number; width: number; height: number };
+    maximized: boolean;
+  };
 }
 
 function createHarnessWith(options: HarnessOptions = {}) {
@@ -128,6 +133,9 @@ function createHarnessWith(options: HarnessOptions = {}) {
     ...(options.isDev === undefined ? {} : { isDev: options.isDev }),
     ...(options.isPackaged === undefined ? {} : { isPackaged: options.isPackaged }),
     ...(options.appIconPath === undefined ? {} : { appIconPath: options.appIconPath }),
+    ...(options.resolveInitialWindowState === undefined
+      ? {}
+      : { resolveInitialWindowState: options.resolveInitialWindowState }),
   });
   const entryUrl = options.entryUrl ?? builtEntryUrl;
   return { manager, registry, createdWindows, loadUrl, createWindow, onWindowClosed, entryUrl };
@@ -152,6 +160,28 @@ describe('createWindowManager', () => {
     expect(harness.createWindow).toHaveBeenCalledWith(
       expect.objectContaining({ icon: 'C:\\app\\build\\icon.png' }),
     );
+  });
+
+  it('applies clamped initial bounds/min size and maximizes restored windows', () => {
+    const resolveInitialWindowState = vi.fn(() => ({
+      bounds: { x: 30, y: 40, width: 1120, height: 720 },
+      maximized: true,
+    }));
+    const harness = createHarnessWith({ resolveInitialWindowState });
+    harness.manager.create(workspaceContext);
+
+    expect(resolveInitialWindowState).toHaveBeenCalledWith('workspace');
+    expect(harness.createWindow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        x: 30,
+        y: 40,
+        width: 1120,
+        height: 720,
+        minWidth: 720,
+        minHeight: 480,
+      }),
+    );
+    expect(harness.createdWindows[0]?.maximize).toHaveBeenCalledTimes(1);
   });
 
   it('creates a window, registers its record, loads the entry URL and returns context', async () => {

@@ -5,8 +5,10 @@ import type { BrowserWindowConstructorOptions } from 'electron';
 import { DEV_SERVER_URL_ENV, VITE_DEV_SERVER_ORIGINS } from '../../shared/constants/dev';
 import { IPC_EVENTS, type IpcEventChannel } from '../../shared/constants/ipc';
 import { AppError } from '../../shared/errors';
-import type { WindowContext, WindowRecord } from '../../shared/types';
+import { WINDOW_MIN_SIZE } from '../../shared/constants/window';
+import type { WindowContext, WindowKind, WindowRecord } from '../../shared/types';
 import { pathKey } from '../platform/path';
+import type { Rect } from './state';
 import { installContentSecurityPolicy, type CspSessionLike } from './csp';
 import { buildBrowserWindowOptions } from './options';
 import type { WindowRegistry } from './registry';
@@ -30,6 +32,7 @@ export interface BrowserWindowLike {
   close?(): void;
   focus?(): void;
   restore?(): void;
+  maximize?(): void;
   isMinimized?(): boolean;
 }
 
@@ -53,6 +56,8 @@ export interface WindowManagerDeps {
   onWindowClosed?: (windowId: string) => void;
   /** Alias for onWindowClosed. */
   onClosed?: (windowId: string) => void;
+  /** 按窗口类型解析已钳制的初始位置/尺寸与最大化状态。 */
+  resolveInitialWindowState?(kind: WindowKind): { bounds: Rect; maximized: boolean } | undefined;
 }
 
 export interface WindowManager {
@@ -319,12 +324,19 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
       const added = registry.add(record);
 
       let window: BrowserWindowLike;
+      const initialState = deps.resolveInitialWindowState?.(context.kind);
       try {
-        const options = buildBrowserWindowOptions(entry.url, deps.preloadPath, deps.appIconPath);
+        const options = buildBrowserWindowOptions(entry.url, deps.preloadPath, deps.appIconPath, {
+          ...(initialState === undefined ? {} : { bounds: initialState.bounds }),
+          minSize: WINDOW_MIN_SIZE,
+        });
         window = deps.createWindow(options);
       } catch (error) {
         registry.remove(id);
         throw error;
+      }
+      if (initialState?.maximized === true) {
+        window.maximize?.();
       }
 
       windows.set(id, window);
