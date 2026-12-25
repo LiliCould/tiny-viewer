@@ -5,6 +5,7 @@ import {
   ipcMain,
   Menu,
   nativeTheme,
+  protocol,
   shell,
   type OpenDialogOptions,
   type SaveDialogOptions,
@@ -13,6 +14,7 @@ import Store from 'electron-store';
 import path from 'node:path';
 import { APP_NAME, MARKDOWN_EXTENSION } from '../shared/constants/app';
 import { IPC_EVENTS, type IpcEventChannel } from '../shared/constants/ipc';
+import { ASSET_PROTOCOL } from '../shared/constants/markdown';
 import { STORAGE_FILE_NAMES } from '../shared/constants/storage';
 import { AppError, ERROR_MESSAGE_KEYS } from '../shared/errors';
 import type {
@@ -50,6 +52,7 @@ import {
   type OpenUiPort,
 } from './open/service';
 import { normalizePath } from './platform/path';
+import { loadAsset } from './protocol/asset';
 import { applyNativeTheme } from './theme/native';
 import { resolveUserDataDir } from './user-data';
 import { resolveAppIconPath } from './window/icon';
@@ -69,6 +72,14 @@ interface ActiveRuntime {
 
 const pendingOpenPaths: string[] = [];
 let activeRuntime: ActiveRuntime | null = null;
+
+// 自定义资源协议必须在 app ready 之前注册特权。
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: ASSET_PROTOCOL,
+    privileges: { standard: true, secure: true, stream: true },
+  },
+]);
 
 function createElectronStoreAdapter(name: string): KeyValueStore {
   const store = new Store({ name });
@@ -196,6 +207,19 @@ async function bootstrap(): Promise<void> {
     projectStore: createElectronStoreAdapter(STORAGE_FILE_NAMES.projects),
   });
   applyNativeTheme(nativeTheme, services.config.get().theme);
+
+  protocol.handle(ASSET_PROTOCOL, async (request) => {
+    const asset = await loadAsset(request.url, services.windows.allAllowedRoots());
+    if (!asset) {
+      return new Response(null, { status: 404 });
+    }
+    return new Response(asset.body as unknown as BodyInit, {
+      headers: {
+        'content-type': asset.mimeType,
+        'cache-control': 'no-cache',
+      },
+    });
+  });
 
   // 记录工厂同步创建的真实 BrowserWindow，以便绑定 sender、关闭拦截与事件发送。
   const createdQueue: BrowserWindow[] = [];

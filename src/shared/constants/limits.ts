@@ -17,3 +17,6 @@ export const RECOVERY_LIST_LIMIT = 100;
 
 /** Maximum accepted size of an exported theme CSS payload. */
 export const THEME_CSS_MAX_LENGTH = 65536;
+
+/** Maximum accepted length of an external URL passed through IPC. */
+export const EXTERNAL_URL_MAX_LENGTH = 2048;

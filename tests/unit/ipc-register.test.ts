@@ -626,7 +626,7 @@ describe('registerIpcHandlers', () => {
     }
   });
 
-  it('appOpenExternal forwards only trusted project URLs', async () => {
+  it('appOpenExternal validates safe external protocols', async () => {
     const harness = createHarness();
     try {
       harness.addWindow(
@@ -646,11 +646,17 @@ describe('registerIpcHandlers', () => {
       expect(expectOk(opened)).toEqual({ opened: true });
       expect(harness.openExternal).toHaveBeenCalledWith(PROJECT_URLS.readme);
 
-      const rejected = await harness.invoke(IPC.appOpenExternal, 301, {
-        url: 'https://example.com',
+      const example = await harness.invoke(IPC.appOpenExternal, 301, {
+        url: 'https://example.com/a',
       });
-      expect(expectError(rejected)).toMatchObject({ code: 'INVALID_PAYLOAD' });
-      expect(harness.openExternal).toHaveBeenCalledTimes(1);
+      expect(expectOk(example)).toEqual({ opened: true });
+      expect(harness.openExternal).toHaveBeenCalledWith('https://example.com/a');
+
+      for (const url of ['file:///C:/a.md', 'javascript:alert(1)', 'data:text/html,x']) {
+        const rejected = await harness.invoke(IPC.appOpenExternal, 301, { url });
+        expect(expectError(rejected)).toMatchObject({ code: 'LINK_UNSUPPORTED' });
+      }
+      expect(harness.openExternal).toHaveBeenCalledTimes(2);
     } finally {
       harness.dispose();
     }
