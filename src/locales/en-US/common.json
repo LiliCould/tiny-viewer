@@ -152,6 +152,9 @@
     "modeRead": "Reading",
     "modeUnavailable": "Available in the three-mode editing milestone"
   },
+  "reader": {
+    "imageUnavailable": "Image unavailable"
+  },
   "drop": {
     "overlayHint": "Drop to open a file or workspace"
   },

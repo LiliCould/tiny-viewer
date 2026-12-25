@@ -11,6 +11,7 @@ import { AboutDialog } from '../features/about/AboutDialog';
 import { ModeSwitch } from '../components/ModeSwitch';
 import { EditorController } from '../editor/EditorController';
 import { SourceEditor } from '../editor/SourceEditor';
+import { resolveImageSource } from '../markdown/images';
 import { ConflictBanner } from '../features/dialogs/ConflictBanner';
 import { DialogHost } from '../features/dialogs/DialogHost';
 import { MissingDialog } from '../features/dialogs/MissingDialog';
@@ -60,6 +61,10 @@ function AppContent() {
         onDirty: (docId) => {
           documentStore.getState().updateDocument(docId, { dirty: true });
         },
+        onOpenLink: () => undefined,
+        resolveImage: (docId, src) =>
+          resolveImageSource(src, documentStore.getState().docs[docId]?.filePath ?? null),
+        imageFallbackText: () => rendererI18n.t('reader.imageUnavailable'),
       }),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -169,6 +174,7 @@ function AppContent() {
             if (updated) {
               document.title = updated.title;
             }
+            controller.refreshLivePreview(docId);
           }
           return result;
         } finally {

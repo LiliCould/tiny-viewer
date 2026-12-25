@@ -7,7 +7,13 @@ import {
 } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { DEFAULT_EDITOR_MODE, type EditorMode } from '../../shared/constants/editor';
+import type { ImageResolution } from '../markdown/images';
 import { sourceEditorBaseExtensions } from './editorTheme';
+import {
+  livePreviewExtension,
+  refreshLivePreviewEffect,
+  type LivePreviewOptions,
+} from './livePreview';
 import { editModeExtensions, sourceModeExtensions } from './markdownLanguage';
 
 /** 程序化替换时的内部标记：本次事务不触发 dirty 通知。 */
@@ -18,6 +24,14 @@ export interface EditorControllerOptions {
   onDirty?(docId: string): void;
   /** 任意内容变化（编辑、替换、外部重载）时通知阅读/大纲等派生视图刷新。 */
   onDocChanged?(docId: string): void;
+  /** Ctrl+Click 即时渲染链接时触发。 */
+  onOpenLink?(docId: string, href: string): void;
+  /** 将图片 Markdown 源解析为安全资源 URL 或占位结果。 */
+  resolveImage?(docId: string, src: string): ImageResolution;
+  /** 图片占位文案（由渲染层 i18n 提供）。 */
+  imageFallbackText?(): string;
+  /** 活动文档光标所在 1 基行号变化。 */
+  onCursorLineChange?(docId: string, line: number): void;
 }
 
 export interface ReplaceTextOptions {
@@ -39,33 +53,61 @@ export class EditorController {
   private activeId: string | null = null;
   private readonly onDirty: ((docId: string) => void) | undefined;
   private readonly onDocChanged: ((docId: string) => void) | undefined;
+  private readonly onOpenLink: ((docId: string, href: string) => void) | undefined;
+  private readonly resolveImage: ((docId: string, src: string) => ImageResolution) | undefined;
+  private readonly imageFallbackText: (() => string) | undefined;
+  private readonly onCursorLineChange: ((docId: string, line: number) => void) | undefined;
 
   constructor(options: EditorControllerOptions = {}) {
     this.onDirty = options.onDirty;
     this.onDocChanged = options.onDocChanged;
+    this.onOpenLink = options.onOpenLink;
+    this.resolveImage = options.resolveImage;
+    this.imageFallbackText = options.imageFallbackText;
+    this.onCursorLineChange = options.onCursorLineChange;
   }
 
-  private modeExtensions(mode: EditorMode): Extension {
-    return mode === 'source' ? sourceModeExtensions() : editModeExtensions();
+  private livePreviewOptions(docId: string): LivePreviewOptions {
+    return {
+      onOpenLink: (href) => {
+        this.onOpenLink?.(docId, href);
+      },
+      resolveImage: (src) => this.resolveImage?.(docId, src) ?? { kind: 'blocked' },
+      imageFallbackText: () => this.imageFallbackText?.() ?? '',
+    };
   }
 
-  private createState(text: string, mode: EditorMode): EditorState {
+  private modeExtensions(docId: string, mode: EditorMode): Extension {
+    if (mode === 'source') {
+      return sourceModeExtensions();
+    }
+    return [...editModeExtensions(), livePreviewExtension(this.livePreviewOptions(docId))];
+  }
+
+  private createState(docId: string, text: string, mode: EditorMode): EditorState {
     return EditorState.create({
       doc: text,
       extensions: [
         ...sourceEditorBaseExtensions,
-        this.modeCompartment.of(this.modeExtensions(mode)),
+        this.modeCompartment.of(this.modeExtensions(docId, mode)),
         EditorView.updateListener.of((update) => {
-          if (!update.docChanged || this.activeId === null) {
+          const activeId = this.activeId;
+          if (activeId === null) {
             return;
           }
-          this.states.set(this.activeId, update.state);
-          this.notifyDocumentChanged(this.activeId);
-          const suppressed = update.transactions.some((transaction) =>
-            transaction.annotation(suppressDirtyAnnotation),
-          );
-          if (!suppressed) {
-            this.onDirty?.(this.activeId);
+          if (update.docChanged) {
+            this.states.set(activeId, update.state);
+            this.notifyDocumentChanged(activeId);
+            const suppressed = update.transactions.some((transaction) =>
+              transaction.annotation(suppressDirtyAnnotation),
+            );
+            if (!suppressed) {
+              this.onDirty?.(activeId);
+            }
+          }
+          if (update.docChanged || update.selectionSet) {
+            const line = update.state.doc.lineAt(update.state.selection.main.head).number;
+            this.onCursorLineChange?.(activeId, line);
           }
         }),
       ],
@@ -81,7 +123,7 @@ export class EditorController {
 
   createDocument(docId: string, text: string, mode: EditorMode = DEFAULT_EDITOR_MODE): void {
     this.modes.set(docId, mode);
-    const state = this.createState(text, mode);
+    const state = this.createState(docId, text, mode);
     this.states.set(docId, state);
     if (this.activeId === docId && this.view) {
       this.view.setState(state);
@@ -95,7 +137,7 @@ export class EditorController {
   resetText(docId: string, text: string): void {
     this.requireState(docId);
     const mode = this.getMode(docId);
-    const state = this.createState(text, mode);
+    const state = this.createState(docId, text, mode);
     this.states.set(docId, state);
     if (this.activeId === docId && this.view !== null) {
       this.view.setState(state);
@@ -124,16 +166,25 @@ export class EditorController {
     this.modes.set(docId, mode);
     if (this.activeId === docId && this.view !== null) {
       const transaction = this.view.state.update({
-        effects: this.modeCompartment.reconfigure(this.modeExtensions(mode)),
+        effects: this.modeCompartment.reconfigure(this.modeExtensions(docId, mode)),
       });
       this.view.dispatch(transaction);
       this.states.set(docId, this.view.state);
       return;
     }
     const transaction = storedState.update({
-      effects: this.modeCompartment.reconfigure(this.modeExtensions(mode)),
+      effects: this.modeCompartment.reconfigure(this.modeExtensions(docId, mode)),
     });
     this.states.set(docId, transaction.state);
+  }
+
+  /** 请求重建活动文档的即时渲染装饰（例如另存为改变文档路径后刷新图片 URL）。 */
+  refreshLivePreview(docId: string): void {
+    if (this.activeId !== docId || this.view === null) {
+      return;
+    }
+    this.view.dispatch({ effects: refreshLivePreviewEffect.of(null) });
+    this.states.set(docId, this.view.state);
   }
 
   subscribeDocumentChanges(listener: (docId: string) => void): () => void {
@@ -219,6 +270,8 @@ export class EditorController {
     }
     this.activeId = docId;
     this.view.setState(this.requireState(docId));
+    const state = this.view.state;
+    this.onCursorLineChange?.(docId, state.doc.lineAt(state.selection.main.head).number);
   }
 
   focus(): void {

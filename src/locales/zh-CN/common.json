@@ -152,6 +152,9 @@
     "modeRead": "阅读",
     "modeUnavailable": "将在三态编辑阶段提供"
   },
+  "reader": {
+    "imageUnavailable": "图片无法显示"
+  },
   "drop": {
     "overlayHint": "松开以打开文件或工作区"
   },

@@ -1,4 +1,106 @@
 @layer document {
+  .tv-heading {
+    color: var(--tv-color-text);
+    font-family: var(--tv-font-body);
+    font-weight: var(--tv-font-weight-semibold);
+    letter-spacing: var(--tv-letter-spacing-tight);
+  }
+
+  .tv-h1 {
+    font-size: var(--tv-font-size-2xl);
+    line-height: var(--tv-line-height-tight);
+  }
+
+  .tv-h2 {
+    font-size: var(--tv-font-size-xl);
+    line-height: var(--tv-line-height-tight);
+  }
+
+  .tv-h3 {
+    font-size: var(--tv-font-size-lg);
+    line-height: var(--tv-line-height-ui);
+  }
+
+  .tv-h4,
+  .tv-h5,
+  .tv-h6 {
+    font-size: var(--tv-font-size-md);
+    line-height: var(--tv-line-height-ui);
+  }
+
+  .tv-em {
+    font-style: italic;
+  }
+
+  .tv-strong {
+    font-weight: var(--tv-font-weight-semibold);
+  }
+
+  .tv-inline-code {
+    padding: var(--tv-spacing-0) var(--tv-spacing-1);
+    border-radius: var(--tv-radius-sm);
+    background-color: var(--tv-color-code);
+    font-family: var(--tv-font-mono);
+    font-size: var(--tv-font-size-sm);
+  }
+
+  .tv-link {
+    color: var(--tv-color-accent);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .tv-blockquote {
+    padding-left: var(--tv-spacing-4);
+    border-left: calc(var(--tv-border-width) * 2) solid var(--tv-color-accent);
+    color: var(--tv-color-text-secondary);
+  }
+
+  .tv-list-item {
+    padding-left: var(--tv-spacing-1);
+  }
+
+  .tv-list-bullet {
+    color: var(--tv-color-text-secondary);
+  }
+
+  .tv-codeblock {
+    background-color: var(--tv-color-code);
+    font-family: var(--tv-font-mono);
+    font-size: var(--tv-font-size-sm);
+    line-height: var(--tv-line-height-ui);
+  }
+
+  .tv-hr {
+    margin: var(--tv-spacing-4) var(--tv-spacing-0);
+    border: none;
+    border-top: var(--tv-border-width) solid var(--tv-color-border-strong);
+  }
+
+  .tv-image-frame {
+    display: inline-flex;
+    flex-direction: column;
+    gap: var(--tv-spacing-1);
+    max-width: var(--tv-size-full);
+  }
+
+  .tv-image {
+    max-width: var(--tv-size-full);
+    border-radius: var(--tv-radius-md);
+  }
+
+  .tv-image-fallback {
+    padding: var(--tv-spacing-1) var(--tv-spacing-2);
+    border-radius: var(--tv-radius-sm);
+    background-color: var(--tv-color-bg-subtle);
+    color: var(--tv-color-text-muted);
+    font-size: var(--tv-font-size-xs);
+  }
+
+  .tv-image-fallback[hidden] {
+    display: none;
+  }
+
   .tv-document .cm-scroller {
     font-family: var(--tv-font-body);
     font-size: var(--tv-font-size-lg);
