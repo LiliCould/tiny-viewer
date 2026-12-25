@@ -13,12 +13,10 @@
     z-index: var(--tv-z-dialog);
     display: flex;
     flex-direction: column;
-    gap: var(--tv-spacing-5);
     width: var(--tv-dialog-width);
     max-width: var(--tv-dialog-max-width);
     max-height: var(--tv-dialog-max-height);
-    padding: var(--tv-spacing-6);
-    overflow-y: auto;
+    overflow: hidden;
     border: var(--tv-border-width) solid var(--tv-color-border);
     border-radius: var(--tv-radius-lg);
     background-color: var(--tv-color-surface);
@@ -26,11 +24,22 @@
     transform: translate(var(--tv-dialog-translate), var(--tv-dialog-translate));
   }
 
+  .dialog-scroll {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: var(--tv-spacing-5);
+    min-height: var(--tv-spacing-0);
+    padding: var(--tv-spacing-6);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
   .header {
     display: flex;
     align-items: flex-start;
-    justify-content: space-between;
     gap: var(--tv-spacing-4);
+    padding-right: var(--tv-spacing-12);
   }
 
   .heading {
@@ -51,22 +60,26 @@
   }
 
   .close-button {
+    position: absolute;
+    top: var(--tv-spacing-4);
+    right: var(--tv-spacing-4);
+    z-index: 1;
     display: inline-flex;
-    flex-grow: 0;
-    flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: var(--tv-size-control-icon);
-    height: var(--tv-size-control-icon);
-    border: var(--tv-border-width) solid var(--tv-color-border);
-    border-radius: var(--tv-radius-sm);
-    background-color: var(--tv-color-bg);
-    color: var(--tv-color-text);
-    transition: background-color var(--tv-duration-fast) var(--tv-ease-standard);
+    width: var(--tv-size-control-small);
+    height: var(--tv-size-control-small);
+    border-radius: var(--tv-radius-button);
+    background-color: transparent;
+    color: var(--tv-color-text-muted);
+    transition:
+      background-color var(--tv-duration-fast) var(--tv-ease-standard),
+      color var(--tv-duration-fast) var(--tv-ease-standard);
   }
 
   .close-button:hover {
     background-color: var(--tv-color-hover);
+    color: var(--tv-color-text);
   }
 
   .icon {
@@ -141,7 +154,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--tv-spacing-3);
+    gap: var(--tv-spacing-2);
     margin-top: var(--tv-spacing-3);
   }
 
@@ -149,15 +162,17 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: var(--tv-size-control-height);
-    padding: var(--tv-spacing-1) var(--tv-spacing-3);
+    height: var(--tv-size-control-height);
+    padding: var(--tv-spacing-0) var(--tv-spacing-3);
     border: var(--tv-border-width) solid var(--tv-color-border-strong);
-    border-radius: var(--tv-radius-md);
-    background-color: var(--tv-color-surface);
+    border-radius: var(--tv-radius-button);
+    background-color: transparent;
     color: var(--tv-color-text);
-    font-size: var(--tv-font-size-md);
+    font-size: var(--tv-font-size-sm);
     font-weight: var(--tv-font-weight-medium);
-    transition: background-color var(--tv-duration-fast) var(--tv-ease-standard);
+    transition:
+      background-color var(--tv-duration-fast) var(--tv-ease-standard),
+      border-color var(--tv-duration-fast) var(--tv-ease-standard);
   }
 
   .secondary-button:disabled {

@@ -81,13 +81,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: var(--tv-size-control-height);
-    padding: var(--tv-spacing-1) var(--tv-spacing-3);
+    height: var(--tv-size-control-height);
+    padding: var(--tv-spacing-0) var(--tv-spacing-3);
     border: var(--tv-border-width) solid var(--tv-color-border-strong);
-    border-radius: var(--tv-radius-md);
+    border-radius: var(--tv-radius-button);
     background-color: var(--tv-color-surface);
     color: var(--tv-color-text);
-    font-size: var(--tv-font-size-md);
+    font-size: var(--tv-font-size-sm);
     font-weight: var(--tv-font-weight-medium);
     white-space: nowrap;
     transition:
@@ -173,7 +173,7 @@
   }
 
   .conflict-actions .button {
-    min-height: var(--tv-size-control-small);
+    height: var(--tv-size-control-small);
     padding: var(--tv-spacing-0) var(--tv-spacing-2);
     font-size: var(--tv-font-size-xs);
   }

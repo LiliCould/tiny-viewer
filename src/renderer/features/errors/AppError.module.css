@@ -30,10 +30,10 @@
     flex: var(--tv-flex-fixed);
     align-items: center;
     justify-content: center;
-    width: var(--tv-size-control-icon);
-    height: var(--tv-size-control-icon);
+    width: var(--tv-size-control-small);
+    height: var(--tv-size-control-small);
     border: var(--tv-border-width) solid transparent;
-    border-radius: var(--tv-radius-sm);
+    border-radius: var(--tv-radius-button);
     background-color: transparent;
     color: var(--tv-color-danger);
     transition:
@@ -79,14 +79,15 @@
   .retry-button {
     display: inline-flex;
     align-items: center;
-    gap: var(--tv-spacing-2);
-    min-height: var(--tv-size-control-height);
-    padding: var(--tv-spacing-1) var(--tv-spacing-3);
+    justify-content: center;
+    gap: var(--tv-spacing-1);
+    height: var(--tv-size-control-height);
+    padding: var(--tv-spacing-0) var(--tv-spacing-3);
     border: var(--tv-border-width) solid var(--tv-color-accent);
-    border-radius: var(--tv-radius-md);
+    border-radius: var(--tv-radius-button);
     background-color: var(--tv-color-accent);
     color: var(--tv-color-accent-contrast);
-    font-size: var(--tv-font-size-md);
+    font-size: var(--tv-font-size-sm);
     font-weight: var(--tv-font-weight-medium);
     transition:
       background-color var(--tv-duration-fast) var(--tv-ease-standard),

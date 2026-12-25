@@ -57,15 +57,18 @@
     flex: var(--tv-flex-fixed);
     align-items: center;
     justify-content: center;
-    width: var(--tv-size-control-icon);
-    height: var(--tv-size-control-icon);
-    border-radius: var(--tv-radius-sm);
+    width: var(--tv-size-control-small);
+    height: var(--tv-size-control-small);
+    border-radius: var(--tv-radius-button);
     color: var(--tv-color-text-muted);
-    transition: background-color var(--tv-duration-fast) var(--tv-ease-standard);
+    transition:
+      background-color var(--tv-duration-fast) var(--tv-ease-standard),
+      color var(--tv-duration-fast) var(--tv-ease-standard);
   }
 
   .close-button:hover {
     background-color: var(--tv-color-hover);
+    color: var(--tv-color-text);
   }
 
   .icon {
@@ -155,13 +158,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: var(--tv-size-control-height);
-    padding: var(--tv-spacing-1) var(--tv-spacing-3);
+    height: var(--tv-size-control-height);
+    padding: var(--tv-spacing-0) var(--tv-spacing-3);
     border: var(--tv-border-width) solid var(--tv-color-border-strong);
-    border-radius: var(--tv-radius-md);
+    border-radius: var(--tv-radius-button);
     background-color: var(--tv-color-surface);
     color: var(--tv-color-text);
-    font-size: var(--tv-font-size-md);
+    font-size: var(--tv-font-size-sm);
     font-weight: var(--tv-font-weight-medium);
     white-space: nowrap;
     transition:

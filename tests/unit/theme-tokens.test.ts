@@ -139,6 +139,7 @@ describe('light and dark theme tokens', () => {
       '--tv-size-control-height: 2rem;',
       '--tv-size-control-small: 1.75rem;',
       '--tv-size-dirty-indicator: 0.375rem;',
+      '--tv-radius-button: 0.5rem;',
       '--tv-radius-lg: 0.875rem;',
       '--tv-duration-standard: 160ms;',
       '--tv-letter-spacing-tight: -0.01em;',

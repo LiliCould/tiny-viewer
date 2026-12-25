@@ -72,6 +72,7 @@ export const THEME_TOKEN_NAMES = [
   '--tv-size-dirty-indicator',
   '--tv-radius-sm',
   '--tv-radius-md',
+  '--tv-radius-button',
   '--tv-radius-lg',
   '--tv-radius-pill',
   '--tv-border-width',

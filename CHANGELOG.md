@@ -48,6 +48,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of staying hidden forever with `show: false`.
 - Recent projects on the welcome page are now clickable rows that open or focus the workspace
   through the same switching and unsaved-change guard flow as the sidebar.
+- Tab strips hide their horizontal scrollbar while keeping the active tab scrolled into view,
+  and the settings close button stays pinned to the dialog's top-right corner while scrolling.
+- The main process now syncs the persisted theme setting with Electron's native theme source
+  so native window chrome and menus follow light, dark and system themes; the application icon
+  now appears in window chrome.
 - External-change conflict prompts now render as an inline notice aligned with the document
   column, keeping clear spacing below the tab bar and staying within narrow windows.
 
@@ -60,5 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Application chrome now reads as a single paper surface: sidebar, tab bar, document header and
   status bar share the canvas background without full-width divider lines, the three-state mode
   control is borderless, and welcome project rows are flat list entries.
+- Buttons now use compact 32px/28px heights, 8px corner radii and quieter ghost styling for
+  secondary actions; scrollbars outside the tab strip use a thin rounded token-based style.
 
 [Unreleased]: https://github.com/LiliCould/tiny-viewer/commits/main

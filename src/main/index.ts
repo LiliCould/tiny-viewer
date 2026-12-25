@@ -4,6 +4,7 @@ import {
   dialog,
   ipcMain,
   Menu,
+  nativeTheme,
   type OpenDialogOptions,
   type SaveDialogOptions,
 } from 'electron';
@@ -48,6 +49,7 @@ import {
   type OpenUiPort,
 } from './open/service';
 import { normalizePath } from './platform/path';
+import { applyNativeTheme } from './theme/native';
 import { resolveUserDataDir } from './user-data';
 import { resolveAppIconPath } from './window/icon';
 import {
@@ -192,6 +194,7 @@ async function bootstrap(): Promise<void> {
     configStore: createElectronStoreAdapter(STORAGE_FILE_NAMES.settings),
     projectStore: createElectronStoreAdapter(STORAGE_FILE_NAMES.projects),
   });
+  applyNativeTheme(nativeTheme, services.config.get().theme);
 
   // 记录工厂同步创建的真实 BrowserWindow，以便绑定 sender、关闭拦截与事件发送。
   const createdQueue: BrowserWindow[] = [];
@@ -481,7 +484,10 @@ async function bootstrap(): Promise<void> {
       version: app.getVersion(),
       isDev: !app.isPackaged,
     }),
-    onConfigChanged: () => rebuildMenu(),
+    onConfigChanged: (settings) => {
+      applyNativeTheme(nativeTheme, settings.theme);
+      rebuildMenu();
+    },
   });
 
   rebuildMenu();

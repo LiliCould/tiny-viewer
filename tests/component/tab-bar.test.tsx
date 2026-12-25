@@ -76,6 +76,28 @@ describe('TabBar', () => {
     expect(screen.getByText('归档.md')).toBeInTheDocument();
   });
 
+  it('scrolls the active tab into view when the active tab changes', () => {
+    const scrollIntoView = vi.fn();
+    const proto = HTMLElement.prototype as unknown as {
+      scrollIntoView?: typeof scrollIntoView;
+    };
+    const original = proto.scrollIntoView;
+    proto.scrollIntoView = scrollIntoView;
+    try {
+      const { rerender, rerenderWithProps } = renderTabBar({ activeId: 'a' });
+      scrollIntoView.mockClear();
+      rerender(rerenderWithProps({ activeId: 'c' }));
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+      expect(scrollIntoView.mock.instances[0]).toBe(screen.getByRole('tab', { name: '归档.md' }));
+    } finally {
+      if (original === undefined) {
+        delete proto.scrollIntoView;
+      } else {
+        proto.scrollIntoView = original;
+      }
+    }
+  });
+
   it('renders trailing content at the right of the tab bar even with one tab', () => {
     const { i18n } = renderTabBar({
       tabs: [TABS[0]!],

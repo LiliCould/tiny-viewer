@@ -64,6 +64,7 @@
     /* primitive：圆角、边框与焦点 */
     --tv-radius-sm: 0.375rem;
     --tv-radius-md: 0.625rem;
+    --tv-radius-button: 0.5rem;
     --tv-radius-lg: 0.875rem;
     --tv-radius-pill: 999px;
     --tv-border-width: 1px;
