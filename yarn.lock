@@ -1512,7 +1512,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@lezer/markdown@npm:^1.0.0":
+"@lezer/markdown@npm:^1.0.0, @lezer/markdown@npm:^1.8.3":
   version: 1.8.3
   resolution: "@lezer/markdown@npm:1.8.3"
   dependencies:
@@ -7524,6 +7524,7 @@ __metadata:
     "@commitlint/config-conventional": "npm:^20.4.0"
     "@eslint/js": "npm:^9.39.4"
     "@lezer/highlight": "npm:^1.2.1"
+    "@lezer/markdown": "npm:^1.8.3"
     "@playwright/test": "npm:^1.66.1"
     "@radix-ui/react-alert-dialog": "npm:^1.1.15"
     "@radix-ui/react-dialog": "npm:^1.1.15"

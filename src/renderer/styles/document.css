@@ -1,4 +1,59 @@
 @layer document {
+  .tv-document .cm-scroller {
+    font-family: var(--tv-font-body);
+    font-size: var(--tv-font-size-lg);
+    line-height: var(--tv-line-height-body);
+  }
+
+  .tv-hl-keyword {
+    color: var(--tv-code-keyword);
+  }
+
+  .tv-hl-string {
+    color: var(--tv-code-string);
+  }
+
+  .tv-hl-number {
+    color: var(--tv-code-number);
+  }
+
+  .tv-hl-comment {
+    color: var(--tv-code-comment);
+  }
+
+  .tv-hl-type {
+    color: var(--tv-code-type);
+  }
+
+  .tv-hl-tag {
+    color: var(--tv-code-tag);
+  }
+
+  .tv-hl-heading {
+    color: var(--tv-color-text);
+    font-weight: var(--tv-font-weight-semibold);
+  }
+
+  .tv-hl-strong {
+    font-weight: var(--tv-font-weight-semibold);
+  }
+
+  .tv-hl-em {
+    font-style: italic;
+  }
+
+  .tv-hl-link {
+    color: var(--tv-color-accent);
+  }
+
+  .tv-hl-monospace {
+    font-family: var(--tv-font-mono);
+  }
+
+  .tv-hl-quote {
+    color: var(--tv-color-text-secondary);
+  }
+
   .tv-document {
     width: var(--tv-size-full);
     max-width: var(--tv-doc-max-width);

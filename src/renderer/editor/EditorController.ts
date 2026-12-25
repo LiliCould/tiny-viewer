@@ -8,6 +8,7 @@ import {
 import { EditorView } from '@codemirror/view';
 import { DEFAULT_EDITOR_MODE, type EditorMode } from '../../shared/constants/editor';
 import { sourceEditorBaseExtensions } from './editorTheme';
+import { editModeExtensions, sourceModeExtensions } from './markdownLanguage';
 
 /** 程序化替换时的内部标记：本次事务不触发 dirty 通知。 */
 const suppressDirtyAnnotation = Annotation.define<boolean>();
@@ -44,9 +45,8 @@ export class EditorController {
     this.onDocChanged = options.onDocChanged;
   }
 
-  private modeExtensions(_mode: EditorMode): Extension {
-    // 模式特定扩展由 markdownLanguage 在后续任务提供；先保留可重建的 Compartment 占位。
-    return [];
+  private modeExtensions(mode: EditorMode): Extension {
+    return mode === 'source' ? sourceModeExtensions() : editModeExtensions();
   }
 
   private createState(text: string, mode: EditorMode): EditorState {

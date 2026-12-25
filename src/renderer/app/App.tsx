@@ -693,7 +693,16 @@ function AppContent() {
           />
         ) : null}
         {hasDocuments ? (
-          <SourceEditor controller={controller} activeId={activeId} />
+          <SourceEditor
+            controller={controller}
+            activeId={activeId}
+            mode={activeDoc?.mode === 'source' ? 'source' : 'edit'}
+            onModeChange={(mode) => {
+              if (activeId !== null) {
+                handleSetMode(activeId, mode);
+              }
+            }}
+          />
         ) : (
           <WelcomePage
             mode={context.kind}
