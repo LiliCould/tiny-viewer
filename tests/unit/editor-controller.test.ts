@@ -183,6 +183,24 @@ describe('EditorController', () => {
     expect(view.state.doc.toString()).toBe('alpha');
   });
 
+  it('restores the source-line scroll anchor after switching between edit and source', () => {
+    const { controller, view } = createAttachedController();
+    controller.createDocument('a', 'one\ntwo\nthree');
+    controller.activate('a');
+    controller.setScrollAnchor('a', 1);
+    view.dispatch({ selection: { anchor: 6 } });
+
+    controller.setMode('a', 'source');
+    const dispatchSpy = vi.spyOn(view, 'dispatch');
+    controller.restoreScrollAnchor('a');
+    expect(dispatchSpy).toHaveBeenCalledTimes(1);
+    expect(view.state.selection.main.head).toBe(6);
+
+    dispatchSpy.mockClear();
+    controller.restoreScrollAnchor('a');
+    expect(dispatchSpy).not.toHaveBeenCalled();
+  });
+
   it('preserves undo history across read-mode detach and reattach', () => {
     const controller = new EditorController();
     const firstView = new EditorView();

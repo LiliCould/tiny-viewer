@@ -211,10 +211,10 @@ export class EditorController {
       this.closeTableEditor();
     }
     const previousMode = this.modes.get(docId) ?? DEFAULT_EDITOR_MODE;
-    if (previousMode === 'read' && mode !== 'read') {
-      this.pendingScrollRestore.add(docId);
-    } else if (mode === 'read') {
+    if (mode === 'read') {
       this.pendingScrollRestore.delete(docId);
+    } else if (previousMode !== mode) {
+      this.pendingScrollRestore.add(docId);
     }
     this.modes.set(docId, mode);
     if (this.activeId === docId && this.view !== null) {

@@ -460,7 +460,7 @@ function AppContent() {
         return;
       }
       controller.flushDocument(docId);
-      if (current.mode !== 'read' && mode === 'read') {
+      if (current.mode !== 'read') {
         const line = controller.captureTopSourceLine(docId);
         if (line !== null) {
           controller.setScrollAnchor(docId, line);
