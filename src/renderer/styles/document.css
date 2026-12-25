@@ -1,7 +1,7 @@
 @layer document {
   .tv-document {
     width: var(--tv-size-full);
-    max-width: var(--tv-size-doc-max-width);
+    max-width: var(--tv-doc-max-width);
     margin-inline: auto;
     padding: var(--tv-spacing-10) var(--tv-size-doc-padding-inline) var(--tv-spacing-12);
     color: var(--tv-color-text);

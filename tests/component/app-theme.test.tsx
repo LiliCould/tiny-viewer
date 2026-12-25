@@ -35,6 +35,7 @@ function createFakeApi(settings: Settings) {
       confirmCloseWindow: vi.fn(),
       confirmRemoveProject: vi.fn(),
       logWrite: vi.fn(),
+      openExternal: vi.fn(async () => ({ opened: true as const })),
       onOpenRequest: vi.fn(() => () => {}),
       onNewUntitled: vi.fn(() => () => {}),
       onMenuCommand: vi.fn(() => () => {}),
@@ -127,6 +128,7 @@ function mockMatchMedia(initialMatches: boolean) {
 beforeEach(async () => {
   await rendererI18n.changeLanguage('zh-CN');
   document.documentElement.removeAttribute('data-theme');
+  document.documentElement.removeAttribute('data-doc-width');
   document.documentElement.style.removeProperty('color-scheme');
 });
 
@@ -144,6 +146,7 @@ describe('App theme integration', () => {
       expect(document.documentElement.dataset.theme).toBe('dark');
     });
     expect(document.documentElement.style.colorScheme).toBe('dark');
+    expect(document.documentElement.dataset.docWidth).toBe('wide');
   });
 
   it('follows the system theme while the setting is system', async () => {

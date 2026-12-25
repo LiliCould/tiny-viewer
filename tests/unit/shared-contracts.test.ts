@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { COMMANDS } from '../../src/shared/constants/commands';
+import { PROJECT_URLS } from '../../src/shared/constants/app';
 import { IPC, IPC_EVENTS } from '../../src/shared/constants/ipc';
 import { RECOVERY_DEBOUNCE_MS, WATCH_DEBOUNCE_MS } from '../../src/shared/constants/limits';
 import { RECOVERY_SCHEMA_VERSION, STORAGE_KEYS } from '../../src/shared/constants/storage';
@@ -21,6 +22,8 @@ import {
   ipcResultSchema,
   appRestoreDraftRequestSchema,
   appRestoreDraftResponseSchema,
+  appOpenExternalRequestSchema,
+  appOpenExternalResponseSchema,
   recoveryWriteDraftRequestSchema,
   windowGetContextResponseSchema,
   windowOnContextChangedEventSchema,
@@ -57,6 +60,7 @@ describe('shared constants', () => {
         'appNewWindow',
         'appConfirmCloseWindow',
         'appConfirmRemoveProject',
+        'appOpenExternal',
         'windowGetContext',
         'windowSyncDocuments',
         'windowClose',
@@ -295,6 +299,18 @@ describe('window context and domain schemas', () => {
     expect(themeExportCssResponseSchema.safeParse({ canceled: false }).success).toBe(false);
   });
 
+  it('validates trusted external URLs for the About links', () => {
+    expect(appOpenExternalRequestSchema.safeParse({ url: PROJECT_URLS.readme }).success).toBe(true);
+    expect(appOpenExternalRequestSchema.safeParse({ url: PROJECT_URLS.repository }).success).toBe(
+      true,
+    );
+    expect(appOpenExternalRequestSchema.safeParse({ url: 'https://example.com' }).success).toBe(
+      false,
+    );
+    expect(appOpenExternalResponseSchema.safeParse({ opened: true }).success).toBe(true);
+    expect(appOpenExternalResponseSchema.safeParse({ opened: false }).success).toBe(false);
+  });
+
   it('applies SettingsSchema defaults', () => {
     expect(SettingsSchema.parse({})).toEqual({
       language: 'system',
@@ -308,6 +324,7 @@ describe('window context and domain schemas', () => {
       pageMode: 'single-page',
       theme: 'dark',
     });
+    expect(SettingsSchema.parse({ docWidth: 'full' }).docWidth).toBe('full');
     expect(SettingsSchema.safeParse({ language: 'fr-FR', pageMode: 'multi-tab' }).success).toBe(
       false,
     );
@@ -315,8 +332,11 @@ describe('window context and domain schemas', () => {
       false,
     );
     expect(SettingsSchema.safeParse({ language: 'system', theme: 'blue' }).success).toBe(false);
+    expect(SettingsSchema.safeParse({ docWidth: 'narrow' }).success).toBe(false);
     expect(SettingsPatchSchema.safeParse({ theme: 'light' }).success).toBe(true);
     expect(SettingsPatchSchema.safeParse({ theme: 'auto' }).success).toBe(false);
+    expect(SettingsPatchSchema.safeParse({ docWidth: 'wide' }).success).toBe(true);
+    expect(SettingsPatchSchema.safeParse({ docWidth: 'huge' }).success).toBe(false);
   });
 
   it('rejects projects with an empty path and accepts a valid project', () => {

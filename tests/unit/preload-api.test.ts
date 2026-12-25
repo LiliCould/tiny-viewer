@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PROJECT_URLS } from '../../src/shared/constants/app';
 import { IPC, IPC_EVENTS } from '../../src/shared/constants/ipc';
 import { AppError, decodeTinyViewerError } from '../../src/shared/errors';
 import type { TinyViewerApi } from '../../src/shared/types';
@@ -85,6 +86,14 @@ describe('preload tinyViewer bridge', () => {
 
     await expect(api.app.getInfo()).resolves.toEqual(info);
     expect(mocks.invoke).toHaveBeenCalledWith(IPC.appGetInfo);
+
+    mocks.invoke.mockResolvedValueOnce({ ok: true, data: { opened: true } });
+    await expect(api.app.openExternal({ url: PROJECT_URLS.readme })).resolves.toEqual({
+      opened: true,
+    });
+    expect(mocks.invoke).toHaveBeenLastCalledWith(IPC.appOpenExternal, {
+      url: PROJECT_URLS.readme,
+    });
 
     mocks.invoke.mockResolvedValueOnce({ ok: true, data: { closing: true } });
     await expect(api.window.close()).resolves.toEqual({ closing: true });

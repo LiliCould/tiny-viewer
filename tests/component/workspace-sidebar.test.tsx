@@ -143,6 +143,7 @@ function createFakeApi(options: { context?: WindowContext; tree?: FileTreeNode[]
       confirmCloseWindow: vi.fn(),
       confirmRemoveProject: vi.fn(),
       logWrite: vi.fn(),
+      openExternal: vi.fn(async () => ({ opened: true as const })),
       onOpenRequest: vi.fn(() => () => {}),
       onNewUntitled: vi.fn(() => () => {}),
       onMenuCommand: vi.fn(() => () => {}),

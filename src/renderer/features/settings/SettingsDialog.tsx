@@ -7,8 +7,14 @@ import {
   ERROR_MESSAGE_KEYS,
   type ErrorPayload,
 } from '../../../shared/errors';
-import type { Settings } from '../../../shared/types';
+import type { DocumentWidthSetting, Settings } from '../../../shared/types';
 import styles from './SettingsDialog.module.css';
+
+const DOC_WIDTH_OPTIONS: readonly { value: DocumentWidthSetting; labelKey: string }[] = [
+  { value: 'comfortable', labelKey: 'settings.docWidthComfortable' },
+  { value: 'wide', labelKey: 'settings.docWidthWide' },
+  { value: 'full', labelKey: 'settings.docWidthFull' },
+];
 
 export interface SettingsDialogProps {
   open: boolean;
@@ -59,6 +65,8 @@ export function SettingsDialog({
   const languageGroupName = `${groupPrefix}-language`;
   const pageModeGroupName = `${groupPrefix}-page-mode`;
   const themeGroupName = `${groupPrefix}-theme`;
+  const docWidthGroupName = `${groupPrefix}-doc-width`;
+  const activeDocWidth = settings.docWidth ?? 'wide';
 
   useEffect(() => {
     requestGenerationRef.current += 1;
@@ -111,24 +119,23 @@ export function SettingsDialog({
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
         <Dialog.Content className={styles.dialog}>
-          <button
-            type="button"
-            className={styles['close-button']}
-            aria-label={t('common.close')}
-            onClick={() => onOpenChange(false)}
-          >
-            <X className={styles.icon} aria-hidden="true" />
-          </button>
-          <div className={styles['dialog-scroll']}>
-            <div className={styles.header}>
-              <div className={styles.heading}>
-                <Dialog.Title className={styles.title}>{t('settings.title')}</Dialog.Title>
-                <Dialog.Description className={styles.description}>
-                  {t('settings.description')}
-                </Dialog.Description>
-              </div>
+          <div className={styles.header}>
+            <div className={styles.heading}>
+              <Dialog.Title className={styles.title}>{t('settings.title')}</Dialog.Title>
+              <Dialog.Description className={styles.description}>
+                {t('settings.description')}
+              </Dialog.Description>
             </div>
-
+            <button
+              type="button"
+              className={styles['close-button']}
+              aria-label={t('common.close')}
+              onClick={() => onOpenChange(false)}
+            >
+              <X className={styles.icon} aria-hidden="true" />
+            </button>
+          </div>
+          <div className={styles['dialog-scroll']}>
             <div className={styles.fields}>
               <fieldset className={styles.fieldset}>
                 <legend className={styles.legend}>{t('settings.appearanceLegend')}</legend>
@@ -176,6 +183,28 @@ export function SettingsDialog({
                     </span>
                   </RadioOption>
                 </div>
+                <span className={styles['field-label']}>{t('settings.docWidthLegend')}</span>
+                <div
+                  className={styles['width-options']}
+                  role="group"
+                  aria-label={t('settings.docWidthLegend')}
+                >
+                  {DOC_WIDTH_OPTIONS.map(({ value, labelKey }) => (
+                    <label key={value} className={styles['width-option']}>
+                      <input
+                        type="radio"
+                        className={styles['radio-input']}
+                        name={docWidthGroupName}
+                        checked={activeDocWidth === value}
+                        onChange={() => {
+                          void handleUpdate({ docWidth: value });
+                        }}
+                      />
+                      <span>{t(labelKey)}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className={styles.note}>{t('settings.docWidthNote')}</p>
                 <div className={styles['export-row']}>
                   <button
                     type="button"

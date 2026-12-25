@@ -30,22 +30,26 @@ function lookupKey(resource: Record<string, unknown>, key: string): unknown {
 function build(overrides: Partial<Parameters<typeof buildMenuTemplate>[0]> = {}) {
   const t = vi.fn((key: string) => `T[${key}]`);
   const onCommand = vi.fn();
+  const onThemeChange = vi.fn();
   const template = buildMenuTemplate({
     t,
     pageMode: 'multi-tab',
+    theme: 'system',
     onCommand,
+    onThemeChange,
     ...overrides,
   });
-  return { template, t, onCommand };
+  return { template, t, onCommand, onThemeChange };
 }
 
 describe('buildMenuTemplate', () => {
-  it('builds File/View/Help menus where every label comes from menu i18n keys', () => {
+  it('builds File/View/Theme/Help menus where every label comes from menu i18n keys', () => {
     const { template, t } = build();
 
     expect(template.map((item) => item.label)).toEqual([
       'T[menu.file]',
       'T[menu.view]',
+      'T[menu.theme]',
       'T[menu.help]',
     ]);
 
@@ -76,9 +80,25 @@ describe('buildMenuTemplate', () => {
     }
   });
 
-  it('wires every clickable item to a centralized command ID', () => {
+  it('wires theme radio items to the theme callback and reflects the active theme', () => {
+    const { template, onThemeChange } = build({ theme: 'light' });
+    const themeMenu = template.find((item) => item.label === 'T[menu.theme]');
+    expect(themeMenu?.submenu?.map((item) => [item.label, item.type, item.checked])).toEqual([
+      ['T[menu.themeSystem]', 'radio', false],
+      ['T[menu.themeLight]', 'radio', true],
+      ['T[menu.themeDark]', 'radio', false],
+    ]);
+    for (const item of themeMenu?.submenu ?? []) {
+      item.click?.();
+    }
+    expect(onThemeChange.mock.calls.map(([theme]) => theme)).toEqual(['system', 'light', 'dark']);
+  });
+
+  it('wires every clickable command item to a centralized command ID', () => {
     const { template, onCommand } = build();
-    const clickable = collectItems(template).filter((item) => typeof item.click === 'function');
+    const clickable = collectItems(template).filter(
+      (item) => typeof item.click === 'function' && item.type !== 'radio',
+    );
 
     expect(clickable.length).toBeGreaterThan(0);
     for (const item of clickable) {
@@ -138,17 +158,21 @@ describe('buildMenuTemplate', () => {
       const zh = buildMenuTemplate({
         t: (key) => getMainT(key),
         pageMode: 'multi-tab',
+        theme: 'system',
         onCommand: () => {},
+        onThemeChange: () => {},
       });
-      expect(zh.map((item) => item.label)).toEqual(['文件', '视图', '帮助']);
+      expect(zh.map((item) => item.label)).toEqual(['文件', '视图', '主题', '帮助']);
 
       setMainLanguage('en-US', '');
       const en = buildMenuTemplate({
         t: (key) => getMainT(key),
         pageMode: 'multi-tab',
+        theme: 'system',
         onCommand: () => {},
+        onThemeChange: () => {},
       });
-      expect(en.map((item) => item.label)).toEqual(['File', 'View', 'Help']);
+      expect(en.map((item) => item.label)).toEqual(['File', 'View', 'Theme', 'Help']);
     } finally {
       setMainLanguage('zh-CN', '');
     }

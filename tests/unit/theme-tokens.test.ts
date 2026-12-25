@@ -135,6 +135,8 @@ describe('light and dark theme tokens', () => {
       '--tv-size-tabbar-height: 2.5rem;',
       '--tv-size-statusbar-height: 1.625rem;',
       '--tv-size-doc-max-width: 48.75rem;',
+      '--tv-size-doc-wide-max-width: 65rem;',
+      '--tv-size-doc-full-max-width: 100%;',
       '--tv-size-welcome-max-width: 40rem;',
       '--tv-size-control-height: 2rem;',
       '--tv-size-control-small: 1.75rem;',
@@ -155,7 +157,7 @@ describe('light and dark theme tokens', () => {
     const css = readFileSync(documentPath, 'utf8');
     expect(css).toContain('@layer document');
     expect(css).toContain('.tv-document');
-    expect(css).toContain('--tv-size-doc-max-width');
+    expect(css).toContain('--tv-doc-max-width');
     expect(css).not.toMatch(/#[0-9a-f]{3,8}/i);
   });
 });

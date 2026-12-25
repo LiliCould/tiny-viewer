@@ -48,6 +48,8 @@
     --tv-size-tabbar-height: 2.5rem;
     --tv-size-statusbar-height: 1.625rem;
     --tv-size-doc-max-width: 48.75rem;
+    --tv-size-doc-wide-max-width: 65rem;
+    --tv-size-doc-full-max-width: 100%;
     --tv-size-doc-padding-inline: 3rem;
     --tv-size-welcome-max-width: 40rem;
     --tv-size-dialog-width: 35rem;
@@ -128,12 +130,21 @@
     --tv-tab-max-width: var(--tv-size-tab-max-width);
     --tv-tree-indent-step: var(--tv-spacing-4);
     --tv-welcome-max-width: var(--tv-size-welcome-max-width);
+    --tv-doc-max-width: var(--tv-size-doc-max-width);
     --tv-dialog-width: var(--tv-size-dialog-width);
     --tv-dialog-wide-width: var(--tv-size-dialog-wide);
     --tv-dialog-small-width: var(--tv-size-dialog-small);
     --tv-dialog-max-width: var(--tv-size-dialog-max-width);
     --tv-dialog-max-height: var(--tv-size-dialog-max-height);
     --tv-error-max-width: 40rem;
+  }
+
+  :root[data-doc-width='wide'] {
+    --tv-doc-max-width: var(--tv-size-doc-wide-max-width);
+  }
+
+  :root[data-doc-width='full'] {
+    --tv-doc-max-width: var(--tv-size-doc-full-max-width);
   }
 
   :root[data-theme='dark'] {

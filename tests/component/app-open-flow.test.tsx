@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
 import { rendererI18n } from '../../src/renderer/i18n';
 import { useUiStore } from '../../src/renderer/stores/uiStore';
+import { PROJECT_URLS } from '../../src/shared/constants/app';
 import { createBridgeError } from '../../src/shared/ipc-error';
 import type {
   AppOnOpenRequestEvent,
@@ -77,6 +78,7 @@ function createFakeApi() {
       confirmCloseWindow,
       confirmRemoveProject,
       logWrite,
+      openExternal: vi.fn(async () => ({ opened: true as const })),
       onOpenRequest: (listener) => {
         openListeners.add(listener);
         return () => openListeners.delete(listener);
@@ -156,6 +158,7 @@ function createFakeApi() {
     listProjects,
     getTree,
     logWrite,
+    openExternal: vi.fn(async () => ({ opened: true as const })),
     emitOpen(event: AppOnOpenRequestEvent) {
       for (const listener of [...openListeners]) {
         listener(event);
@@ -226,6 +229,31 @@ describe('App open/close command wiring', () => {
     fake.emitMenu('window:close');
     await waitFor(() => {
       expect(fake.closeWindow).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('opens the About dialog and trusted repository links from the Help menu', async () => {
+    const fake = createFakeApi();
+    window.tinyViewer = fake.api;
+    const user = userEvent.setup();
+    render(<App />);
+    await waitFor(() => {
+      expect(fake.listenerCounts().menu).toBe(1);
+    });
+
+    fake.emitMenu('app:open-repository');
+    await waitFor(() => {
+      expect(fake.api.app.openExternal).toHaveBeenCalledWith({ url: PROJECT_URLS.repository });
+    });
+
+    fake.emitMenu('app:about');
+    const dialog = await screen.findByRole('dialog', {
+      name: rendererI18n.t('menu.appAbout'),
+    });
+    expect(dialog).toHaveTextContent('0.1.0');
+    await user.click(within(dialog).getByRole('link', { name: /README/ }));
+    await waitFor(() => {
+      expect(fake.api.app.openExternal).toHaveBeenCalledWith({ url: PROJECT_URLS.readme });
     });
   });
 

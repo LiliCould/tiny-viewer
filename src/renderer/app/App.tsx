@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
+import { PROJECT_URLS, type ProjectUrl } from '../../shared/constants/app';
 import { COMMANDS, type CommandId } from '../../shared/constants/commands';
 import { decodeTinyViewerError } from '../../shared/errors';
 import { buildThemeCss } from '../../shared/theme';
 import type { OpenChoice, ProjectWithExists, Settings } from '../../shared/types';
+import { AboutDialog } from '../features/about/AboutDialog';
 import { ModeSwitch } from '../components/ModeSwitch';
 import { EditorController } from '../editor/EditorController';
 import { SourceEditor } from '../editor/SourceEditor';
@@ -36,6 +38,7 @@ import { useRemoveProject } from '../features/workspace/useRemoveProject';
 import { useSwitchProject } from '../features/workspace/useSwitchProject';
 import { WorkspaceSidebar } from '../features/workspace/WorkspaceSidebar';
 import { useAppTheme } from '../hooks/useAppTheme';
+import { useDocumentWidth } from '../hooks/useDocumentWidth';
 import { useRecoveryDraft } from '../hooks/useRecoveryDraft';
 import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
 import { rendererI18n, resolveLocale } from '../i18n';
@@ -59,12 +62,15 @@ function AppContent() {
       }),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [aboutVersion, setAboutVersion] = useState<string | null>(null);
   const [missingDialogDocId, setMissingDialogDocId] = useState<string | null>(null);
   const pendingSavesRef = useRef(new Map<string, Promise<SaveDocumentResult>>());
   const { i18n } = useTranslation();
   const ready = useStore(store, (state) => state.ready);
   const settings = useStore(store, (state) => state.settings);
   useAppTheme(settings?.theme);
+  useDocumentWidth(settings?.docWidth);
   const projects = useStore(store, (state) => state.projects);
   const context = useStore(store, (state) => state.context);
   const error = useStore(store, (state) => state.error);
@@ -493,7 +499,18 @@ function AppContent() {
     commandHandlers.set(COMMANDS.windowClose, () => {
       void api.window.close().catch(reportError);
     });
-    // 其余未实现命令暂不处理。
+    commandHandlers.set(COMMANDS.appAbout, () => {
+      setAboutOpen(true);
+      void api.app
+        .getInfo()
+        .then((info) => {
+          setAboutVersion(info.version);
+        })
+        .catch(reportError);
+    });
+    commandHandlers.set(COMMANDS.appOpenRepository, () => {
+      void api.app.openExternal({ url: PROJECT_URLS.repository }).catch(reportError);
+    });
     return api.app.onMenuCommand(({ commandId }) => {
       commandHandlers.get(commandId)?.();
     });
@@ -657,6 +674,14 @@ function AppContent() {
           onExportTheme={handleExportTheme}
         />
       ) : null}
+      <AboutDialog
+        open={aboutOpen}
+        version={aboutVersion}
+        onOpenChange={setAboutOpen}
+        onOpenUrl={(url: ProjectUrl) => {
+          void api.app.openExternal({ url }).catch(reportError);
+        }}
+      />
       <RecoveryDialog
         open={recoveryRestore.open}
         items={recoveryRestore.items}

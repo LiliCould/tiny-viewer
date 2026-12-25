@@ -136,7 +136,7 @@
     display: flex;
     align-items: center;
     gap: var(--tv-spacing-3);
-    width: min(calc(100% - 2 * var(--tv-spacing-12)), var(--tv-size-doc-max-width));
+    width: min(calc(100% - 2 * var(--tv-spacing-12)), var(--tv-doc-max-width));
     margin: var(--tv-spacing-4) auto var(--tv-spacing-0);
     padding: var(--tv-spacing-2) var(--tv-spacing-3);
     border: var(--tv-border-width) solid var(--tv-color-warning-border);

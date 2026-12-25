@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   actions.
 - Custom pine-sprig application icon with SVG masters, transparent PNG previews, multi-size
   Windows ICO assets, a dark variant and runtime window icon integration.
+- Adjustable document column width in settings (Comfortable / Wide default / Full) shared by
+  source editor, document styles and the inline conflict notice.
+- In-app About dialog with version, clickable README and GitHub repository links, plus a
+  top-level Theme menu for switching Follow system / Light / Dark directly from the menu bar.
 - End-to-end coverage for theme switching, system theme following, theme CSS export and
   conflict prompt layout.
 
@@ -49,7 +53,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Recent projects on the welcome page are now clickable rows that open or focus the workspace
   through the same switching and unsaved-change guard flow as the sidebar.
 - Tab strips hide their horizontal scrollbar while keeping the active tab scrolled into view,
-  and the settings close button stays pinned to the dialog's top-right corner while scrolling.
+  and the settings close button stays pinned to a fixed header without overlapping scrolling
+  fields.
+- Help menu About/Repository actions now open the README/repository in the default browser
+  through an allowlisted main-process external-link bridge.
 - The main process now syncs the persisted theme setting with Electron's native theme source
   so native window chrome and menus follow light, dark and system themes; the application icon
   now appears in window chrome.
@@ -67,5 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   control is borderless, and welcome project rows are flat list entries.
 - Buttons now use compact 32px/28px heights, 8px corner radii and quieter ghost styling for
   secondary actions; scrollbars outside the tab strip use a thin rounded token-based style.
+- The three-state mode switch is now a compact icon-only segmented control in the top bar with
+  accessible labels and tooltips.
 
 [Unreleased]: https://github.com/LiliCould/tiny-viewer/commits/main

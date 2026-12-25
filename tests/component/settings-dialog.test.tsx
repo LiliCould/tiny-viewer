@@ -111,6 +111,28 @@ describe('SettingsDialog', () => {
     expect(onUpdate).toHaveBeenCalledWith({ theme: 'dark' });
   });
 
+  it('renders document width choices with wide as default and updates the selection', async () => {
+    const user = userEvent.setup();
+    const { i18n, onUpdate } = renderDialog();
+
+    const widthGroup = screen.getByRole('group', { name: i18n.t('settings.docWidthLegend') });
+    const comfortable = within(widthGroup).getByRole('radio', {
+      name: i18n.t('settings.docWidthComfortable'),
+    });
+    const wide = within(widthGroup).getByRole('radio', {
+      name: i18n.t('settings.docWidthWide'),
+    });
+    const full = within(widthGroup).getByRole('radio', {
+      name: i18n.t('settings.docWidthFull'),
+    });
+    expect(wide).toBeChecked();
+    expect(comfortable).not.toBeChecked();
+    expect(full).not.toBeChecked();
+
+    await user.click(full);
+    expect(onUpdate).toHaveBeenCalledWith({ docWidth: 'full' });
+  });
+
   it('exports the current theme CSS and reports success or localized failure', async () => {
     const user = userEvent.setup();
     const onExportTheme = vi.fn(async () => true);

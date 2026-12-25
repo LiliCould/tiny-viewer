@@ -4,6 +4,12 @@ export const APP_ICON = {
   fileName: 'icon.png',
   buildDirectory: 'build',
 } as const;
+/** 项目公开链接；外部打开 IPC 仅允许这些地址。 */
+export const PROJECT_URLS = {
+  repository: 'https://github.com/LiliCould/tiny-viewer',
+  readme: 'https://github.com/LiliCould/tiny-viewer/blob/main/README.md',
+} as const;
+export type ProjectUrl = (typeof PROJECT_URLS)[keyof typeof PROJECT_URLS];
 export const MARKDOWN_EXTENSION = '.md' as const;
 /** 工作区扫描与监听需要忽略的目录名（按小写比较）。 */
 export const WORKSPACE_IGNORED_DIRECTORIES = ['node_modules'] as const;

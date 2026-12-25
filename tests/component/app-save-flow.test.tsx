@@ -87,6 +87,7 @@ function createFakeApi() {
       confirmCloseWindow,
       confirmRemoveProject: vi.fn(async () => ({ removed: true })),
       logWrite,
+      openExternal: vi.fn(async () => ({ opened: true as const })),
       onOpenRequest: (listener) => {
         openListeners.add(listener);
         return () => openListeners.delete(listener);

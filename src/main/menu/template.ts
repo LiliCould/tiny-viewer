@@ -1,11 +1,12 @@
 import type { CommandId } from '../../shared/constants/commands';
 import { COMMANDS } from '../../shared/constants/commands';
-import type { PageMode } from '../../shared/types';
+import type { PageMode, ThemeSetting } from '../../shared/types';
 
 /** 与 Electron MenuItemConstructorOptions 结构兼容的菜单模板节点。 */
 export interface MenuItemTemplate {
   label?: string;
-  type?: 'normal' | 'separator' | 'submenu';
+  type?: 'normal' | 'separator' | 'submenu' | 'radio';
+  checked?: boolean;
   enabled?: boolean;
   accelerator?: string;
   submenu?: MenuItemTemplate[];
@@ -15,7 +16,9 @@ export interface MenuItemTemplate {
 export interface BuildMenuTemplateArgs {
   t(key: string): string;
   pageMode: PageMode;
+  theme: ThemeSetting;
   onCommand(commandId: CommandId): void;
+  onThemeChange(theme: ThemeSetting): void;
 }
 
 const ACCELERATORS = {
@@ -38,7 +41,9 @@ const ACCELERATORS = {
 export function buildMenuTemplate({
   t,
   pageMode,
+  theme,
   onCommand,
+  onThemeChange,
 }: BuildMenuTemplateArgs): MenuItemTemplate[] {
   const item = (
     labelKey: string,
@@ -48,6 +53,12 @@ export function buildMenuTemplate({
     label: t(labelKey),
     click: () => onCommand(commandId),
     ...extra,
+  });
+  const themeItem = (labelKey: string, value: ThemeSetting): MenuItemTemplate => ({
+    label: t(labelKey),
+    type: 'radio',
+    checked: theme === value,
+    click: () => onThemeChange(value),
   });
 
   return [
@@ -75,6 +86,14 @@ export function buildMenuTemplate({
       submenu: [
         item('menu.appRecovery', COMMANDS.appRecovery),
         item('menu.appSettings', COMMANDS.appSettings, { accelerator: ACCELERATORS.appSettings }),
+      ],
+    },
+    {
+      label: t('menu.theme'),
+      submenu: [
+        themeItem('menu.themeSystem', 'system'),
+        themeItem('menu.themeLight', 'light'),
+        themeItem('menu.themeDark', 'dark'),
       ],
     },
     {

@@ -22,6 +22,10 @@
   "menu": {
     "file": "文件",
     "view": "视图",
+    "theme": "主题",
+    "themeSystem": "跟随系统",
+    "themeLight": "浅色",
+    "themeDark": "深色",
     "help": "帮助",
     "fileNew": "新建",
     "fileOpen": "打开文件…",
@@ -111,6 +115,11 @@
     "openFile": "打开文件",
     "singlePageHint": "单页模式每次只打开一个 Markdown 文件，窗口内不显示项目列表。"
   },
+  "about": {
+    "version": "版本 {{version}}",
+    "readme": "README 文档",
+    "repository": "GitHub 仓库"
+  },
   "projects": {
     "title": "项目",
     "remove": "移除项目",
@@ -161,6 +170,11 @@
     "themeSystemDescription": "跟随系统设置自动切换浅色与深色",
     "themeLightDescription": "暖纸白底，适合白天与明亮环境",
     "themeDarkDescription": "深墨绿底，降低夜间阅读亮度",
+    "docWidthLegend": "正文宽度",
+    "docWidthComfortable": "舒适",
+    "docWidthWide": "宽",
+    "docWidthFull": "铺满",
+    "docWidthNote": "调整正文与源码编辑区的最大宽度",
     "exportThemeCss": "导出当前主题 CSS",
     "exportThemeHint": "导出为单个 CSS 文件（含当前主题令牌）",
     "exportThemeSuccess": "主题 CSS 已导出",

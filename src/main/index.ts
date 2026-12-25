@@ -5,6 +5,7 @@ import {
   ipcMain,
   Menu,
   nativeTheme,
+  shell,
   type OpenDialogOptions,
   type SaveDialogOptions,
 } from 'electron';
@@ -451,6 +452,7 @@ async function bootstrap(): Promise<void> {
     const template = buildMenuTemplate({
       t: (key) => getMainT(key),
       pageMode: settings.pageMode,
+      theme: settings.theme,
       onCommand: (commandId) => {
         const focusedId = services.windows.focusedId;
         if (!focusedId) {
@@ -460,6 +462,13 @@ async function bootstrap(): Promise<void> {
           sendToWindow(focusedId, IPC_EVENTS.appOnMenuCommand, { commandId });
         } catch (error) {
           services.logger.warn('Failed to send menu command', error);
+        }
+      },
+      onThemeChange: (theme) => {
+        try {
+          services.config.update({ theme });
+        } catch (error) {
+          services.logger.warn('Failed to update theme from menu', error);
         }
       },
     });
@@ -484,6 +493,9 @@ async function bootstrap(): Promise<void> {
       version: app.getVersion(),
       isDev: !app.isPackaged,
     }),
+    openExternal: async (url) => {
+      await shell.openExternal(url);
+    },
     onConfigChanged: (settings) => {
       applyNativeTheme(nativeTheme, settings.theme);
       rebuildMenu();

@@ -8,10 +8,12 @@ import type {
   AppConfirmRemoveProjectResponse,
   AppInfo,
   AppNewWindowRequest,
+  AppOpenExternalResponse,
   AppNewWindowResponse,
   AppOnMenuCommandEvent,
   AppOnNewUntitledEvent,
   AppOnOpenRequestEvent,
+  AppOpenExternalRequest,
   AppOpenTargetRequest,
   AppOpenTargetResponse,
   AppRestoreDraftRequest,
@@ -170,6 +172,8 @@ const api: TinyViewerApi = {
       invoke<AppConfirmCloseWindowResponse>(IPC.appConfirmCloseWindow, request),
     confirmRemoveProject: (request: AppConfirmRemoveProjectRequest) =>
       invoke<AppConfirmRemoveProjectResponse>(IPC.appConfirmRemoveProject, request),
+    openExternal: (request: AppOpenExternalRequest) =>
+      invoke<AppOpenExternalResponse>(IPC.appOpenExternal, request),
     logWrite: (request: LogWriteRequest) => invoke<LogWriteResponse>(IPC.logWrite, request),
     onOpenRequest: (listener) =>
       subscribe<AppOnOpenRequestEvent>(IPC_EVENTS.appOnOpenRequest, listener),

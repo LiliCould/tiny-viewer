@@ -3,6 +3,7 @@
  * runtime contracts and compile-time types cannot drift apart.
  */
 import type {
+  DocumentWidthSetting,
   LanguageSetting,
   PageMode,
   Settings,
@@ -41,6 +42,8 @@ import type {
   AppOnMenuCommandEvent,
   AppOnNewUntitledEvent,
   AppOnOpenRequestEvent,
+  AppOpenExternalRequest,
+  AppOpenExternalResponse,
   AppOpenTargetRequest,
   AppOpenTargetResponse,
   AppRestoreDraftRequest,
@@ -102,7 +105,15 @@ import type {
 import type { CommandId } from './constants/commands';
 import type { ErrorCode, ErrorMessageKey, ErrorParams, ErrorPayload } from './errors';
 
-export type { LanguageSetting, PageMode, Settings, SettingsPatch, ThemeSetting, ResolvedTheme };
+export type {
+  DocumentWidthSetting,
+  LanguageSetting,
+  PageMode,
+  Settings,
+  SettingsPatch,
+  ThemeSetting,
+  ResolvedTheme,
+};
 
 export type {
   DirNode,
@@ -126,6 +137,8 @@ export type { CommandId };
 
 export type {
   AppInfo,
+  AppOpenExternalRequest,
+  AppOpenExternalResponse,
   AppRestoreDraftRequest,
   AppRestoreDraftResponse,
   DialogPickResult,
@@ -174,6 +187,7 @@ export interface TinyViewerApi {
     confirmRemoveProject(
       request: AppConfirmRemoveProjectRequest,
     ): Promise<AppConfirmRemoveProjectResponse>;
+    openExternal(request: AppOpenExternalRequest): Promise<AppOpenExternalResponse>;
     logWrite(request: LogWriteRequest): Promise<LogWriteResponse>;
     onOpenRequest(listener: EventListener<AppOnOpenRequestEvent>): Unsubscribe;
     onNewUntitled(listener: EventListener<AppOnNewUntitledEvent>): Unsubscribe;
