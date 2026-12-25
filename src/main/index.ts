@@ -46,6 +46,7 @@ import {
   type IpcWindowPort,
 } from './ipc/register';
 import { buildMenuTemplate } from './menu/template';
+import { extractOpenPath } from './open/argv';
 import { pickInitialWindowKind } from './open/coordinator';
 import {
   createOpenService,
@@ -72,6 +73,14 @@ interface ActiveRuntime {
   onBeforeQuit(event: { preventDefault(): void }): void;
   activate(): void;
 }
+
+const OPEN_PATH_OPTIONS = {
+  appPath: app.getAppPath(),
+  mainEntryPaths: [
+    path.join(import.meta.dirname, 'index.js'),
+    path.join(import.meta.dirname, 'index.cjs'),
+  ],
+};
 
 const pendingOpenPaths: string[] = [];
 let activeRuntime: ActiveRuntime | null = null;
@@ -173,34 +182,6 @@ function createDialogPort(): IpcDialogPort {
       return { canceled: false, path: result.filePath };
     },
   };
-}
-
-function findPathArgument(argv: string[]): string | undefined {
-  const args = argv.slice(1);
-  const appPath = normalizePath(app.getAppPath());
-  const mainEntries = new Set([
-    normalizePath(path.join(import.meta.dirname, 'index.js')),
-    normalizePath(path.join(import.meta.dirname, 'index.cjs')),
-  ]);
-  let afterTerminator = false;
-  for (const arg of args) {
-    if (!afterTerminator && arg === '--') {
-      afterTerminator = true;
-      continue;
-    }
-    if (!afterTerminator && arg.startsWith('-')) {
-      continue;
-    }
-    if (arg.trim().length === 0 || arg === '.' || arg === '..') {
-      continue;
-    }
-    const resolved = normalizePath(arg);
-    if (resolved === appPath || mainEntries.has(resolved)) {
-      continue;
-    }
-    return resolved;
-  }
-  return undefined;
 }
 
 async function bootstrap(): Promise<void> {
@@ -676,7 +657,8 @@ async function bootstrap(): Promise<void> {
     },
   };
 
-  const startupTarget = findPathArgument(process.argv) ?? pendingOpenPaths.shift();
+  const startupTarget =
+    extractOpenPath(process.argv, OPEN_PATH_OPTIONS) ?? pendingOpenPaths.shift();
   if (startupTarget !== undefined) {
     await openPath(startupTarget);
     if (services.windows.list().length === 0) {
@@ -706,7 +688,7 @@ if (!hasSingleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', (_event, argv) => {
-    const target = findPathArgument(argv);
+    const target = extractOpenPath(argv, OPEN_PATH_OPTIONS);
     if (activeRuntime) {
       if (target !== undefined) {
         void activeRuntime.openPath(target);
