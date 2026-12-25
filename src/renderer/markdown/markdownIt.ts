@@ -5,10 +5,16 @@ import {
   SOURCE_LINE_ATTRIBUTE,
   SOURCE_LINE_BLOCK_TOKENS,
 } from '../../shared/constants/markdown';
+import { buildOutline, type OutlineItem } from './outline';
 
 export interface MarkdownRenderOptions {
   docFilePath?: string | null;
   imageFallbackText?: string;
+}
+
+export interface RenderDocumentResult {
+  html: string;
+  outline: OutlineItem[];
 }
 
 const SOURCE_LINE_TOKEN_TYPES: ReadonlySet<string> = new Set(SOURCE_LINE_BLOCK_TOKENS);
@@ -60,16 +66,41 @@ export function createMarkdownIt(): MarkdownItInstance {
   return md;
 }
 
-export function renderMarkdown(source: string, _options: MarkdownRenderOptions = {}): string {
+export function renderDocument(
+  source: string,
+  _options: MarkdownRenderOptions = {},
+): RenderDocumentResult {
   const md = createMarkdownIt();
   const env: Record<string, unknown> = {};
   const tokens = md.parse(source, env);
+  const outline = buildOutline(tokens);
 
+  let headingIndex = 0;
   for (const token of tokens) {
     if (token.map !== null && SOURCE_LINE_TOKEN_TYPES.has(token.type)) {
       token.attrSet(SOURCE_LINE_ATTRIBUTE, String(token.map[0]));
     }
+    if (token.type === 'heading_open') {
+      const item = outline[headingIndex];
+      if (item) {
+        token.attrSet('id', item.id);
+      }
+      headingIndex += 1;
+    }
   }
 
-  return md.renderer.render(tokens, md.options, env);
+  return {
+    html: md.renderer.render(tokens, md.options, env),
+    outline,
+  };
+}
+
+export function renderMarkdown(source: string, options: MarkdownRenderOptions = {}): string {
+  return renderDocument(source, options).html;
+}
+
+export function extractOutline(source: string): OutlineItem[] {
+  const md = createMarkdownIt();
+  const tokens = md.parse(source, {});
+  return buildOutline(tokens);
 }
