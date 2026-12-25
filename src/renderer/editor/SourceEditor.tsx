@@ -81,7 +81,11 @@ export function SourceEditor({
 
   return (
     <div
-      className={clsx(styles.editor, mode === 'edit' && 'tv-document')}
+      className={clsx(
+        styles.editor,
+        'tv-editor-root',
+        mode === 'edit' ? 'tv-document tv-editor-live' : 'tv-editor-source',
+      )}
       data-editor-mode={mode}
       role="region"
       aria-label={t('editor.label')}

@@ -46,6 +46,12 @@ test('supports three-state switching, table editing, source formatting and relat
   apps.push(app);
   await waitForEditor(page);
 
+  await page.locator('.cm-content').click();
+  const editorOutline = await page.locator('.cm-editor').evaluate((element) => {
+    return getComputedStyle(element).outlineStyle;
+  });
+  expect(editorOutline).toBe('none');
+
   const modeGroup = page.getByRole('radiogroup', { name: zhCommon.editor.modeLegend });
   await expect(
     modeGroup.getByRole('radio', { name: zhCommon.editor.modeRead, exact: true }),

@@ -14,6 +14,10 @@ export const editorTheme = EditorView.theme({
     height: 'var(--tv-size-full)',
     backgroundColor: 'var(--tv-color-bg)',
     color: 'var(--tv-color-text)',
+    outline: 'none',
+  },
+  '&.cm-focused': {
+    outline: 'none',
   },
   '.cm-scroller': {
     overflow: 'auto',

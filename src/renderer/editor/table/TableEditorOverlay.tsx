@@ -81,24 +81,47 @@ export function TableEditorOverlay({
   useLayoutEffect(() => {
     const overlay = overlayRef.current;
     if (!overlay) {
-      return;
+      return undefined;
     }
     const host = overlay.parentElement;
-    const widget = host?.querySelector('.tv-table-widget');
-    let top = 0;
-    let left = 0;
-    let width = 0;
-    if (host && widget) {
-      const hostRect = host.getBoundingClientRect();
-      const widgetRect = widget.getBoundingClientRect();
-      top = widgetRect.top - hostRect.top;
-      left = widgetRect.left - hostRect.left;
-      width = widgetRect.width;
-    }
-    overlay.style.setProperty('--tv-table-overlay-top', `${String(top)}px`);
-    overlay.style.setProperty('--tv-table-overlay-left', `${String(left)}px`);
-    overlay.style.setProperty('--tv-table-overlay-width', `${String(width)}px`);
-  }, [model, session.range.from, session.range.to]);
+
+    const updatePosition = (): void => {
+      const currentOverlay = overlayRef.current;
+      if (!currentOverlay) {
+        return;
+      }
+      const widget = host?.querySelector('.tv-table-widget.tv-table-active');
+      let top = 0;
+      let left = 0;
+      let width = 0;
+      if (host && widget) {
+        const hostRect = host.getBoundingClientRect();
+        const widgetRect = widget.getBoundingClientRect();
+        top = widgetRect.top - hostRect.top;
+        left = widgetRect.left - hostRect.left;
+        width = widgetRect.width;
+      }
+      currentOverlay.style.setProperty('--tv-table-overlay-top', `${String(top)}px`);
+      currentOverlay.style.setProperty('--tv-table-overlay-left', `${String(left)}px`);
+      currentOverlay.style.setProperty('--tv-table-overlay-width', `${String(width)}px`);
+    };
+
+    updatePosition();
+    const scroller = host?.querySelector('.cm-scroller');
+    scroller?.addEventListener('scroll', updatePosition, { passive: true });
+    window.addEventListener('resize', updatePosition);
+    const frame =
+      typeof window.requestAnimationFrame === 'function'
+        ? window.requestAnimationFrame(updatePosition)
+        : null;
+    return () => {
+      scroller?.removeEventListener('scroll', updatePosition);
+      window.removeEventListener('resize', updatePosition);
+      if (frame !== null) {
+        window.cancelAnimationFrame(frame);
+      }
+    };
+  }, [model, session.docId, session.range.from, session.range.to]);
 
   const applyModel = useCallback(
     (next: TableModel): void => {
