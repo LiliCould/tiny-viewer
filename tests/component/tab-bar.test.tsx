@@ -24,6 +24,7 @@ function createTab(id: string, overrides: Partial<DocumentMeta> = {}): DocumentM
     baselineVersion: 'v1',
     encoding: 'utf8',
     eol: 'lf',
+    mode: 'edit',
     conflict: null,
     missing: false,
     ...overrides,
@@ -113,7 +114,7 @@ describe('TabBar', () => {
     const onModeChange = vi.fn();
     const { i18n } = renderTabBar({
       onSelect,
-      trailing: <ModeSwitch value="source" onChange={onModeChange} disabledModes={['read']} />,
+      trailing: <ModeSwitch value="source" onChange={onModeChange} disabledModes={['edit']} />,
     });
     const tabList = screen.getByRole('tablist', { name: i18n.t('tabs.list') });
     const modeGroup = screen.getByRole('radiogroup', { name: i18n.t('editor.modeLegend') });

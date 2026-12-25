@@ -1,3 +1,4 @@
+import { DEFAULT_EDITOR_MODE } from '../../../shared/constants/editor';
 import { decodeTinyViewerError, type ErrorPayload } from '../../../shared/errors';
 import type { RecoveryDraft, RecoveryState } from '../../../shared/schemas/recovery';
 import type { TinyViewerApi, WindowContext } from '../../../shared/types';
@@ -42,6 +43,7 @@ export function buildRestoredDocument(
     baselineVersion: draft.baselineVersion,
     encoding: draft.encoding,
     eol: draft.eol,
+    mode: DEFAULT_EDITOR_MODE,
     missing: state === 'missing',
     conflict:
       state === 'conflict' ? { currentVersion: currentVersion ?? '', keepMine: false } : null,

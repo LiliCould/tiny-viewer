@@ -156,4 +156,49 @@ describe('EditorController', () => {
     controller.focus();
     expect(focusSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('tracks per-document modes and switches edit/source without rebuilding state or losing undo', () => {
+    const { controller, view } = createAttachedController();
+    controller.createDocument('a', 'alpha');
+    controller.createDocument('b', 'beta');
+    controller.activate('a');
+
+    expect(controller.getMode('a')).toBe('edit');
+    view.dispatch({ changes: { from: 5, insert: ' one' }, userEvent: 'input' });
+    view.dispatch({ selection: { anchor: 2 } });
+
+    controller.setMode('a', 'source');
+    expect(controller.getMode('a')).toBe('source');
+    expect(view.state.selection.main.head).toBe(2);
+    expect(undo(view)).toBe(true);
+    expect(controller.getText('a')).toBe('alpha');
+
+    controller.setMode('b', 'read');
+    controller.activate('b');
+    expect(controller.getMode('b')).toBe('read');
+    expect(controller.getText('b')).toBe('beta');
+
+    controller.activate('a');
+    expect(controller.getMode('a')).toBe('source');
+    expect(view.state.doc.toString()).toBe('alpha');
+  });
+
+  it('notifies document change subscribers for edits, replaceText and resetText', () => {
+    const { controller, view } = createAttachedController();
+    const listener = vi.fn();
+    controller.subscribeDocumentChanges(listener);
+    controller.createDocument('a', 'alpha');
+    controller.createDocument('b', 'beta');
+    controller.activate('a');
+    listener.mockClear();
+
+    view.dispatch({ changes: { from: 5, insert: ' one' }, userEvent: 'input' });
+    expect(listener).toHaveBeenLastCalledWith('a');
+
+    controller.replaceText('b', 'replaced', { suppressDirty: true });
+    expect(listener).toHaveBeenLastCalledWith('b');
+
+    controller.resetText('a', 'disk');
+    expect(listener).toHaveBeenLastCalledWith('a');
+  });
 });

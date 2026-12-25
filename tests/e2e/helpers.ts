@@ -153,7 +153,7 @@ interface LocaleCommon {
     label: string;
     modeLegend: string;
     modeSource: string;
-    modeLive: string;
+    modeEdit: string;
     modeRead: string;
     modeUnavailable: string;
   };

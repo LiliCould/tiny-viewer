@@ -67,7 +67,7 @@ describe('buildContentSecurityPolicy', () => {
     expect(directives.get('frame-src')).toEqual(["'none'"]);
     expect(directives.get('connect-src')).toEqual(["'self'"]);
     expect(directives.get('style-src')).toEqual(["'self'", "'unsafe-inline'"]);
-    expect(directives.get('img-src')).toEqual(["'self'", 'data:', 'https:']);
+    expect(directives.get('img-src')).toEqual(["'self'", 'tv-asset:', 'data:', 'https:']);
 
     expect(policy).not.toContain("'unsafe-eval'");
     expect(policy).not.toContain('unsafe-eval');

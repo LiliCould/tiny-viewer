@@ -1,4 +1,5 @@
-import { ModeSwitch, type EditorMode } from '../../components/ModeSwitch';
+import type { EditorMode } from '../../../shared/constants/editor';
+import { ModeSwitch } from '../../components/ModeSwitch';
 import styles from './DocumentHeader.module.css';
 
 export interface DocumentHeaderProps {

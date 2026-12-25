@@ -38,7 +38,10 @@
     "appRecovery": "Restore Drafts",
     "appSettings": "Settings…",
     "appAbout": "About tiny-viewer",
-    "appOpenRepository": "Visit Repository"
+    "appOpenRepository": "Visit Repository",
+    "viewModeRead": "Reading Mode",
+    "viewModeEdit": "Live Preview Mode",
+    "viewModeSource": "Source Mode"
   },
   "open": {
     "folderRequiresMultiTab": "Opening folders requires multi-tab mode. Switch the page mode to “Multi-tab” in Settings.",
@@ -145,7 +148,7 @@
     "label": "Source editor",
     "modeLegend": "Editing mode",
     "modeSource": "Source",
-    "modeLive": "Live preview",
+    "modeEdit": "Live preview",
     "modeRead": "Reading",
     "modeUnavailable": "Available in the three-mode editing milestone"
   },

@@ -150,6 +150,7 @@ function seedDocument(
     baselineVersion: 'old-version',
     encoding: 'utf8',
     eol: 'lf',
+    mode: 'edit',
     conflict: null,
     missing: false,
   });
@@ -219,6 +220,7 @@ describe('openTargetInThisWindow', () => {
       baselineVersion: 'v1',
       encoding: 'utf8',
       eol: 'lf',
+      mode: 'edit',
       conflict: null,
       missing: false,
     });
@@ -390,6 +392,7 @@ describe('openTargetInThisWindow', () => {
       baselineVersion: null,
       encoding: 'utf8',
       eol: 'lf',
+      mode: 'edit',
       conflict: null,
       missing: false,
     });

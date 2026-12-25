@@ -80,6 +80,27 @@ describe('buildMenuTemplate', () => {
     }
   });
 
+  it('adds three-state mode commands with Ctrl+1/2/3 accelerators in the View menu', () => {
+    const { template, onCommand } = build();
+    const viewMenu = template.find((item) => item.label === 'T[menu.view]');
+    const modeItems = (viewMenu?.submenu ?? []).filter((item) =>
+      item.label?.startsWith('T[menu.viewMode'),
+    );
+    expect(modeItems.map((item) => [item.label, item.accelerator])).toEqual([
+      ['T[menu.viewModeRead]', 'CmdOrCtrl+1'],
+      ['T[menu.viewModeEdit]', 'CmdOrCtrl+2'],
+      ['T[menu.viewModeSource]', 'CmdOrCtrl+3'],
+    ]);
+    for (const item of modeItems) {
+      item.click?.();
+    }
+    expect(onCommand.mock.calls.map(([commandId]) => commandId)).toEqual([
+      COMMANDS.viewModeRead,
+      COMMANDS.viewModeEdit,
+      COMMANDS.viewModeSource,
+    ]);
+  });
+
   it('wires theme radio items to the theme callback and reflects the active theme', () => {
     const { template, onThemeChange } = build({ theme: 'light' });
     const themeMenu = template.find((item) => item.label === 'T[menu.theme]');

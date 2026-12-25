@@ -30,6 +30,9 @@ const ACCELERATORS = {
   fileSaveAs: 'CmdOrCtrl+Shift+S',
   fileClose: 'CmdOrCtrl+W',
   windowClose: 'CmdOrCtrl+Shift+W',
+  viewModeRead: 'CmdOrCtrl+1',
+  viewModeEdit: 'CmdOrCtrl+2',
+  viewModeSource: 'CmdOrCtrl+3',
   appSettings: 'CmdOrCtrl+,',
 } as const;
 
@@ -84,6 +87,16 @@ export function buildMenuTemplate({
     {
       label: t('menu.view'),
       submenu: [
+        item('menu.viewModeRead', COMMANDS.viewModeRead, {
+          accelerator: ACCELERATORS.viewModeRead,
+        }),
+        item('menu.viewModeEdit', COMMANDS.viewModeEdit, {
+          accelerator: ACCELERATORS.viewModeEdit,
+        }),
+        item('menu.viewModeSource', COMMANDS.viewModeSource, {
+          accelerator: ACCELERATORS.viewModeSource,
+        }),
+        { type: 'separator' },
         item('menu.appRecovery', COMMANDS.appRecovery),
         item('menu.appSettings', COMMANDS.appSettings, { accelerator: ACCELERATORS.appSettings }),
       ],

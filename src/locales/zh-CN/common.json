@@ -38,7 +38,10 @@
     "appRecovery": "恢复草稿",
     "appSettings": "设置…",
     "appAbout": "关于 tiny-viewer",
-    "appOpenRepository": "访问仓库"
+    "appOpenRepository": "访问仓库",
+    "viewModeRead": "阅读模式",
+    "viewModeEdit": "即时渲染模式",
+    "viewModeSource": "源码模式"
   },
   "open": {
     "folderRequiresMultiTab": "打开文件夹需要切换到多标签模式，请在设置中将页面模式切换为“多标签”。",
@@ -145,7 +148,7 @@
     "label": "源码编辑器",
     "modeLegend": "编辑模式",
     "modeSource": "源码",
-    "modeLive": "即时渲染",
+    "modeEdit": "即时渲染",
     "modeRead": "阅读",
     "modeUnavailable": "将在三态编辑阶段提供"
   },

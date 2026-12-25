@@ -22,36 +22,38 @@ describe('ModeSwitch', () => {
     const onChange = vi.fn();
     render(
       <I18nextProvider i18n={i18n}>
-        <ModeSwitch value="source" onChange={onChange} disabledModes={['read', 'live']} />
+        <ModeSwitch value="source" onChange={onChange} disabledModes={['read', 'edit']} />
       </I18nextProvider>,
     );
 
     const group = screen.getByRole('radiogroup', { name: i18n.t('editor.modeLegend') });
     const read = within(group).getByRole('radio', { name: i18n.t('editor.modeRead') });
-    const live = within(group).getByRole('radio', { name: i18n.t('editor.modeLive') });
+    const edit = within(group).getByRole('radio', { name: i18n.t('editor.modeEdit') });
     const source = within(group).getByRole('radio', { name: i18n.t('editor.modeSource') });
 
     expect(source).toBeChecked();
     expect(read).toBeDisabled();
-    expect(live).toBeDisabled();
+    expect(edit).toBeDisabled();
     expect(read).toHaveAttribute('title', i18n.t('editor.modeUnavailable'));
-    expect(live).toHaveAttribute('title', i18n.t('editor.modeUnavailable'));
+    expect(edit).toHaveAttribute('title', i18n.t('editor.modeUnavailable'));
 
-    await user.click(live);
+    await user.click(edit);
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('calls onChange for enabled mode choices', async () => {
+  it('calls onChange for all enabled mode choices', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(
       <I18nextProvider i18n={i18n}>
-        <ModeSwitch value="source" onChange={onChange} disabledModes={['read']} />
+        <ModeSwitch value="source" onChange={onChange} />
       </I18nextProvider>,
     );
 
-    await user.click(screen.getByRole('radio', { name: i18n.t('editor.modeLive') }));
-    expect(onChange).toHaveBeenCalledWith('live');
+    await user.click(screen.getByRole('radio', { name: i18n.t('editor.modeEdit') }));
+    expect(onChange).toHaveBeenCalledWith('edit');
+    await user.click(screen.getByRole('radio', { name: i18n.t('editor.modeRead') }));
+    expect(onChange).toHaveBeenCalledWith('read');
   });
 });
 
@@ -59,7 +61,7 @@ describe('DocumentHeader', () => {
   it('shows the document title and mode switch for single-file windows', () => {
     render(
       <I18nextProvider i18n={i18n}>
-        <DocumentHeader title="开始.md" mode="source" disabledModes={['read', 'live']} />
+        <DocumentHeader title="开始.md" mode="source" disabledModes={['read', 'edit']} />
       </I18nextProvider>,
     );
 

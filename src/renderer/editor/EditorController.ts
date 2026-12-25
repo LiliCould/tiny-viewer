@@ -1,5 +1,12 @@
-import { Annotation, EditorState, type TransactionSpec } from '@codemirror/state';
+import {
+  Annotation,
+  Compartment,
+  EditorState,
+  type Extension,
+  type TransactionSpec,
+} from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { DEFAULT_EDITOR_MODE, type EditorMode } from '../../shared/constants/editor';
 import { sourceEditorBaseExtensions } from './editorTheme';
 
 /** 程序化替换时的内部标记：本次事务不触发 dirty 通知。 */
@@ -8,6 +15,8 @@ const suppressDirtyAnnotation = Annotation.define<boolean>();
 export interface EditorControllerOptions {
   /** 用户编辑导致文档内容变化时通知文档元数据 store 标记 dirty。 */
   onDirty?(docId: string): void;
+  /** 任意内容变化（编辑、替换、外部重载）时通知阅读/大纲等派生视图刷新。 */
+  onDocChanged?(docId: string): void;
 }
 
 export interface ReplaceTextOptions {
@@ -22,24 +31,36 @@ export interface ReplaceTextOptions {
  */
 export class EditorController {
   private readonly states = new Map<string, EditorState>();
+  private readonly modes = new Map<string, EditorMode>();
+  private readonly changeListeners = new Set<(docId: string) => void>();
+  private readonly modeCompartment = new Compartment();
   private view: EditorView | null = null;
   private activeId: string | null = null;
   private readonly onDirty: ((docId: string) => void) | undefined;
+  private readonly onDocChanged: ((docId: string) => void) | undefined;
 
   constructor(options: EditorControllerOptions = {}) {
     this.onDirty = options.onDirty;
+    this.onDocChanged = options.onDocChanged;
   }
 
-  private createState(text: string): EditorState {
+  private modeExtensions(_mode: EditorMode): Extension {
+    // 模式特定扩展由 markdownLanguage 在后续任务提供；先保留可重建的 Compartment 占位。
+    return [];
+  }
+
+  private createState(text: string, mode: EditorMode): EditorState {
     return EditorState.create({
       doc: text,
       extensions: [
         ...sourceEditorBaseExtensions,
+        this.modeCompartment.of(this.modeExtensions(mode)),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged || this.activeId === null) {
             return;
           }
           this.states.set(this.activeId, update.state);
+          this.notifyDocumentChanged(this.activeId);
           const suppressed = update.transactions.some((transaction) =>
             transaction.annotation(suppressDirtyAnnotation),
           );
@@ -51,8 +72,16 @@ export class EditorController {
     });
   }
 
-  createDocument(docId: string, text: string): void {
-    const state = this.createState(text);
+  private notifyDocumentChanged(docId: string): void {
+    this.onDocChanged?.(docId);
+    for (const listener of [...this.changeListeners]) {
+      listener(docId);
+    }
+  }
+
+  createDocument(docId: string, text: string, mode: EditorMode = DEFAULT_EDITOR_MODE): void {
+    this.modes.set(docId, mode);
+    const state = this.createState(text, mode);
     this.states.set(docId, state);
     if (this.activeId === docId && this.view) {
       this.view.setState(state);
@@ -65,11 +94,13 @@ export class EditorController {
    */
   resetText(docId: string, text: string): void {
     this.requireState(docId);
-    const state = this.createState(text);
+    const mode = this.getMode(docId);
+    const state = this.createState(text, mode);
     this.states.set(docId, state);
     if (this.activeId === docId && this.view !== null) {
       this.view.setState(state);
     }
+    this.notifyDocumentChanged(docId);
   }
 
   hasDocument(docId: string): boolean {
@@ -78,6 +109,38 @@ export class EditorController {
 
   getText(docId: string): string {
     return this.requireState(docId).doc.toString();
+  }
+
+  getMode(docId: string): EditorMode {
+    this.requireState(docId);
+    return this.modes.get(docId) ?? DEFAULT_EDITOR_MODE;
+  }
+
+  setMode(docId: string, mode: EditorMode): void {
+    const storedState = this.requireState(docId);
+    if ((this.modes.get(docId) ?? DEFAULT_EDITOR_MODE) === mode) {
+      return;
+    }
+    this.modes.set(docId, mode);
+    if (this.activeId === docId && this.view !== null) {
+      const transaction = this.view.state.update({
+        effects: this.modeCompartment.reconfigure(this.modeExtensions(mode)),
+      });
+      this.view.dispatch(transaction);
+      this.states.set(docId, this.view.state);
+      return;
+    }
+    const transaction = storedState.update({
+      effects: this.modeCompartment.reconfigure(this.modeExtensions(mode)),
+    });
+    this.states.set(docId, transaction.state);
+  }
+
+  subscribeDocumentChanges(listener: (docId: string) => void): () => void {
+    this.changeListeners.add(listener);
+    return () => {
+      this.changeListeners.delete(listener);
+    };
   }
 
   replaceText(docId: string, text: string, options: ReplaceTextOptions = {}): void {
@@ -97,13 +160,17 @@ export class EditorController {
 
     const transaction = state.update(spec);
     this.states.set(docId, transaction.state);
-    if (transaction.docChanged && !options.suppressDirty) {
-      this.onDirty?.(docId);
+    if (transaction.docChanged) {
+      this.notifyDocumentChanged(docId);
+      if (!options.suppressDirty) {
+        this.onDirty?.(docId);
+      }
     }
   }
 
   destroyDocument(docId: string): void {
     this.states.delete(docId);
+    this.modes.delete(docId);
     if (this.activeId !== docId) {
       return;
     }

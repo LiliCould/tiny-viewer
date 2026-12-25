@@ -3,6 +3,7 @@ import { I18nextProvider, useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
 import { PROJECT_URLS, type ProjectUrl } from '../../shared/constants/app';
 import { COMMANDS, type CommandId } from '../../shared/constants/commands';
+import { DEFAULT_EDITOR_MODE, type EditorMode } from '../../shared/constants/editor';
 import { decodeTinyViewerError } from '../../shared/errors';
 import { buildThemeCss } from '../../shared/theme';
 import type { OpenChoice, ProjectWithExists, Settings } from '../../shared/types';
@@ -415,6 +416,18 @@ function AppContent() {
     [documentStore],
   );
 
+  const handleSetMode = useCallback(
+    (docId: string, mode: EditorMode): void => {
+      const current = documentStore.getState().docs[docId];
+      if (!current || current.mode === mode) {
+        return;
+      }
+      controller.setMode(docId, mode);
+      documentStore.getState().updateDocument(docId, { mode });
+    },
+    [controller, documentStore],
+  );
+
   useEffect(() => {
     void store.getState().initialize();
     return () => store.getState().dispose();
@@ -479,6 +492,24 @@ function AppContent() {
     commandHandlers.set(COMMANDS.fileSaveAs, () => {
       handleSaveActive(true);
     });
+    commandHandlers.set(COMMANDS.viewModeRead, () => {
+      const active = documentStore.getState().activeId;
+      if (active !== null) {
+        handleSetMode(active, 'read');
+      }
+    });
+    commandHandlers.set(COMMANDS.viewModeEdit, () => {
+      const active = documentStore.getState().activeId;
+      if (active !== null) {
+        handleSetMode(active, 'edit');
+      }
+    });
+    commandHandlers.set(COMMANDS.viewModeSource, () => {
+      const active = documentStore.getState().activeId;
+      if (active !== null) {
+        handleSetMode(active, 'source');
+      }
+    });
     commandHandlers.set(COMMANDS.windowNew, () => {
       store.getState().setError(null);
       void api.app.newWindow().catch(reportError);
@@ -522,6 +553,7 @@ function AppContent() {
     handleNewUntitled,
     handleRequestCloseTab,
     handleSaveActive,
+    handleSetMode,
     openRecoveryFromMenu,
     reportError,
     store,
@@ -596,12 +628,29 @@ function AppContent() {
         onRequestClose={(id) => {
           void handleRequestCloseTab(id);
         }}
-        trailing={<ModeSwitch value="source" disabledModes={['read', 'live']} />}
+        trailing={
+          <ModeSwitch
+            value={activeDoc?.mode ?? DEFAULT_EDITOR_MODE}
+            onChange={(mode) => {
+              if (activeId !== null) {
+                handleSetMode(activeId, mode);
+              }
+            }}
+          />
+        }
       />
     ) : undefined;
   const documentHeader =
     context.kind === 'single-file' && activeDoc ? (
-      <DocumentHeader title={activeDoc.title} mode="source" disabledModes={['read', 'live']} />
+      <DocumentHeader
+        title={activeDoc.title}
+        mode={activeDoc.mode}
+        onModeChange={(mode) => {
+          if (activeId !== null) {
+            handleSetMode(activeId, mode);
+          }
+        }}
+      />
     ) : undefined;
   const topBar = context.kind === 'single-file' ? documentHeader : tabBar;
   const statusBar = activeDoc ? (
