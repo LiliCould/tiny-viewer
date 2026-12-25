@@ -16,7 +16,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "pack": "electron-vite build && electron-builder --config electron-builder.config.cjs --win --dir",
-    "dist": "electron-vite build && electron-builder --config electron-builder.config.cjs --win nsis",
+    "dist": "electron-vite build && electron-builder --config electron-builder.config.cjs --win nsis --publish never",
     "typecheck": "tsc --noEmit -p tsconfig.node.json --composite false && tsc --noEmit -p tsconfig.web.json --composite false",
     "lint": "eslint .",
     "stylelint": "stylelint \"src/**/*.css\" --allow-empty-input",
