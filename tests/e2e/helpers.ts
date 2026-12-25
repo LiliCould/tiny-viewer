@@ -157,6 +157,25 @@ interface LocaleCommon {
     modeRead: string;
     modeUnavailable: string;
   };
+  reader: {
+    label: string;
+    imageUnavailable: string;
+  };
+  table: {
+    toolbarLabel: string;
+    addRow: string;
+    removeRow: string;
+    addColumn: string;
+    removeColumn: string;
+    align: string;
+    alignDefault: string;
+    alignLeft: string;
+    alignCenter: string;
+    alignRight: string;
+    editSource: string;
+    headerRow: string;
+    cellLabel: string;
+  };
   settings: {
     title: string;
     description: string;
