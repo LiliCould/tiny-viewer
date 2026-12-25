@@ -6,20 +6,18 @@
     z-index: var(--tv-z-overlay);
     display: flex;
     flex-direction: column;
-    gap: var(--tv-spacing-2);
+    width: var(--tv-table-overlay-width, var(--tv-size-full));
     max-width: var(--tv-size-full);
-    padding: var(--tv-spacing-3);
-    border: var(--tv-border-width) solid var(--tv-color-border-strong);
-    border-radius: var(--tv-radius-md);
-    background-color: var(--tv-color-surface);
-    box-shadow: var(--tv-shadow-dialog);
+    background-color: var(--tv-color-bg);
   }
 
   .toolbar {
     display: flex;
-    flex-wrap: wrap;
+    flex: var(--tv-flex-fixed);
     align-items: center;
     gap: var(--tv-spacing-1);
+    height: calc(var(--tv-size-control-small) + var(--tv-spacing-1));
+    padding: var(--tv-spacing-0) var(--tv-spacing-0) var(--tv-spacing-1);
   }
 
   .toolbar-button {
@@ -60,35 +58,44 @@
   }
 
   .table-wrap {
-    overflow: auto;
+    width: var(--tv-size-full);
+    overflow-x: auto;
   }
 
   .table {
     width: var(--tv-size-full);
     border-collapse: collapse;
+    table-layout: fixed;
+    font-family: var(--tv-font-body);
     font-size: var(--tv-font-size-md);
   }
 
   .table th,
   .table td {
-    padding: var(--tv-spacing-1);
+    padding: var(--tv-spacing-2) var(--tv-spacing-3);
     border: var(--tv-table-border);
+    text-align: left;
+  }
+
+  .table th {
+    background-color: var(--tv-color-bg-subtle);
+    font-weight: var(--tv-font-weight-semibold);
   }
 
   .cell-input {
     width: var(--tv-size-full);
-    min-width: var(--tv-spacing-12);
-    padding: var(--tv-spacing-1) var(--tv-spacing-2);
-    border: var(--tv-border-width) solid transparent;
+    min-width: var(--tv-spacing-0);
+    padding: var(--tv-spacing-0);
+    border: none;
     border-radius: var(--tv-radius-sm);
     background-color: transparent;
-    color: var(--tv-color-text);
+    color: inherit;
     font: inherit;
+    text-align: inherit;
   }
 
   .cell-input:focus {
-    border-color: var(--tv-color-accent);
-    background-color: var(--tv-color-bg);
+    background-color: var(--tv-color-accent-subtle);
     outline: none;
   }
 }

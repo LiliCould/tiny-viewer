@@ -132,6 +132,8 @@
   },
   "workspace": {
     "sidebarLabel": "工作区侧栏",
+    "tabsLabel": "侧栏内容",
+    "filesTab": "文件",
     "projects": "项目",
     "openFolder": "打开文件夹",
     "removeProject": "移除项目 {{name}}",

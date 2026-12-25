@@ -60,7 +60,8 @@ test('supports three-state switching, table editing, source formatting and relat
   await expect(page.getByRole('region', { name: zhCommon.reader.label })).toBeVisible();
   await expect(page.locator('h1#标题')).toBeVisible();
 
-  // 大纲导航在阅读态可用。
+  // 大纲与文件树是两个页签，大纲导航在阅读态可用。
+  await page.getByRole('tab', { name: zhCommon.outline.title, exact: true }).click();
   await page.getByRole('button', { name: '标题', exact: true }).click();
 
   // 相对链接在应用内打开另一个标签。

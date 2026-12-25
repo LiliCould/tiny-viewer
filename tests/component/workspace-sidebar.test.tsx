@@ -653,4 +653,23 @@ describe('AppShell drag and drop', () => {
     expect(fake.message).not.toHaveBeenCalled();
     expect(onDropError).not.toHaveBeenCalled();
   });
+
+  it('switches between file tree and outline tabs', async () => {
+    const user = userEvent.setup();
+    const { i18n } = renderSidebar({
+      outline: <div data-testid="outline-content">outline</div>,
+    });
+    const filesTab = screen.getByRole('tab', { name: i18n.t('workspace.filesTab') });
+    const outlineTab = screen.getByRole('tab', { name: i18n.t('outline.title') });
+    expect(filesTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByTestId('outline-content')).not.toBeInTheDocument();
+
+    await user.click(outlineTab);
+    expect(outlineTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('outline-content')).toBeVisible();
+
+    await user.click(filesTab);
+    expect(filesTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByTestId('outline-content')).not.toBeInTheDocument();
+  });
 });

@@ -24,6 +24,10 @@ export const editorTheme = EditorView.theme({
   '.cm-content': {
     padding: 'var(--tv-spacing-10) var(--tv-spacing-0) var(--tv-spacing-12)',
     caretColor: 'var(--tv-color-text)',
+    outline: 'none',
+  },
+  '.cm-content:focus, .cm-content:focus-visible': {
+    outline: 'none',
   },
   '.cm-cursor, .cm-dropCursor': {
     borderLeftColor: 'var(--tv-color-text)',

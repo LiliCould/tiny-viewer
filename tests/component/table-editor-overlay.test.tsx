@@ -54,6 +54,7 @@ describe('TableEditorOverlay', () => {
     ).toBeInTheDocument();
     expect(overlay.style.getPropertyValue('--tv-table-overlay-top')).toMatch(/px$/u);
     expect(overlay.style.getPropertyValue('--tv-table-overlay-left')).toMatch(/px$/u);
+    expect(overlay.style.getPropertyValue('--tv-table-overlay-width')).toMatch(/px$/u);
   });
 
   it('emits model changes for cell input and structural operations', async () => {

@@ -141,6 +141,8 @@ interface LocaleCommon {
   };
   workspace: {
     sidebarLabel: string;
+    tabsLabel: string;
+    filesTab: string;
     projects: string;
     openFolder: string;
     removeProject: string;
@@ -160,6 +162,13 @@ interface LocaleCommon {
   reader: {
     label: string;
     imageUnavailable: string;
+  };
+  outline: {
+    title: string;
+    empty: string;
+    toggle: string;
+    collapse: string;
+    expand: string;
   };
   table: {
     toolbarLabel: string;

@@ -132,6 +132,8 @@
   },
   "workspace": {
     "sidebarLabel": "Workspace sidebar",
+    "tabsLabel": "Sidebar sections",
+    "filesTab": "Files",
     "projects": "Projects",
     "openFolder": "Open Folder",
     "removeProject": "Remove project {{name}}",

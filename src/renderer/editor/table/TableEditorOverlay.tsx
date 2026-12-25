@@ -87,14 +87,17 @@ export function TableEditorOverlay({
     const widget = host?.querySelector('.tv-table-widget');
     let top = 0;
     let left = 0;
+    let width = 0;
     if (host && widget) {
       const hostRect = host.getBoundingClientRect();
       const widgetRect = widget.getBoundingClientRect();
       top = widgetRect.top - hostRect.top;
       left = widgetRect.left - hostRect.left;
+      width = widgetRect.width;
     }
     overlay.style.setProperty('--tv-table-overlay-top', `${String(top)}px`);
     overlay.style.setProperty('--tv-table-overlay-left', `${String(left)}px`);
+    overlay.style.setProperty('--tv-table-overlay-width', `${String(width)}px`);
   }, [model, session.range.from, session.range.to]);
 
   const applyModel = useCallback(
