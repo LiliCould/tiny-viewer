@@ -34,7 +34,7 @@ function createSubscription<T>() {
   };
 }
 
-const INITIAL_SETTINGS: Settings = { language: 'system', pageMode: 'multi-tab' };
+const INITIAL_SETTINGS: Settings = { language: 'system', pageMode: 'multi-tab', theme: 'system' };
 const INITIAL_PROJECTS: ProjectWithExists[] = [
   {
     id: 'project-1',
@@ -126,6 +126,7 @@ function createFakeApi() {
       saveFile: vi.fn(),
       message: vi.fn(),
     },
+    theme: { exportCss: vi.fn(async () => ({ canceled: true as const })) },
     recovery: {
       list: vi.fn(),
       load: vi.fn(),
@@ -187,7 +188,7 @@ describe('createAppStore', () => {
     const store = createAppStore({ api: fake.api });
     await store.getState().initialize();
 
-    const nextSettings: Settings = { language: 'en-US', pageMode: 'single-page' };
+    const nextSettings: Settings = { language: 'en-US', pageMode: 'single-page', theme: 'system' };
     fake.config.emit(nextSettings);
     expect(store.getState().settings).toEqual(nextSettings);
 
@@ -219,7 +220,7 @@ describe('createAppStore', () => {
     expect(fake.workspace.unsubscribe).toHaveBeenCalledTimes(1);
     expect(fake.context.unsubscribe).toHaveBeenCalledTimes(1);
 
-    fake.config.emit({ language: 'en-US', pageMode: 'single-page' });
+    fake.config.emit({ language: 'en-US', pageMode: 'single-page', theme: 'system' });
     fake.workspace.emit({ projects: [] });
     fake.context.emit({ ...INITIAL_CONTEXT, kind: 'single-file' });
 
@@ -232,7 +233,7 @@ describe('createAppStore', () => {
     const fake = createFakeApi();
     const store = createAppStore({ api: fake.api });
 
-    const nextSettings: Settings = { language: 'zh-CN', pageMode: 'single-page' };
+    const nextSettings: Settings = { language: 'zh-CN', pageMode: 'single-page', theme: 'system' };
     store.getState().applySettings(nextSettings);
     expect(store.getState().settings).toEqual(nextSettings);
 

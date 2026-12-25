@@ -3,7 +3,9 @@ import { I18nextProvider, useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
 import { COMMANDS, type CommandId } from '../../shared/constants/commands';
 import { decodeTinyViewerError } from '../../shared/errors';
+import { buildThemeCss } from '../../shared/theme';
 import type { OpenChoice, ProjectWithExists, Settings } from '../../shared/types';
+import { ModeSwitch } from '../components/ModeSwitch';
 import { EditorController } from '../editor/EditorController';
 import { SourceEditor } from '../editor/SourceEditor';
 import { ConflictBanner } from '../features/dialogs/ConflictBanner';
@@ -27,11 +29,13 @@ import { ActionErrorBanner, FatalErrorView } from '../features/errors/AppError';
 import { RecoveryDialog } from '../features/recovery/RecoveryDialog';
 import { useRecoveryRestore } from '../features/recovery/useRecoveryRestore';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
+import { DocumentHeader } from '../features/tabs/DocumentHeader';
 import { TabBar } from '../features/tabs/TabBar';
 import { WelcomePage } from '../features/welcome/WelcomePage';
 import { useRemoveProject } from '../features/workspace/useRemoveProject';
 import { useSwitchProject } from '../features/workspace/useSwitchProject';
 import { WorkspaceSidebar } from '../features/workspace/WorkspaceSidebar';
+import { useAppTheme } from '../hooks/useAppTheme';
 import { useRecoveryDraft } from '../hooks/useRecoveryDraft';
 import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
 import { rendererI18n, resolveLocale } from '../i18n';
@@ -40,6 +44,7 @@ import { createDocumentStore, type DocumentMeta } from '../stores/documentStore'
 import { useUiStore } from '../stores/uiStore';
 import { AppShell } from './AppShell';
 import { ErrorBoundary } from './ErrorBoundary';
+import { StatusBar } from './StatusBar';
 
 function AppContent() {
   const api = useTinyViewerApi();
@@ -59,6 +64,7 @@ function AppContent() {
   const { i18n } = useTranslation();
   const ready = useStore(store, (state) => state.ready);
   const settings = useStore(store, (state) => state.settings);
+  useAppTheme(settings?.theme);
   const projects = useStore(store, (state) => state.projects);
   const context = useStore(store, (state) => state.context);
   const error = useStore(store, (state) => state.error);
@@ -384,6 +390,18 @@ function AppContent() {
     [api, store],
   );
 
+  const handleExportTheme = useCallback(async (): Promise<boolean> => {
+    const resolvedTheme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    const css = buildThemeCss(resolvedTheme, (name) =>
+      getComputedStyle(document.documentElement).getPropertyValue(name),
+    );
+    const result = await api.theme.exportCss({
+      css,
+      suggestedName: 'tiny-viewer-theme.css',
+    });
+    return !result.canceled;
+  }, [api]);
+
   const handleSelectTab = useCallback(
     (id: string): void => {
       documentStore.getState().activate(id);
@@ -539,6 +557,7 @@ function AppContent() {
       <WorkspaceSidebar
         workspacePath={workspacePath}
         projects={projects}
+        activeFilePath={activeDoc?.kind === 'file' ? activeDoc.filePath : null}
         onOpenFile={(filePath) => {
           void handleOpenTreeFile(filePath);
         }}
@@ -560,14 +579,30 @@ function AppContent() {
         onRequestClose={(id) => {
           void handleRequestCloseTab(id);
         }}
+        trailing={<ModeSwitch value="source" disabledModes={['read', 'live']} />}
       />
     ) : undefined;
+  const documentHeader =
+    context.kind === 'single-file' && activeDoc ? (
+      <DocumentHeader title={activeDoc.title} mode="source" disabledModes={['read', 'live']} />
+    ) : undefined;
+  const topBar = context.kind === 'single-file' ? documentHeader : tabBar;
+  const statusBar = activeDoc ? (
+    <StatusBar
+      encoding={activeDoc.encoding}
+      eol={activeDoc.eol}
+      dirty={activeDoc.dirty}
+      conflict={activeDoc.conflict !== null}
+      missing={activeDoc.missing}
+    />
+  ) : undefined;
 
   return (
     <>
       <AppShell
         sidebar={sidebar}
-        topBar={tabBar}
+        topBar={topBar}
+        statusBar={statusBar}
         windowKind={context.kind}
         onDropError={reportError}
         onOpenDroppedPath={handleOpenDroppedPath}
@@ -616,6 +651,7 @@ function AppContent() {
           settings={settings}
           onOpenChange={setSettingsOpen}
           onUpdate={handleSettingsUpdate}
+          onExportTheme={handleExportTheme}
         />
       ) : null}
       <RecoveryDialog

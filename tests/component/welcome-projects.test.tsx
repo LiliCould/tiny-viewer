@@ -55,6 +55,7 @@ describe('WelcomePage', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: i18n.t('welcome.title') }),
     ).toBeInTheDocument();
+    expect(screen.getByText(i18n.t('welcome.subtitle'))).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: i18n.t('projects.title') })).toBeInTheDocument();
 
     const items = screen.getAllByRole('listitem');
@@ -79,6 +80,9 @@ describe('WelcomePage', () => {
 
     await user.click(screen.getByRole('button', { name: i18n.t('welcome.openFolder') }));
     expect(props.onOpenFolder).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: i18n.t('welcome.openFile') }));
+    expect(props.onOpenFile).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: i18n.t('common.settings') }));
     expect(props.onSettings).toHaveBeenCalledTimes(1);
@@ -128,10 +132,12 @@ describe('WelcomePage', () => {
     const { i18n } = renderWithLocale(<WelcomePage {...props} />, 'en-US');
 
     expect(i18n.language).toBe('en-US');
+    expect(screen.getByRole('heading', { level: 1, name: 'tiny-viewer' })).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Welcome to tiny-viewer' }),
+      screen.getByText('A local-first Markdown reading and writing workspace.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open Folder' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open File' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove project' })).toBeInTheDocument();
     expect(screen.getByText('Path not found')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();

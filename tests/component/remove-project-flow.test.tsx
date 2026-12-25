@@ -43,7 +43,7 @@ const PROJECT: ProjectWithExists = {
   addedAt: 1,
   exists: true,
 };
-const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab' };
+const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab', theme: 'system' };
 
 interface FakeOptions {
   removeResult?:
@@ -136,6 +136,7 @@ function createFakeApi(options: FakeOptions = {}) {
       saveFile: vi.fn(async () => ({ canceled: true as const })),
       message,
     },
+    theme: { exportCss: vi.fn(async () => ({ canceled: true as const })) },
     recovery: {
       list: vi.fn(async () => []),
       load: vi.fn(),

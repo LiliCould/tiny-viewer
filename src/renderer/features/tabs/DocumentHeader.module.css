@@ -1,0 +1,23 @@
+@layer components {
+  .header {
+    display: flex;
+    flex: var(--tv-flex-fixed);
+    align-items: center;
+    gap: var(--tv-spacing-4);
+    height: var(--tv-size-tabbar-height);
+    padding: var(--tv-spacing-0) var(--tv-spacing-4) var(--tv-spacing-0) var(--tv-spacing-6);
+    border-bottom: var(--tv-border-width) solid var(--tv-color-border);
+    background-color: var(--tv-color-bg);
+  }
+
+  .title {
+    flex: var(--tv-flex-fill);
+    min-width: var(--tv-spacing-0);
+    overflow: hidden;
+    color: var(--tv-color-text);
+    font-size: var(--tv-font-size-md);
+    font-weight: var(--tv-font-weight-semibold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

@@ -20,6 +20,7 @@ import {
   killApp,
   launchApp,
   mockMessageBox,
+  openSidebarProjects,
   secondInstanceOpen,
   tabByTitle,
   waitForAppExit,
@@ -89,7 +90,9 @@ test('prompts on second-instance open, cancels without changes, opens new window
   expect(await page.title()).toBe('a.md');
   await expect(page.getByRole('tab')).toHaveCount(1);
   await expect(tabByTitle(page, 'a.md')).toHaveAttribute('aria-selected', 'true');
-  await expect(sidebarA.getByRole('heading', { name: '工作区 A', exact: true })).toBeVisible();
+  await expect(
+    sidebarA.getByRole('button', { name: '工作区 A', exact: true, expanded: false }),
+  ).toBeVisible();
   await expect(sidebarA.getByText('工作区 B', { exact: true })).toHaveCount(0);
   await expect(editorRegion(page)).toBeVisible();
 
@@ -105,11 +108,11 @@ test('prompts on second-instance open, cancels without changes, opens new window
   await waitForWindowCount(app, 2);
 
   const sidebarB = pageB.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel });
-  await expect(sidebarB.getByRole('heading', { name: '工作区 B', exact: true })).toBeVisible();
+  await expect(sidebarB.getByRole('button', { name: '工作区 B', exact: true })).toBeVisible();
   await expect(tabByTitle(pageB, 'b.md')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => getEditorText(pageB)).toBe('# B\n');
   expect(await pageB.title()).toBe('b.md');
-  await expect(sidebarA.getByRole('heading', { name: '工作区 A', exact: true })).toBeVisible();
+  await expect(sidebarA.getByRole('button', { name: '工作区 A', exact: true })).toBeVisible();
   await expect(tabByTitle(page, 'a.md')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => getWindowCount(app)).toBe(2);
 
@@ -170,7 +173,7 @@ test('opening in current window guards dirty tabs: cancel aborts, discard replac
   await expect(tabByTitle(page, 'a.md')).toHaveAttribute('aria-selected', 'false');
   await expect.poll(() => isTabDirty(page, 'a.md')).toBe(true);
   await expect(tabByTitle(page, 'a2.md')).toHaveAttribute('aria-selected', 'true');
-  await expect(sidebar.getByRole('heading', { name: '工作区 A', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: '工作区 A', exact: true })).toBeVisible();
   expect(readFileSync(path.join(workspaceA, 'a.md'), 'utf8')).toBe('# A\n');
 
   // 选择不保存：窗口切到工作区 B，清空旧标签，标题与文件树更新。
@@ -184,7 +187,7 @@ test('opening in current window guards dirty tabs: cancel aborts, discard replac
     .getByRole('button', { name: zhCommon.unsaved.discard, exact: true })
     .click();
 
-  await expect(sidebar.getByRole('heading', { name: '工作区 B', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: '工作区 B', exact: true })).toBeVisible();
   await expect.poll(() => page.title()).toBe('b.md');
   await expect(page.getByRole('tab')).toHaveCount(1);
   await expect(tabByTitle(page, 'b.md')).toHaveAttribute('aria-selected', 'true');
@@ -220,7 +223,8 @@ test('removing the current project with dirty tabs respects cancel and discard h
   await appendEditorText(page, '未保存内容');
   await expect.poll(() => isTabDirty(page, 'a.md')).toBe(true);
 
-  const removeButton = sidebar.getByRole('button', {
+  const projects = await openSidebarProjects(sidebar);
+  const removeButton = projects.getByRole('button', {
     name: `移除项目 工作区 A`,
     exact: true,
   });
@@ -236,9 +240,11 @@ test('removing the current project with dirty tabs respects cancel and discard h
   await expect(unsavedDialog(page)).toHaveCount(0);
 
   // 取消未保存：项目、标签与本地内容保持原状，磁盘不被改写。
-  await expect(sidebar.getByRole('heading', { name: '工作区 A', exact: true })).toBeVisible();
   await expect(
-    sidebar.getByRole('button', { name: '移除项目 工作区 A', exact: true }),
+    sidebar.getByRole('button', { name: '工作区 A', exact: true, expanded: true }),
+  ).toBeVisible();
+  await expect(
+    projects.getByRole('button', { name: '移除项目 工作区 A', exact: true }),
   ).toBeVisible();
   await expect(tabByTitle(page, 'a.md')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => isTabDirty(page, 'a.md')).toBe(true);
@@ -254,7 +260,7 @@ test('removing the current project with dirty tabs respects cancel and discard h
   expect(projectsAfterCancel.map((project) => project.name)).toEqual(['工作区 A']);
 
   // 确认不保存：窗口回欢迎页，项目从列表与持久化中消失，磁盘文件保留。
-  await sidebar.getByRole('button', { name: '移除项目 工作区 A', exact: true }).click();
+  await projects.getByRole('button', { name: '移除项目 工作区 A', exact: true }).click();
   await expect(unsavedDialog(page)).toBeVisible();
   await unsavedDialog(page)
     .getByRole('button', { name: zhCommon.unsaved.discard, exact: true })
@@ -421,6 +427,30 @@ test('single-page mode opens single-file windows, rejects folder open, guards re
   await expect.poll(() => pageSingle.title()).toBe('a.md');
   await expect.poll(() => getEditorText(pageSingle)).toBe('# A\n');
   await expect(pageSingle.getByRole('tablist')).toHaveCount(0);
+  await expect(
+    pageSingle.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel }),
+  ).toHaveCount(0);
+  const singleHeader = pageSingle.getByRole('banner');
+  await expect(singleHeader).toContainText('a.md');
+  const singleModes = singleHeader.getByRole('radiogroup', {
+    name: zhCommon.editor.modeLegend,
+  });
+  const singleSource = singleModes.getByRole('radio', {
+    name: zhCommon.editor.modeSource,
+    exact: true,
+  });
+  const singleLive = singleModes.getByRole('radio', {
+    name: zhCommon.editor.modeLive,
+    exact: true,
+  });
+  const singleRead = singleModes.getByRole('radio', {
+    name: zhCommon.editor.modeRead,
+    exact: true,
+  });
+  await expect(singleSource).toHaveAttribute('aria-checked', 'true');
+  await expect(singleLive).toBeDisabled();
+  await expect(singleRead).toBeDisabled();
+  await expect(pageSingle.getByText(zhCommon.status.markdown, { exact: true })).toBeVisible();
   expect(await getWindowCount(app)).toBe(2);
 
   // 编辑成脏文档后，打开另一个文件弹出同一三选；当前窗口替换先问未保存。

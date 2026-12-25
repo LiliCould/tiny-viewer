@@ -13,7 +13,7 @@ import type {
   WindowContext,
 } from '../../src/shared/types';
 
-const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab' };
+const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab', theme: 'system' };
 const WELCOME_CONTEXT: WindowContext = {
   windowId: 'window-1',
   kind: 'workspace',
@@ -92,6 +92,7 @@ function createFakeApi() {
       saveFile: vi.fn(),
       message: vi.fn(),
     },
+    theme: { exportCss: vi.fn(async () => ({ canceled: true as const })) },
     recovery: {
       list: vi.fn(async () => []),
       load: vi.fn(),
@@ -219,7 +220,11 @@ describe('App error handling', () => {
 
   it('surfaces open-file errors in single-file mode', async () => {
     const fake = createFakeApi();
-    fake.getConfig.mockResolvedValueOnce({ language: 'zh-CN', pageMode: 'single-page' });
+    fake.getConfig.mockResolvedValueOnce({
+      language: 'zh-CN',
+      pageMode: 'single-page',
+      theme: 'system',
+    });
     fake.getContext.mockResolvedValueOnce(SINGLE_FILE_CONTEXT);
     fake.openFile.mockResolvedValueOnce({ canceled: false, path: 'C:\\Docs\\bad.txt' });
     fake.openTarget.mockRejectedValueOnce(

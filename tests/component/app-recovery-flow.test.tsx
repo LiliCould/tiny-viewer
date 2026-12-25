@@ -37,7 +37,7 @@ const SINGLE_FILE_CONTEXT: WindowContext = {
   allowedRoots: [],
 };
 
-const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab' };
+const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab', theme: 'system' };
 
 function makeDraft(overrides: Partial<RecoveryDraft> = {}): RecoveryDraft {
   return {
@@ -186,6 +186,7 @@ function createFakeApi(options: FakeApiOptions = {}) {
       saveFile,
       message,
     },
+    theme: { exportCss: vi.fn(async () => ({ canceled: true as const })) },
     recovery: { list, load, discard, writeDraft, clearDraft },
     getDroppedPath: vi.fn(() => ''),
   };
@@ -491,7 +492,7 @@ describe('App single-page recovery prompt and unsaved guard', () => {
     const items = [toListItem(firstDraft, 'normal-dirty'), toListItem(secondDraft, 'normal-dirty')];
     const fake = createFakeApi({
       context: SINGLE_FILE_CONTEXT,
-      settings: { language: 'zh-CN', pageMode: 'single-page' },
+      settings: { language: 'zh-CN', pageMode: 'single-page', theme: 'system' },
       items,
     });
     fake.load.mockResolvedValueOnce({ draft: firstDraft, state: 'conflict', currentVersion: 'v2' });

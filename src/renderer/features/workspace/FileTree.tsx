@@ -1,4 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
+import clsx from 'clsx';
 import { ChevronDown, ChevronRight, FileText, Folder, FolderOpen } from 'lucide-react';
 import {
   useEffect,
@@ -11,6 +12,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { FileTreeNode } from '../../../shared/types';
 import { flattenTree, type FlatTreeRow } from './flattenTree';
+import { normalizePathForCompare } from './pathCompare';
 import styles from './WorkspaceSidebar.module.css';
 
 /** 虚拟化列表的固定行高（像素），与 --tv-tree-row-height 令牌保持一致。 */
@@ -44,6 +46,7 @@ function isDirectoryNode(node: FileTreeNode): boolean {
 
 export interface FileTreeProps {
   nodes: FileTreeNode[];
+  activeFilePath?: string | null;
   onOpenFile(filePath: string): void;
 }
 
@@ -51,7 +54,7 @@ export interface FileTreeProps {
  * 虚拟化 Markdown 文件树：目录点击或 Enter/Space 展开折叠，文件点击或 Enter/Space 打开。
  * 使用 roving tabIndex 让 Tab 只进入当前活动行，并用方向键/Home/End 在行间移动。
  */
-export function FileTree({ nodes, onOpenFile }: FileTreeProps) {
+export function FileTree({ nodes, activeFilePath = null, onOpenFile }: FileTreeProps) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set<string>());
   const rows = useMemo(() => flattenTree(nodes, expanded), [nodes, expanded]);
@@ -196,13 +199,18 @@ export function FileTree({ nodes, onOpenFile }: FileTreeProps) {
           }
           const rowStyle = getRowStyle(row, item.start, item.size);
           const isDirectory = isDirectoryNode(row.node);
+          const isActiveFile =
+            !isDirectory &&
+            activeFilePath !== null &&
+            normalizePathForCompare(row.node.path) === normalizePathForCompare(activeFilePath);
           const Icon = isDirectory ? (row.expanded ? FolderOpen : Folder) : FileText;
           const Chevron = row.expanded ? ChevronDown : ChevronRight;
           return (
             <div key={item.key} className={styles['tree-row-wrapper']} style={rowStyle}>
               <button
                 type="button"
-                className={styles['tree-row']}
+                className={clsx(styles['tree-row'], isActiveFile && styles['tree-row-active'])}
+                aria-current={isActiveFile ? 'page' : undefined}
                 aria-expanded={isDirectory ? row.expanded : undefined}
                 tabIndex={item.index === safeActiveIndex ? 0 : -1}
                 data-tree-index={item.index}

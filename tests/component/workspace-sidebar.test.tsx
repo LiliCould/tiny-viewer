@@ -75,7 +75,7 @@ const NEXT_TREE: FileTreeNode[] = [
   { type: 'file', name: 'added-later.md', path: `${WORKSPACE_PATH}\\added-later.md` },
 ];
 
-const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab' };
+const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab', theme: 'system' };
 
 interface WorkspaceSubscription {
   listeners: Set<(payload: WorkspaceOnChangedEvent) => void>;
@@ -184,6 +184,7 @@ function createFakeApi(options: { context?: WindowContext; tree?: FileTreeNode[]
       saveFile: vi.fn(),
       message,
     },
+    theme: { exportCss: vi.fn(async () => ({ canceled: true as const })) },
     recovery: {
       list: vi.fn(async () => []),
       load: vi.fn(),
@@ -264,6 +265,30 @@ describe('WorkspaceSidebar', () => {
     expect(props.onOpenFile).toHaveBeenCalledWith(`${WORKSPACE_PATH}\\readme.md`);
   });
 
+  it('marks the active file row and follows active file changes with normalized paths', async () => {
+    const fake = createFakeApi();
+    window.tinyViewer = fake.api;
+    const user = userEvent.setup();
+    const { props, rerender, i18n } = renderSidebar({
+      activeFilePath: `${WORKSPACE_PATH}\\README.MD`,
+    });
+
+    const readme = await screen.findByRole('button', { name: 'readme.md' });
+    expect(readme).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'docs' })).not.toHaveAttribute('aria-current');
+
+    await user.click(screen.getByRole('button', { name: 'docs' }));
+    const guide = await screen.findByRole('button', { name: 'guide.md' });
+    rerender(
+      <I18nextProvider i18n={i18n}>
+        <WorkspaceSidebar {...props} activeFilePath={`${WORKSPACE_PATH}\\docs\\guide.md`} />
+      </I18nextProvider>,
+    );
+
+    expect(guide).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: 'readme.md' })).not.toHaveAttribute('aria-current');
+  });
+
   it('supports Enter/Space toggling and arrow-key roving focus', async () => {
     const fake = createFakeApi();
     window.tinyViewer = fake.api;
@@ -307,6 +332,19 @@ describe('WorkspaceSidebar', () => {
     const user = userEvent.setup();
     const { props, i18n } = renderSidebar();
 
+    const switcher = screen.getByRole('button', { name: '工作笔记' });
+    expect(switcher).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByRole('button', {
+        name: i18n.t('workspace.removeProject', { name: '工作笔记' }),
+      }),
+    ).not.toBeInTheDocument();
+    await user.click(switcher);
+    expect(switcher).toHaveAttribute('aria-expanded', 'true');
+
+    expect(await screen.findByText(WORKSPACE_PATH)).toBeInTheDocument();
+    expect(screen.getByText('D:\\Archive')).toBeInTheDocument();
+
     const removeFirst = await screen.findByRole('button', { name: '移除项目 工作笔记' });
     expect(removeFirst).toHaveAccessibleName(
       i18n.t('workspace.removeProject', { name: '工作笔记' }),
@@ -332,6 +370,7 @@ describe('WorkspaceSidebar', () => {
     const user = userEvent.setup();
     renderSidebar({ onSwitchProject });
 
+    await user.click(screen.getByRole('button', { name: '工作笔记' }));
     const archive = await screen.findByRole('button', { name: /^归档/ });
     await user.click(archive);
 
@@ -352,6 +391,8 @@ describe('WorkspaceSidebar', () => {
       onRemoveProject: vi.fn(),
     };
     const { i18n } = renderWithLocale(<WorkspaceSidebar {...props} />, 'en-US');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '工作笔记' }));
 
     expect(
       await screen.findByRole('button', { name: 'Remove project 工作笔记' }),
@@ -464,6 +505,7 @@ describe('App workspace sidebar integration', () => {
     render(<App />);
 
     await screen.findByRole('button', { name: 'readme.md' });
+    await user.click(screen.getByRole('button', { name: '工作笔记' }));
     await user.click(await screen.findByRole('button', { name: /^归档/ }));
     await waitFor(() => {
       expect(fake.findBinding).toHaveBeenCalledWith({ workspacePath: 'D:\\Archive' });

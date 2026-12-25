@@ -42,16 +42,12 @@
 }
 
 @layer base {
-  html {
-    color-scheme: light;
-  }
-
   body {
     background-color: var(--tv-color-bg);
     color: var(--tv-color-text);
     font-family: var(--tv-font-body);
     font-size: var(--tv-font-size-md);
-    line-height: var(--tv-line-height-body);
+    line-height: var(--tv-line-height-ui);
     text-rendering: optimizelegibility;
   }
 

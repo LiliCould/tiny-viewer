@@ -26,7 +26,7 @@ const CONTEXT: WindowContext = {
   filePath: null,
   allowedRoots: [WORKSPACE_PATH],
 };
-const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab' };
+const SETTINGS: Settings = { language: 'zh-CN', pageMode: 'multi-tab', theme: 'system' };
 const PROJECT: ProjectWithExists = {
   id: 'project-1',
   name: 'Notes',
@@ -130,6 +130,7 @@ function createFakeApi() {
       saveFile: vi.fn(),
       message: vi.fn(async () => ({ confirmed: false })),
     },
+    theme: { exportCss: vi.fn(async () => ({ canceled: true as const })) },
     recovery: {
       list: vi.fn(async () => []),
       load: vi.fn(),

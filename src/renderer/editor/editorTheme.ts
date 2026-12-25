@@ -19,10 +19,10 @@ export const editorTheme = EditorView.theme({
     overflow: 'auto',
     fontFamily: 'var(--tv-font-mono)',
     fontSize: 'var(--tv-font-size-md)',
-    lineHeight: 'var(--tv-line-height-body)',
+    lineHeight: 'var(--tv-line-height-code)',
   },
   '.cm-content': {
-    padding: 'var(--tv-spacing-4)',
+    padding: 'var(--tv-spacing-10) var(--tv-spacing-0) var(--tv-spacing-12)',
     caretColor: 'var(--tv-color-text)',
   },
   '.cm-cursor, .cm-dropCursor': {
@@ -33,7 +33,7 @@ export const editorTheme = EditorView.theme({
   },
 });
 
-/** Plan 1 源码模式共享扩展；Plan 2 再接入 Markdown 语言与 live preview 装饰。 */
+/** 源码模式共享扩展；后续阶段再接入 Markdown 语言与即时渲染装饰。 */
 export const sourceEditorBaseExtensions: readonly Extension[] = [
   history(),
   drawSelection(),

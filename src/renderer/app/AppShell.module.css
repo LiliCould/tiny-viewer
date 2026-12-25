@@ -1,5 +1,6 @@
 @layer components {
   .shell {
+    position: relative;
     display: flex;
     height: var(--tv-size-full);
     background-color: var(--tv-color-bg);
@@ -10,7 +11,7 @@
     width: var(--tv-sidebar-width);
     overflow: hidden;
     border-right: var(--tv-border-width) solid var(--tv-color-border);
-    background-color: var(--tv-color-surface);
+    background-color: var(--tv-color-bg-subtle);
   }
 
   .content {
@@ -31,6 +32,34 @@
     min-width: var(--tv-spacing-0);
     min-height: var(--tv-spacing-0);
     overflow: auto;
+  }
+
+  .status-bar {
+    flex: var(--tv-flex-fixed);
+    min-width: var(--tv-spacing-0);
+  }
+
+  .drop-overlay {
+    position: absolute;
+    inset: var(--tv-spacing-0);
+    z-index: var(--tv-z-overlay);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: calc(var(--tv-border-width) * 2) dashed var(--tv-color-accent);
+    background-color: var(--tv-color-accent-soft);
+    pointer-events: none;
+  }
+
+  .drop-overlay-label {
+    padding: var(--tv-spacing-2) var(--tv-spacing-4);
+    border: var(--tv-border-width) solid var(--tv-color-border);
+    border-radius: var(--tv-radius-md);
+    background-color: var(--tv-color-surface);
+    color: var(--tv-color-accent);
+    font-size: var(--tv-font-size-md);
+    font-weight: var(--tv-font-weight-medium);
+    box-shadow: var(--tv-shadow-dialog);
   }
 
   .error-boundary {

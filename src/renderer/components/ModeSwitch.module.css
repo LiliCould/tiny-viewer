@@ -1,0 +1,47 @@
+@layer components {
+  .control {
+    display: inline-flex;
+    flex: var(--tv-flex-fixed);
+    align-items: center;
+    gap: var(--tv-spacing-1);
+    padding: var(--tv-spacing-1);
+    border: var(--tv-border-width) solid var(--tv-color-border);
+    border-radius: var(--tv-radius-pill);
+    background-color: var(--tv-color-hover);
+  }
+
+  .option {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: calc(var(--tv-size-control-small) - var(--tv-spacing-2));
+    padding: var(--tv-spacing-0) var(--tv-spacing-3);
+    border: var(--tv-border-width) solid transparent;
+    border-radius: var(--tv-radius-pill);
+    background-color: transparent;
+    color: var(--tv-color-text-secondary);
+    font-size: var(--tv-font-size-xs);
+    line-height: var(--tv-line-height-tight);
+    white-space: nowrap;
+    transition:
+      background-color var(--tv-duration-fast) var(--tv-ease-standard),
+      color var(--tv-duration-fast) var(--tv-ease-standard);
+  }
+
+  .option:hover:not(:disabled) {
+    color: var(--tv-color-text);
+  }
+
+  .option-active {
+    border-color: var(--tv-color-border);
+    background-color: var(--tv-color-surface);
+    color: var(--tv-color-accent);
+    font-weight: var(--tv-font-weight-semibold);
+    box-shadow: var(--tv-shadow-control);
+  }
+
+  .option-disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+}

@@ -14,3 +14,6 @@ export const LOG_WRITE_THROTTLE_MS = 100;
 
 /** Maximum number of recovery drafts listed in one response. */
 export const RECOVERY_LIST_LIMIT = 100;
+
+/** Maximum accepted size of an exported theme CSS payload. */
+export const THEME_CSS_MAX_LENGTH = 65536;

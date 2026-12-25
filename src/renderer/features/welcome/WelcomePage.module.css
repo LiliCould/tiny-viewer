@@ -5,21 +5,33 @@
     gap: var(--tv-spacing-8);
     width: var(--tv-size-full);
     max-width: var(--tv-welcome-max-width);
-    padding: var(--tv-spacing-8) var(--tv-spacing-6);
-    margin: var(--tv-spacing-0) auto;
+    padding: var(--tv-spacing-12) var(--tv-spacing-12) var(--tv-spacing-8);
+    margin: var(--tv-spacing-0);
   }
 
   .header {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: var(--tv-spacing-4);
+  }
+
+  .heading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tv-spacing-2);
   }
 
   .title {
     font-size: var(--tv-font-size-2xl);
     font-weight: var(--tv-font-weight-semibold);
     line-height: var(--tv-line-height-tight);
+  }
+
+  .subtitle {
+    color: var(--tv-color-text-secondary);
+    font-size: var(--tv-font-size-md);
+    line-height: var(--tv-line-height-ui);
   }
 
   .content {
@@ -35,6 +47,7 @@
   }
 
   .primary-button,
+  .secondary-button,
   .settings-button {
     display: inline-flex;
     align-items: center;
@@ -60,19 +73,20 @@
     background-color: var(--tv-color-accent-hover);
   }
 
+  .secondary-button,
   .settings-button {
-    border: var(--tv-border-width) solid var(--tv-color-border);
-    background-color: var(--tv-color-bg);
+    border: var(--tv-border-width) solid var(--tv-color-border-strong);
+    background-color: var(--tv-color-surface);
     color: var(--tv-color-text);
   }
 
+  .secondary-button:hover,
   .settings-button:hover {
     background-color: var(--tv-color-hover);
   }
 
   .icon {
-    flex-grow: 0;
-    flex-shrink: 0;
+    flex: var(--tv-flex-fixed);
     width: var(--tv-icon-size-sm);
     height: var(--tv-icon-size-sm);
   }
@@ -96,10 +110,7 @@
   .list {
     display: flex;
     flex-direction: column;
-    overflow: hidden;
-    border: var(--tv-border-width) solid var(--tv-color-border);
-    border-radius: var(--tv-radius-md);
-    background-color: var(--tv-color-bg);
+    gap: var(--tv-spacing-2);
   }
 
   .item {
@@ -108,10 +119,13 @@
     justify-content: space-between;
     gap: var(--tv-spacing-4);
     padding: var(--tv-spacing-3) var(--tv-spacing-4);
+    border: var(--tv-border-width) solid var(--tv-color-border);
+    border-radius: var(--tv-radius-md);
+    background-color: var(--tv-color-surface);
   }
 
-  .item + .item {
-    border-top: var(--tv-border-width) solid var(--tv-color-border);
+  .item:hover {
+    background-color: var(--tv-color-hover);
   }
 
   .project-info {
@@ -145,8 +159,7 @@
 
   .remove-button {
     display: inline-flex;
-    flex-grow: 0;
-    flex-shrink: 0;
+    flex: var(--tv-flex-fixed);
     align-items: center;
     gap: var(--tv-spacing-1);
     min-height: var(--tv-size-remove-min-height);

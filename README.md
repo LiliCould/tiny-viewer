@@ -12,6 +12,7 @@ Free, open-source, local-first Markdown reader and editor for Windows.
 - 文件夹即工作区：项目记忆、文件树、单页 / 多标签窗口
 - 标准 Markdown 相对链接、大纲导航与 GFM 表格结构化编辑
 - 安全保存：编码 / BOM / 换行符保留、外部修改冲突提示、崩溃恢复草稿
+- 外观主题：浅色 / 深色 / 跟随系统，支持在当前主题下导出独立 CSS 令牌文件
 - 多语言底座：默认与回退语言 `zh-CN`，首版提供完整的 `en-US`
 - 零硬编码质量门禁：用户文案走 i18n、样式走设计令牌、外部标识集中常量化
 
@@ -47,10 +48,17 @@ yarn dev
 | `yarn verify`        | 依次运行 typecheck、lint、stylelint、语言包校验、测试与构建 |
 | `yarn commitlint`    | 按 Conventional Commits 校验提交信息                        |
 
+## 界面与主题
+
+- 界面以暖纸白（浅色）与深墨绿（深色）两套语义化设计令牌构建，所有组件样式只引用 `--tv-*` 令牌；源码编辑器正文列与冲突提示保持统一的阅读宽度。
+- 在设置的外观区块可在「跟随系统 / 浅色 / 深色」之间切换，选择会立即应用到当前窗口并持久化；跟随系统模式下会响应系统主题变化，切换为显式主题后不再被系统变化覆盖。
+- 「导出当前主题 CSS」通过系统保存对话框导出单个 `.css` 文件，内容包含当前解析主题的完整 `--tv-*` 令牌，不包含文档正文、项目路径或设置数据；取消不会创建文件，写入失败会显示本地化错误。
+- 工作区侧栏的项目列表展示项目名称与路径，文件树以强调色竖线、底色与 `aria-current` 标记当前文件；编辑器顶部的三态模式控件当前仅启用源码模式，阅读与即时渲染编辑将在后续阶段提供。
+
 ## 测试说明
 
 - **单元与组件测试（Vitest）**：`yarn test` 运行 `tests/unit`、`tests/component` 与 `scripts`；调试时可运行 `yarn test tests/unit/<file>.test.ts` 只跑聚焦用例。
-- **端到端测试（Playwright Electron）**：`yarn test:e2e` 会先通过 `tests/e2e/global-setup.ts` 执行构建，再串行（`workers: 1`）启动构建产物 `out/main/index.js` 覆盖工作区与文档、统一打开流程、保存安全、崩溃恢复与单页模式。失败时保留 trace，可用 `yarn playwright show-trace <trace.zip>` 查看。
+- **端到端测试（Playwright Electron）**：`yarn test:e2e` 会先通过 `tests/e2e/global-setup.ts` 执行构建，再串行（`workers: 1`）启动构建产物 `out/main/index.js` 覆盖工作区与文档、统一打开流程、保存安全、崩溃恢复、单页模式，以及主题切换/跟随系统/导出 CSS 与冲突内联提示布局。失败时保留 trace，可用 `yarn playwright show-trace <trace.zip>` 查看。
 - **测试隔离**：E2E 每次启动都注入临时 `userData` 目录（`TINY_VIEWER_USER_DATA_DIR`，仅在未打包的开发/测试模式读取；打包版忽略），不会读写真实用户配置目录；工作区、恢复草稿与用户数据均为临时目录并在用例结束后清理。
 - **提交前质量门禁**：运行 `yarn verify`，等价于依次执行 `typecheck`、`lint`、`stylelint`、`check:locales`、`test`、`build`；跨进程验收再运行 `yarn test:e2e`。
 

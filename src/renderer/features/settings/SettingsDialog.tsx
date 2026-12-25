@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   decodeTinyViewerError,
@@ -15,6 +15,7 @@ export interface SettingsDialogProps {
   settings: Settings;
   onOpenChange(open: boolean): void;
   onUpdate(patch: Partial<Settings>): Promise<void>;
+  onExportTheme(): Promise<boolean>;
 }
 
 interface RadioOptionProps {
@@ -43,24 +44,57 @@ function RadioOption({ name, checked, onChange, children }: RadioOptionProps) {
  * 设置对话框：语言三选与默认页面模式。
  * 每次选择立即调用 onUpdate 保存；保存失败时以错误码映射的本地化文案提示。
  */
-export function SettingsDialog({ open, settings, onOpenChange, onUpdate }: SettingsDialogProps) {
+export function SettingsDialog({
+  open,
+  settings,
+  onOpenChange,
+  onUpdate,
+  onExportTheme,
+}: SettingsDialogProps) {
   const { t } = useTranslation();
   const groupPrefix = useId();
   const [error, setError] = useState<ErrorPayload | null>(null);
+  const [exportStatus, setExportStatus] = useState<'idle' | 'exporting' | 'success'>('idle');
+  const requestGenerationRef = useRef(0);
   const languageGroupName = `${groupPrefix}-language`;
   const pageModeGroupName = `${groupPrefix}-page-mode`;
+  const themeGroupName = `${groupPrefix}-theme`;
 
   useEffect(() => {
-    if (!open) {
-      setError(null);
-    }
+    requestGenerationRef.current += 1;
+    setError(null);
+    setExportStatus('idle');
   }, [open]);
 
   async function handleUpdate(patch: Partial<Settings>): Promise<void> {
+    const generation = (requestGenerationRef.current += 1);
     setError(null);
+    setExportStatus('idle');
     try {
       await onUpdate(patch);
     } catch (caught) {
+      if (requestGenerationRef.current !== generation) {
+        return;
+      }
+      setError(decodeTinyViewerError(caught).toPayload());
+    }
+  }
+
+  async function handleExportTheme(): Promise<void> {
+    const generation = (requestGenerationRef.current += 1);
+    setError(null);
+    setExportStatus('exporting');
+    try {
+      const exported = await onExportTheme();
+      if (requestGenerationRef.current !== generation) {
+        return;
+      }
+      setExportStatus(exported ? 'success' : 'idle');
+    } catch (caught) {
+      if (requestGenerationRef.current !== generation) {
+        return;
+      }
+      setExportStatus('idle');
       setError(decodeTinyViewerError(caught).toPayload());
     }
   }
@@ -70,6 +104,7 @@ export function SettingsDialog({ open, settings, onOpenChange, onUpdate }: Setti
       ? t(ERROR_MESSAGE_KEYS[error.code])
       : t(ERROR_MESSAGE_KEYS[error.code], error.params)
     : null;
+  const showExportSuccess = exportStatus === 'success';
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -94,6 +129,72 @@ export function SettingsDialog({ open, settings, onOpenChange, onUpdate }: Setti
           </div>
 
           <div className={styles.fields}>
+            <fieldset className={styles.fieldset}>
+              <legend className={styles.legend}>{t('settings.appearanceLegend')}</legend>
+              <div className={styles.options} role="group" aria-label={t('settings.themeLegend')}>
+                <RadioOption
+                  name={themeGroupName}
+                  checked={settings.theme === 'system'}
+                  onChange={() => {
+                    void handleUpdate({ theme: 'system' });
+                  }}
+                >
+                  <span className={styles['option-text']}>
+                    <span className={styles['option-label']}>{t('settings.themeSystem')}</span>
+                    <span className={styles['option-description']}>
+                      {t('settings.themeSystemDescription')}
+                    </span>
+                  </span>
+                </RadioOption>
+                <RadioOption
+                  name={themeGroupName}
+                  checked={settings.theme === 'light'}
+                  onChange={() => {
+                    void handleUpdate({ theme: 'light' });
+                  }}
+                >
+                  <span className={styles['option-text']}>
+                    <span className={styles['option-label']}>{t('settings.themeLight')}</span>
+                    <span className={styles['option-description']}>
+                      {t('settings.themeLightDescription')}
+                    </span>
+                  </span>
+                </RadioOption>
+                <RadioOption
+                  name={themeGroupName}
+                  checked={settings.theme === 'dark'}
+                  onChange={() => {
+                    void handleUpdate({ theme: 'dark' });
+                  }}
+                >
+                  <span className={styles['option-text']}>
+                    <span className={styles['option-label']}>{t('settings.themeDark')}</span>
+                    <span className={styles['option-description']}>
+                      {t('settings.themeDarkDescription')}
+                    </span>
+                  </span>
+                </RadioOption>
+              </div>
+              <div className={styles['export-row']}>
+                <button
+                  type="button"
+                  className={styles['secondary-button']}
+                  disabled={exportStatus === 'exporting'}
+                  onClick={() => {
+                    void handleExportTheme();
+                  }}
+                >
+                  {t('settings.exportThemeCss')}
+                </button>
+                <span className={styles.note}>{t('settings.exportThemeHint')}</span>
+              </div>
+              {showExportSuccess ? (
+                <p role="status" className={styles.success}>
+                  {t('settings.exportThemeSuccess')}
+                </p>
+              ) : null}
+            </fieldset>
+
             <fieldset className={styles.fieldset}>
               <legend className={styles.legend}>{t('settings.languageLegend')}</legend>
               <div className={styles.options}>

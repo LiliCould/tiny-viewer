@@ -2,7 +2,14 @@
  * Shared public domain types. Types are inferred from the zod schemas so the
  * runtime contracts and compile-time types cannot drift apart.
  */
-import type { LanguageSetting, PageMode, Settings, SettingsPatch } from './schemas/config';
+import type {
+  LanguageSetting,
+  PageMode,
+  Settings,
+  SettingsPatch,
+  ThemeSetting,
+} from './schemas/config';
+import type { ResolvedTheme } from './theme';
 import type {
   DirNode,
   Eol,
@@ -68,6 +75,8 @@ import type {
   RecoveryWriteDraftRequest,
   RecoveryWriteDraftResponse,
   SaveOutcome,
+  ThemeExportCssRequest,
+  ThemeExportCssResponse,
   VersionCheck,
   WindowCloseResponse,
   WindowOnCloseRequestEvent,
@@ -93,7 +102,7 @@ import type {
 import type { CommandId } from './constants/commands';
 import type { ErrorCode, ErrorMessageKey, ErrorParams, ErrorPayload } from './errors';
 
-export type { LanguageSetting, PageMode, Settings, SettingsPatch };
+export type { LanguageSetting, PageMode, Settings, SettingsPatch, ThemeSetting, ResolvedTheme };
 
 export type {
   DirNode,
@@ -213,6 +222,9 @@ export interface TinyViewerApi {
     discard(request: RecoveryDiscardRequest): Promise<RecoveryDiscardResponse>;
     writeDraft(request: RecoveryWriteDraftRequest): Promise<RecoveryWriteDraftResponse>;
     clearDraft(id: string): Promise<RecoveryClearDraftResponse>;
+  };
+  theme: {
+    exportCss(request: ThemeExportCssRequest): Promise<ThemeExportCssResponse>;
   };
   /** Resolve the real path of a dropped file inside the sandboxed preload. */
   getDroppedPath(file: File): string;

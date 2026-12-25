@@ -96,7 +96,7 @@ describe('createConfigStore', () => {
     const onError = vi.fn();
     const config = createConfigStore(createMemoryStore(), { onError });
 
-    expect(config.get()).toEqual({ language: 'system', pageMode: 'multi-tab' });
+    expect(config.get()).toEqual({ language: 'system', pageMode: 'multi-tab', theme: 'system' });
     expect(onError).not.toHaveBeenCalled();
   });
 
@@ -108,15 +108,29 @@ describe('createConfigStore', () => {
 
     const updated = config.update({ language: 'zh-CN' });
 
-    expect(updated).toEqual({ language: 'zh-CN', pageMode: 'multi-tab' });
+    expect(updated).toEqual({ language: 'zh-CN', pageMode: 'multi-tab', theme: 'system' });
     expect(storage.data.get(STORAGE_KEYS.settings)).toEqual({
       language: 'zh-CN',
       pageMode: 'multi-tab',
+      theme: 'system',
     });
     expect(createConfigStore(storage).get()).toEqual({
       language: 'zh-CN',
       pageMode: 'multi-tab',
+      theme: 'system',
     });
+  });
+
+  it('persists a theme update while preserving language and page mode', () => {
+    const storage = createMemoryStore();
+    const config = createConfigStore(storage);
+
+    expect(config.update({ theme: 'dark' })).toEqual({
+      language: 'system',
+      pageMode: 'multi-tab',
+      theme: 'dark',
+    });
+    expect(createConfigStore(storage).get().theme).toBe('dark');
   });
 
   it('falls back to defaults and reports invalid stored settings without throwing', () => {
@@ -127,7 +141,7 @@ describe('createConfigStore', () => {
 
     const config = createConfigStore(storage, { onError });
 
-    expect(config.get()).toEqual({ language: 'system', pageMode: 'multi-tab' });
+    expect(config.get()).toEqual({ language: 'system', pageMode: 'multi-tab', theme: 'system' });
     expect(onError).toHaveBeenCalledTimes(1);
   });
 
@@ -142,7 +156,7 @@ describe('createConfigStore', () => {
 
     const config = createConfigStore(failingStore, { onError });
 
-    expect(config.get()).toEqual({ language: 'system', pageMode: 'multi-tab' });
+    expect(config.get()).toEqual({ language: 'system', pageMode: 'multi-tab', theme: 'system' });
     expect(onError).toHaveBeenCalledTimes(1);
   });
 
@@ -155,13 +169,25 @@ describe('createConfigStore', () => {
     config.onChange(second);
 
     config.update({ pageMode: 'single-page' });
-    expect(first).toHaveBeenCalledWith({ language: 'system', pageMode: 'single-page' });
-    expect(second).toHaveBeenCalledWith({ language: 'system', pageMode: 'single-page' });
+    expect(first).toHaveBeenCalledWith({
+      language: 'system',
+      pageMode: 'single-page',
+      theme: 'system',
+    });
+    expect(second).toHaveBeenCalledWith({
+      language: 'system',
+      pageMode: 'single-page',
+      theme: 'system',
+    });
 
     unsubscribe();
     config.update({ language: 'en-US' });
     expect(first).toHaveBeenCalledTimes(1);
-    expect(second).toHaveBeenLastCalledWith({ language: 'en-US', pageMode: 'single-page' });
+    expect(second).toHaveBeenLastCalledWith({
+      language: 'en-US',
+      pageMode: 'single-page',
+      theme: 'system',
+    });
   });
 
   it('rejects invalid updates without persisting or notifying listeners', () => {
@@ -179,7 +205,7 @@ describe('createConfigStore', () => {
 
     expect(caught).toBeInstanceOf(AppError);
     expect((caught as AppError).code).toBe('INVALID_PAYLOAD');
-    expect(config.get()).toEqual({ language: 'system', pageMode: 'multi-tab' });
+    expect(config.get()).toEqual({ language: 'system', pageMode: 'multi-tab', theme: 'system' });
     expect(storage.data.has(STORAGE_KEYS.settings)).toBe(false);
     expect(listener).not.toHaveBeenCalled();
   });
@@ -191,7 +217,7 @@ describe('createConfigStore', () => {
     config.onChange(listener);
 
     expect(() => config.update({ pageMode: 'single-page' })).toThrow('write failed');
-    expect(config.get()).toEqual({ language: 'system', pageMode: 'multi-tab' });
+    expect(config.get()).toEqual({ language: 'system', pageMode: 'multi-tab', theme: 'system' });
     expect(storage.data.has(STORAGE_KEYS.settings)).toBe(false);
     expect(listener).not.toHaveBeenCalled();
 
@@ -199,6 +225,7 @@ describe('createConfigStore', () => {
     expect(config.update({ pageMode: 'single-page' })).toEqual({
       language: 'system',
       pageMode: 'single-page',
+      theme: 'system',
     });
     expect(listener).toHaveBeenCalledTimes(1);
   });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getMainT, resolveMainLocale } from '../../src/main/i18n/instance';
 import { initRendererI18n, resolveLocale } from '../../src/renderer/i18n';
+import { resolveTheme } from '../../src/shared/theme';
 
 describe('resolveLocale', () => {
   it('keeps an explicit locale setting', () => {
@@ -31,6 +32,15 @@ describe('resolveLocale', () => {
     expect(resolveLocale('fr-FR' as 'system', 'en-US')).toBe('zh-CN');
     expect(resolveLocale('system', '')).toBe('zh-CN');
     expect(resolveLocale('system', '   ')).toBe('zh-CN');
+  });
+});
+
+describe('resolveTheme', () => {
+  it('resolves explicit and system theme settings', () => {
+    expect(resolveTheme('system', true)).toBe('dark');
+    expect(resolveTheme('system', false)).toBe('light');
+    expect(resolveTheme('dark', false)).toBe('dark');
+    expect(resolveTheme('light', true)).toBe('light');
   });
 });
 

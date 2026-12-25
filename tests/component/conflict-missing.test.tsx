@@ -11,7 +11,7 @@ import { initRendererI18n } from '../../src/renderer/i18n';
 
 function renderWithI18n(ui: ReactElement) {
   const i18n = initRendererI18n('zh-CN', 'zh-CN');
-  return render(<I18nextProvider i18n={i18n}>{ui}</I18nextProvider>);
+  return { ...render(<I18nextProvider i18n={i18n}>{ui}</I18nextProvider>), i18n };
 }
 
 describe('ConflictBanner', () => {
@@ -53,7 +53,7 @@ describe('MissingDialog', () => {
     const onRecreate = vi.fn();
     const onSaveAs = vi.fn();
     const onCancel = vi.fn();
-    renderWithI18n(
+    const { i18n } = renderWithI18n(
       <MissingDialog
         open
         title="a.md"
@@ -69,6 +69,11 @@ describe('MissingDialog', () => {
     const recreate = screen.getByRole('button', { name: '重新创建文件' });
     const saveAs = screen.getByRole('button', { name: '另存为…' });
     const cancel = screen.getByRole('button', { name: '取消' });
+    expect(
+      within(dialog)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([i18n.t('missing.cancel'), i18n.t('missing.recreate'), i18n.t('missing.saveAs')]);
 
     await waitFor(() => {
       expect(saveAs).toHaveFocus();

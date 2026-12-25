@@ -40,6 +40,8 @@ import type {
   DialogOpenFolderResponse,
   DialogSaveFileRequest,
   DialogSaveFileResponse,
+  ThemeExportCssRequest,
+  ThemeExportCssResponse,
   WindowCloseResponse,
 } from '../../src/shared/schemas/ipc';
 import type { RecoveryDraft } from '../../src/shared/schemas/recovery';
@@ -210,6 +212,8 @@ class FakeDialogs implements IpcDialogPort {
   openFileResult: DialogOpenFileResponse = { canceled: true };
   saveFileResult: DialogSaveFileResponse = { canceled: true };
   messageResult: DialogMessageResponse = { confirmed: true };
+  themeExportCssResult: ThemeExportCssResponse = { canceled: true };
+  themeExportCssRequests: ThemeExportCssRequest[] = [];
 
   async openFolder(_request: DialogOpenFolderRequest): Promise<DialogOpenFolderResponse> {
     return this.openFolderResult;
@@ -225,6 +229,11 @@ class FakeDialogs implements IpcDialogPort {
 
   async message(_request: DialogMessageRequest): Promise<DialogMessageResponse> {
     return this.messageResult;
+  }
+
+  async exportCss(request: ThemeExportCssRequest): Promise<ThemeExportCssResponse> {
+    this.themeExportCssRequests.push(request);
+    return this.themeExportCssResult;
   }
 }
 
@@ -612,6 +621,41 @@ describe('registerIpcHandlers', () => {
     }
   });
 
+  it('themeExportCss forwards a validated CSS payload to the dialog port', async () => {
+    const harness = createHarness();
+    try {
+      harness.addWindow(
+        'theme-window',
+        {
+          kind: 'workspace',
+          workspacePath: null,
+          filePath: null,
+          allowedRoots: [],
+        },
+        301,
+      );
+      harness.dialogs.themeExportCssResult = { canceled: false, path: 'C:\\theme.css' };
+
+      const result = await harness.invoke(IPC.themeExportCss, 301, {
+        css: '/* tiny-viewer theme: light */\n:root {\n  --tv-color-bg: #FBFAF7;\n}\n',
+        suggestedName: 'tiny-viewer-theme.css',
+      });
+      expect(expectOk(result)).toEqual({ canceled: false, path: 'C:\\theme.css' });
+      expect(harness.dialogs.themeExportCssRequests).toEqual([
+        {
+          css: '/* tiny-viewer theme: light */\n:root {\n  --tv-color-bg: #FBFAF7;\n}\n',
+          suggestedName: 'tiny-viewer-theme.css',
+        },
+      ]);
+
+      const invalid = await harness.invoke(IPC.themeExportCss, 301, { css: '' });
+      expect(expectError(invalid)).toMatchObject({ code: 'INVALID_PAYLOAD' });
+      expect(harness.dialogs.themeExportCssRequests).toHaveLength(1);
+    } finally {
+      harness.dispose();
+    }
+  });
+
   it('fileSave succeeds after untitled saveAs in a single-file window and updates window binding', async () => {
     const harness = createHarness();
     try {
@@ -956,7 +1000,7 @@ describe('registerIpcHandlers', () => {
       });
       const settings = expectOk(result);
 
-      expect(settings).toEqual({ language: 'system', pageMode: 'single-page' });
+      expect(settings).toEqual({ language: 'system', pageMode: 'single-page', theme: 'system' });
       expect(harness.services.config.get()).toEqual(settings);
       expect(harness.ui.broadcasts).toContainEqual({
         event: IPC_EVENTS.configOnChanged,

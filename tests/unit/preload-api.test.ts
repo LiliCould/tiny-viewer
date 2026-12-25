@@ -68,6 +68,7 @@ describe('preload tinyViewer bridge', () => {
         'file',
         'getDroppedPath',
         'recovery',
+        'theme',
         'window',
         'workspace',
       ].sort(),
@@ -112,6 +113,18 @@ describe('preload tinyViewer bridge', () => {
       status: 'restored',
     });
     expect(mocks.invoke).toHaveBeenLastCalledWith(IPC.appRestoreDraft, { draftId: 'draft-1' });
+
+    mocks.invoke.mockResolvedValueOnce({
+      ok: true,
+      data: { canceled: false, path: 'C:\\theme.css' },
+    });
+    await expect(
+      api.theme.exportCss({ css: ':root {}', suggestedName: 'tiny-viewer-theme.css' }),
+    ).resolves.toEqual({ canceled: false, path: 'C:\\theme.css' });
+    expect(mocks.invoke).toHaveBeenLastCalledWith(IPC.themeExportCss, {
+      css: ':root {}',
+      suggestedName: 'tiny-viewer-theme.css',
+    });
   });
 
   it('carries ErrorPayload across contextBridge Error copies', async () => {

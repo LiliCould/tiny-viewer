@@ -33,7 +33,10 @@ export function WelcomePage({
   return (
     <div className={styles['welcome-page']}>
       <header className={styles.header}>
-        <h1 className={styles.title}>{t('welcome.title')}</h1>
+        <div className={styles.heading}>
+          <h1 className={styles.title}>{t('welcome.title')}</h1>
+          <p className={styles.subtitle}>{t('welcome.subtitle')}</p>
+        </div>
         <button type="button" className={styles['settings-button']} onClick={onSettings}>
           <Settings className={styles.icon} aria-hidden="true" />
           {t('common.settings')}
@@ -46,6 +49,10 @@ export function WelcomePage({
             <button type="button" className={styles['primary-button']} onClick={onOpenFolder}>
               <FolderOpen className={styles.icon} aria-hidden="true" />
               {t('welcome.openFolder')}
+            </button>
+            <button type="button" className={styles['secondary-button']} onClick={onOpenFile}>
+              <FileText className={styles.icon} aria-hidden="true" />
+              {t('welcome.openFile')}
             </button>
           </div>
           <section className={styles.projects} aria-labelledby={headingId}>

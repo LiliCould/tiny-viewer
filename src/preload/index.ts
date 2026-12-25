@@ -44,6 +44,8 @@ import type {
   RecoveryLoadResponse,
   RecoveryWriteDraftRequest,
   RecoveryWriteDraftResponse,
+  ThemeExportCssRequest,
+  ThemeExportCssResponse,
   WindowCloseResponse,
   WindowOnCloseRequestEvent,
   WindowOnContextChangedEvent,
@@ -239,6 +241,10 @@ const api: TinyViewerApi = {
     writeDraft: (request: RecoveryWriteDraftRequest) =>
       invoke<RecoveryWriteDraftResponse>(IPC.recoveryWriteDraft, request),
     clearDraft: (id: string) => invoke<RecoveryClearDraftResponse>(IPC.recoveryClearDraft, { id }),
+  },
+  theme: {
+    exportCss: (request: ThemeExportCssRequest) =>
+      invoke<ThemeExportCssResponse>(IPC.themeExportCss, request),
   },
   getDroppedPath: (file: File): string => webUtils.getPathForFile(file),
 };

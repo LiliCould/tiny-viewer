@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { COMMAND_IDS, type CommandId } from '../constants/commands';
+import { THEME_CSS_MAX_LENGTH } from '../constants/limits';
 import { SettingsPatchSchema, SettingsSchema } from './config';
 import { ErrorPayloadSchema } from '../errors';
 import {
@@ -330,6 +331,23 @@ export const dialogMessageResponseSchema = z.object({ confirmed: z.boolean() });
 export type DialogMessageResponse = z.infer<typeof dialogMessageResponseSchema>;
 
 /* -------------------------------------------------------------------------- */
+/* theme                                                                      */
+/* -------------------------------------------------------------------------- */
+
+export const themeExportCssRequestSchema = z.object({
+  css: z.string().min(1).max(THEME_CSS_MAX_LENGTH),
+  defaultPath: nonBlankString.optional(),
+  suggestedName: nonBlankString.optional(),
+});
+export type ThemeExportCssRequest = z.infer<typeof themeExportCssRequestSchema>;
+
+export const themeExportCssResponseSchema = z.discriminatedUnion('canceled', [
+  z.object({ canceled: z.literal(true) }),
+  z.object({ canceled: z.literal(false), path: nonBlankString }),
+]);
+export type ThemeExportCssResponse = z.infer<typeof themeExportCssResponseSchema>;
+
+/* -------------------------------------------------------------------------- */
 /* recovery                                                                   */
 /* -------------------------------------------------------------------------- */
 
@@ -498,6 +516,10 @@ export const IPC_SCHEMAS = {
   dialogMessage: {
     request: dialogMessageRequestSchema,
     response: dialogMessageResponseSchema,
+  },
+  themeExportCss: {
+    request: themeExportCssRequestSchema,
+    response: themeExportCssResponseSchema,
   },
   recoveryList: { request: recoveryListRequestSchema, response: recoveryListResponseSchema },
   recoveryLoad: { request: recoveryLoadRequestSchema, response: recoveryLoadResponseSchema },
