@@ -1,5 +1,5 @@
 import type { SyntaxNode } from '@lezer/common';
-import { syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { StateEffect, type EditorState, type Extension, type Range } from '@codemirror/state';
 import {
   Decoration,
@@ -74,7 +74,8 @@ function buildDecorations(view: EditorView, options: LivePreviewOptions): Decora
   const decorations: Range<Decoration>[] = [];
   const ranges =
     view.visibleRanges.length > 0 ? view.visibleRanges : [{ from: 0, to: state.doc.length }];
-  const tree = syntaxTree(state);
+  const parseTo = ranges[ranges.length - 1]?.to ?? state.doc.length;
+  const tree = ensureSyntaxTree(state, parseTo, 1000) ?? syntaxTree(state);
 
   for (const visible of ranges) {
     tree.iterate({
@@ -194,16 +195,27 @@ export function livePreviewExtension(options: LivePreviewOptions): Extension {
   const plugin = ViewPlugin.fromClass(
     class {
       decorations: DecorationSet;
+      tree: unknown;
 
       constructor(view: EditorView) {
+        this.tree = syntaxTree(view.state);
         this.decorations = buildDecorations(view, options);
       }
 
       update(update: ViewUpdate): void {
+        const nextTree = syntaxTree(update.state);
+        const treeChanged = nextTree !== this.tree;
         const refreshed = update.transactions.some((transaction) =>
           transaction.effects.some((effect) => effect.is(refreshLivePreviewEffect)),
         );
-        if (update.docChanged || update.viewportChanged || update.selectionSet || refreshed) {
+        if (
+          update.docChanged ||
+          update.viewportChanged ||
+          update.selectionSet ||
+          refreshed ||
+          treeChanged
+        ) {
+          this.tree = nextTree;
           this.decorations = buildDecorations(update.view, options);
         }
       }

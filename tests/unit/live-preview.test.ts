@@ -151,6 +151,23 @@ describe('live preview decorations', () => {
 });
 
 describe('EditorController live preview hooks', () => {
+  it('renders live preview decorations immediately after switching from source mode', () => {
+    const controller = new EditorController();
+    const view = new EditorView();
+    views.push(view);
+    controller.attach(view);
+    controller.createDocument('a', '# Title\n\n**bold**', 'source');
+    controller.activate('a');
+    view.dispatch({ selection: { anchor: view.state.doc.length } });
+    controller.setMode('a', 'edit');
+
+    const heading = view.dom.querySelector('.tv-heading');
+    expect(heading).not.toBeNull();
+    expect(heading?.textContent).toContain('Title');
+    expect(heading?.textContent).not.toContain('#');
+    expect(view.dom.querySelector('.tv-strong')?.textContent).toBe('bold');
+  });
+
   it('reports cursor line changes for the active document', () => {
     const onCursorLineChange = vi.fn();
     const controller = new EditorController({ onCursorLineChange });
