@@ -209,7 +209,9 @@ describe('App open/close command wiring', () => {
     const tab = await screen.findByRole('tab', { name: /未命名文档/ });
     expect(tab).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '关闭标签 未命名文档' }));
+    await user.click(
+      document.querySelector<HTMLButtonElement>('button[aria-label="关闭标签 未命名文档"]')!,
+    );
     await waitFor(() => {
       expect(screen.queryByRole('tab', { name: /未命名文档/ })).not.toBeInTheDocument();
     });

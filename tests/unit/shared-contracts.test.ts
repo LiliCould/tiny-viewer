@@ -134,7 +134,11 @@ describe('shared constants', () => {
   });
 
   it('centralizes storage keys, recovery schema version and timing limits', () => {
-    expect(STORAGE_KEYS).toEqual({ settings: 'settings', projects: 'projects' });
+    expect(STORAGE_KEYS).toEqual({
+      settings: 'settings',
+      projects: 'projects',
+      windowState: 'windowState',
+    });
     expect(RECOVERY_SCHEMA_VERSION).toBe(1);
     expect(RECOVERY_DEBOUNCE_MS).toBe(1500);
     expect(WATCH_DEBOUNCE_MS).toBe(150);

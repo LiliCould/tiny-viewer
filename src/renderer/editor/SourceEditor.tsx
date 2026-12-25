@@ -51,13 +51,19 @@ export function SourceEditor({
       parent: container,
     });
     viewRef.current = view;
+    view.contentDOM.setAttribute('aria-label', t('editor.label'));
+    view.contentDOM.setAttribute('aria-multiline', 'true');
     controller.attach(view);
     return () => {
       viewRef.current = null;
       controller.detach(view);
       view.destroy();
     };
-  }, [controller, hasActiveId]);
+  }, [controller, hasActiveId, t]);
+
+  useEffect(() => {
+    viewRef.current?.contentDOM.setAttribute('aria-label', t('editor.label'));
+  }, [t]);
 
   useEffect(() => {
     if (activeId === null || !hasDocument) {
