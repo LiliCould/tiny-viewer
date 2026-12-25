@@ -101,6 +101,32 @@
     display: none;
   }
 
+  .tv-table-widget {
+    margin: var(--tv-spacing-4) var(--tv-spacing-0);
+    cursor: pointer;
+  }
+
+  .tv-table-widget table {
+    margin: var(--tv-spacing-0);
+  }
+
+  .tv-table-active {
+    outline: var(--tv-focus-ring-width) solid var(--tv-color-accent);
+    outline-offset: var(--tv-focus-ring-offset);
+  }
+
+  .tv-align-left {
+    text-align: left;
+  }
+
+  .tv-align-center {
+    text-align: center;
+  }
+
+  .tv-align-right {
+    text-align: right;
+  }
+
   .tv-document .cm-scroller {
     font-family: var(--tv-font-body);
     font-size: var(--tv-font-size-lg);

@@ -14,6 +14,7 @@ import {
   refreshLivePreviewEffect,
   type LivePreviewOptions,
 } from './livePreview';
+import { tablePreviewExtension, type TableRange } from './livePreview/tablePreview';
 import { editModeExtensions, sourceModeExtensions } from './markdownLanguage';
 
 /** 程序化替换时的内部标记：本次事务不触发 dirty 通知。 */
@@ -32,6 +33,8 @@ export interface EditorControllerOptions {
   imageFallbackText?(): string;
   /** 活动文档光标所在 1 基行号变化。 */
   onCursorLineChange?(docId: string, line: number): void;
+  /** 即时渲染态点击表格时激活编辑会话。 */
+  onTableActivate?(docId: string, range: TableRange): void;
 }
 
 export interface ReplaceTextOptions {
@@ -57,6 +60,7 @@ export class EditorController {
   private readonly resolveImage: ((docId: string, src: string) => ImageResolution) | undefined;
   private readonly imageFallbackText: (() => string) | undefined;
   private readonly onCursorLineChange: ((docId: string, line: number) => void) | undefined;
+  private readonly onTableActivate: ((docId: string, range: TableRange) => void) | undefined;
 
   constructor(options: EditorControllerOptions = {}) {
     this.onDirty = options.onDirty;
@@ -65,6 +69,7 @@ export class EditorController {
     this.resolveImage = options.resolveImage;
     this.imageFallbackText = options.imageFallbackText;
     this.onCursorLineChange = options.onCursorLineChange;
+    this.onTableActivate = options.onTableActivate;
   }
 
   private livePreviewOptions(docId: string): LivePreviewOptions {
@@ -81,7 +86,17 @@ export class EditorController {
     if (mode === 'source') {
       return sourceModeExtensions();
     }
-    return [...editModeExtensions(), livePreviewExtension(this.livePreviewOptions(docId))];
+    return [
+      ...editModeExtensions(),
+      livePreviewExtension(this.livePreviewOptions(docId)),
+      tablePreviewExtension({
+        onActivateTable: (range) => {
+          if (this.activeId !== null) {
+            this.onTableActivate?.(this.activeId, range);
+          }
+        },
+      }),
+    ];
   }
 
   private createState(docId: string, text: string, mode: EditorMode): EditorState {
