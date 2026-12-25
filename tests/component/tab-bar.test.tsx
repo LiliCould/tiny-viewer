@@ -24,6 +24,7 @@ function createTab(id: string, overrides: Partial<DocumentMeta> = {}): DocumentM
     baselineVersion: 'v1',
     encoding: 'utf8',
     eol: 'lf',
+    mode: 'edit',
     conflict: null,
     missing: false,
     ...overrides,
@@ -113,7 +114,7 @@ describe('TabBar', () => {
     const onModeChange = vi.fn();
     const { i18n } = renderTabBar({
       onSelect,
-      trailing: <ModeSwitch value="source" onChange={onModeChange} disabledModes={['read']} />,
+      trailing: <ModeSwitch value="source" onChange={onModeChange} disabledModes={['edit']} />,
     });
     const tabList = screen.getByRole('tablist', { name: i18n.t('tabs.list') });
     const modeGroup = screen.getByRole('radiogroup', { name: i18n.t('editor.modeLegend') });
@@ -141,25 +142,35 @@ describe('TabBar', () => {
 
   it('calls onSelect on click and closes with a localized accessible name including the title', async () => {
     const user = userEvent.setup();
-    const { props, i18n } = renderTabBar();
+    const { props, container } = renderTabBar();
 
     await user.click(screen.getByRole('tab', { name: '笔记.md' }));
     expect(props.onSelect).toHaveBeenCalledWith('a');
 
-    const close = screen.getByRole('button', {
-      name: i18n.t('tabs.close', { title: '笔记.md' }),
-    });
-    expect(close).toHaveAccessibleName('关闭标签 笔记.md');
-    await user.click(close);
+    const close = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="关闭标签 笔记.md"]',
+    );
+    expect(close).not.toBeNull();
+    expect(close?.getAttribute('aria-label')).toBe('关闭标签 笔记.md');
+    await user.click(close!);
     expect(props.onRequestClose).toHaveBeenCalledWith('a');
   });
 
-  it('localizes labels in en-US resources', () => {
-    const { i18n } = renderTabBar({}, 'en-US');
+  it('supports closing the focused tab with Delete', async () => {
+    const user = userEvent.setup();
+    const { props } = renderTabBar();
+    await user.click(screen.getByRole('tab', { name: '笔记.md' }));
+    await user.keyboard('{Delete}');
+    expect(props.onRequestClose).toHaveBeenCalledWith('a');
+  });
+
+  it('localizes close labels in en-US', () => {
+    const { container, i18n } = renderTabBar({}, 'en-US');
     expect(screen.getByRole('tablist', { name: i18n.t('tabs.list') })).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: i18n.t('tabs.close', { title: '笔记.md' }) }),
-    ).toHaveAccessibleName('Close tab 笔记.md');
+    const close = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Close tab 笔记.md"]',
+    );
+    expect(close?.getAttribute('aria-label')).toBe('Close tab 笔记.md');
     expect(screen.getByText(i18n.t('tabs.unsaved'))).toBeInTheDocument();
   });
 

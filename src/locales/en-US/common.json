@@ -38,7 +38,10 @@
     "appRecovery": "Restore Drafts",
     "appSettings": "Settings…",
     "appAbout": "About tiny-viewer",
-    "appOpenRepository": "Visit Repository"
+    "appOpenRepository": "Visit Repository",
+    "viewModeRead": "Reading Mode",
+    "viewModeEdit": "Live Preview Mode",
+    "viewModeSource": "Source Mode"
   },
   "open": {
     "folderRequiresMultiTab": "Opening folders requires multi-tab mode. Switch the page mode to “Multi-tab” in Settings.",
@@ -129,6 +132,8 @@
   },
   "workspace": {
     "sidebarLabel": "Workspace sidebar",
+    "tabsLabel": "Sidebar sections",
+    "filesTab": "Files",
     "projects": "Projects",
     "openFolder": "Open Folder",
     "removeProject": "Remove project {{name}}",
@@ -145,9 +150,35 @@
     "label": "Source editor",
     "modeLegend": "Editing mode",
     "modeSource": "Source",
-    "modeLive": "Live preview",
+    "modeEdit": "Live preview",
     "modeRead": "Reading",
     "modeUnavailable": "Available in the three-mode editing milestone"
+  },
+  "reader": {
+    "label": "Reader",
+    "imageUnavailable": "Image unavailable"
+  },
+  "outline": {
+    "title": "Outline",
+    "empty": "This document has no headings",
+    "toggle": "Show or hide outline",
+    "collapse": "Collapse outline",
+    "expand": "Expand outline"
+  },
+  "table": {
+    "toolbarLabel": "Table editing",
+    "addRow": "Add row",
+    "removeRow": "Remove last row",
+    "addColumn": "Add column",
+    "removeColumn": "Remove last column",
+    "align": "Column alignment",
+    "alignDefault": "Default",
+    "alignLeft": "Align left",
+    "alignCenter": "Center",
+    "alignRight": "Align right",
+    "editSource": "Edit source",
+    "headerRow": "Header",
+    "cellLabel": "Row {{row}}, column {{column}}"
   },
   "drop": {
     "overlayHint": "Drop to open a file or workspace"

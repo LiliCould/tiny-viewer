@@ -1,9 +1,10 @@
 import clsx from 'clsx';
 import { BookOpen, FileCode2, PenLine } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { EditorMode } from '../../shared/constants/editor';
 import styles from './ModeSwitch.module.css';
 
-export type EditorMode = 'read' | 'live' | 'source';
+export type { EditorMode };
 
 export interface ModeSwitchProps {
   value: EditorMode;
@@ -12,19 +13,19 @@ export interface ModeSwitchProps {
   className?: string;
 }
 
-const MODE_ORDER: readonly EditorMode[] = ['source', 'live', 'read'];
+const MODE_ORDER: readonly EditorMode[] = ['source', 'edit', 'read'];
 
 const MODE_LABEL_KEYS = {
   source: 'editor.modeSource',
-  live: 'editor.modeLive',
+  edit: 'editor.modeEdit',
   read: 'editor.modeRead',
-} as const;
+} as const satisfies Record<EditorMode, string>;
 
 const MODE_ICONS = {
   source: FileCode2,
-  live: PenLine,
+  edit: PenLine,
   read: BookOpen,
-} as const;
+} as const satisfies Record<EditorMode, typeof FileCode2>;
 
 /** Three-state editor mode switch; disabled modes stay visible for layout stability. */
 export function ModeSwitch({ value, onChange, disabledModes = [], className }: ModeSwitchProps) {

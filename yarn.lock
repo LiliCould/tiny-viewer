@@ -1410,7 +1410,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@lezer/common@npm:^1.0.0, @lezer/common@npm:^1.0.2, @lezer/common@npm:^1.1.0, @lezer/common@npm:^1.2.0, @lezer/common@npm:^1.2.1, @lezer/common@npm:^1.3.0, @lezer/common@npm:^1.5.0":
+"@lezer/common@npm:^1.0.0, @lezer/common@npm:^1.0.2, @lezer/common@npm:^1.1.0, @lezer/common@npm:^1.2.0, @lezer/common@npm:^1.2.1, @lezer/common@npm:^1.3.0, @lezer/common@npm:^1.5.0, @lezer/common@npm:^1.5.7":
   version: 1.5.7
   resolution: "@lezer/common@npm:1.5.7"
   checksum: 10c0/67a25392e4c5e3f7d61fe90e77ba3ebb8f1d1edaa25a3e74ef84a79e04e00a26436a2a116a7e4bacb2251734eb722718c4d1d1e99a4ddcac1d2cdd4f0121d1f1
@@ -1512,7 +1512,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@lezer/markdown@npm:^1.0.0":
+"@lezer/markdown@npm:^1.0.0, @lezer/markdown@npm:^1.8.3":
   version: 1.8.3
   resolution: "@lezer/markdown@npm:1.8.3"
   dependencies:
@@ -2801,6 +2801,30 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/linkify-it@npm:^5":
+  version: 5.0.0
+  resolution: "@types/linkify-it@npm:5.0.0"
+  checksum: 10c0/7bbbf45b9dde17bf3f184fee585aef0e7342f6954f0377a24e4ff42ab5a85d5b806aaa5c8d16e2faf2a6b87b2d94467a196b7d2b85c9c7de2f0eaac5487aaab8
+  languageName: node
+  linkType: hard
+
+"@types/markdown-it@npm:^14.2.0":
+  version: 14.2.0
+  resolution: "@types/markdown-it@npm:14.2.0"
+  dependencies:
+    "@types/linkify-it": "npm:^5"
+    "@types/mdurl": "npm:^2"
+  checksum: 10c0/60ff1a0495ef303310744566342c49b4b3e76fbdca82c5ec28d88731fc934b0c63335d25bca6133903c877f2c41c59cdfddefb3626c6ee0780b9573ddf6aefe4
+  languageName: node
+  linkType: hard
+
+"@types/mdurl@npm:^2":
+  version: 2.0.0
+  resolution: "@types/mdurl@npm:2.0.0"
+  checksum: 10c0/cde7bb571630ed1ceb3b92a28f7b59890bb38b8f34cd35326e2df43eebfc74985e6aa6fd4184e307393bad8a9e0783a519a3f9d13c8e03788c0f98e5ec869c5e
+  languageName: node
+  linkType: hard
+
 "@types/ms@npm:*":
   version: 2.1.0
   resolution: "@types/ms@npm:2.1.0"
@@ -3236,6 +3260,13 @@ __metadata:
   version: 2.0.1
   resolution: "argparse@npm:2.0.1"
   checksum: 10c0/c5640c2d89045371c7cedd6a70212a04e360fd34d6edeae32f6952c63949e3525ea77dbec0289d8213a99bbaeab5abfa860b5c12cf88a2e6cf8106e90dd27a7e
+  languageName: node
+  linkType: hard
+
+"argparse@npm:^3.0.4":
+  version: 3.0.5
+  resolution: "argparse@npm:3.0.5"
+  checksum: 10c0/8f2b05d17ebe7e8a45efdc95153ff34934945dc69d095e02af71670f8adcfd820f48a3dbb7512529c8a3e0abcf53b3373d4f4cfa9234a8b14aa7935770bba27d
   languageName: node
   linkType: hard
 
@@ -4239,6 +4270,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"entities@npm:^8.1.0":
+  version: 8.1.0
+  resolution: "entities@npm:8.1.0"
+  checksum: 10c0/da0bf22912c19d2a4707783e1b905d3f6a977e93e0655a8d2c526455eb3996f668f9f2e4c2a07af8d6927d232c41b6e929a7044df0236c7bf6e9c38e070e3719
+  languageName: node
+  linkType: hard
+
 "entities@npm:^9.0.0":
   version: 9.0.0
   resolution: "entities@npm:9.0.0"
@@ -5101,6 +5139,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"highlight.js@npm:^11.13.0":
+  version: 11.13.0
+  resolution: "highlight.js@npm:11.13.0"
+  checksum: 10c0/ea37bb45b0c1c1b5e70b812e4d25a3b91bb8c629f6ceb30e1b7d0cd3bcafb8b1f2b851710e0c62abafaaeb6d1f639a8bed28fdfed8c473a77d18c3274a3188db
+  languageName: node
+  linkType: hard
+
 "hookified@npm:^1.15.0":
   version: 1.15.1
   resolution: "hookified@npm:1.15.1"
@@ -5748,6 +5793,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"linkify-it@npm:^6.1.2":
+  version: 6.1.2
+  resolution: "linkify-it@npm:6.1.2"
+  dependencies:
+    uc.micro: "npm:^3.0.0"
+  checksum: 10c0/eb2eba1630d2b514c8e7fa3093f5501c93fea5c948318f5e335bc1c8003d114765a0090d1f69f485e4f286c1ea53b801786ccbbd3501521125875c16a6138a3e
+  languageName: node
+  linkType: hard
+
 "lint-staged@npm:^16.2.7":
   version: 16.4.0
   resolution: "lint-staged@npm:16.4.0"
@@ -5873,6 +5927,22 @@ __metadata:
   languageName: node
   linkType: hard
 
+"markdown-it@npm:^15.2.1":
+  version: 15.2.1
+  resolution: "markdown-it@npm:15.2.1"
+  dependencies:
+    argparse: "npm:^3.0.4"
+    entities: "npm:^8.1.0"
+    linkify-it: "npm:^6.1.2"
+    mdurl: "npm:^2.1.0"
+    punycode.js: "npm:^2.3.1"
+    uc.micro: "npm:^3.0.0"
+  bin:
+    markdown-it: bin/markdown-it.mjs
+  checksum: 10c0/61a11081624ceada18d03f34426ecc09dcbdbb0b26c47898a9a29e1a6db9a444d0b8e92f7559c8528234b713f855b56b6c3709489ad20079a1bd030274cd0f0e
+  languageName: node
+  linkType: hard
+
 "matcher@npm:^3.0.0":
   version: 3.0.0
   resolution: "matcher@npm:3.0.0"
@@ -5900,6 +5970,13 @@ __metadata:
   version: 2.27.1
   resolution: "mdn-data@npm:2.27.1"
   checksum: 10c0/eb8abf5d22e4d1e090346f5e81b67d23cef14c83940e445da5c44541ad874dc8fb9f6ca236e8258c3a489d9fb5884188a4d7d58773adb9089ac2c0b966796393
+  languageName: node
+  linkType: hard
+
+"mdurl@npm:^2.1.0":
+  version: 2.1.0
+  resolution: "mdurl@npm:2.1.0"
+  checksum: 10c0/aed11a75b791d596c7104fa6a3d84680e87cd2bfdb32ecfe512e795481d40a64b21d627b325ffd58aadcd15faf7498ac06130b8f198ebec437aceeead24bd1b1
   languageName: node
   linkType: hard
 
@@ -6519,6 +6596,13 @@ __metadata:
     end-of-stream: "npm:^1.1.0"
     once: "npm:^1.3.1"
   checksum: 10c0/2780e66b5471c19e3e3e1063b84f3f6a3a08367f24c5ed552f98cd5901e6ada27c7ad6495d4244f553fd03b01884a4561933064f053f47c8994d84fd352768ea
+  languageName: node
+  linkType: hard
+
+"punycode.js@npm:^2.3.1":
+  version: 2.3.1
+  resolution: "punycode.js@npm:2.3.1"
+  checksum: 10c0/1d12c1c0e06127fa5db56bd7fdf698daf9a78104456a6b67326877afc21feaa821257b171539caedd2f0524027fa38e67b13dd094159c8d70b6d26d2bea4dfdb
   languageName: node
   linkType: hard
 
@@ -7439,7 +7523,9 @@ __metadata:
     "@commitlint/cli": "npm:^20.4.0"
     "@commitlint/config-conventional": "npm:^20.4.0"
     "@eslint/js": "npm:^9.39.4"
+    "@lezer/common": "npm:^1.5.7"
     "@lezer/highlight": "npm:^1.2.1"
+    "@lezer/markdown": "npm:^1.8.3"
     "@playwright/test": "npm:^1.66.1"
     "@radix-ui/react-alert-dialog": "npm:^1.1.15"
     "@radix-ui/react-dialog": "npm:^1.1.15"
@@ -7452,6 +7538,7 @@ __metadata:
     "@testing-library/jest-dom": "npm:^6.9.1"
     "@testing-library/react": "npm:^16.3.3"
     "@testing-library/user-event": "npm:^14.6.1"
+    "@types/markdown-it": "npm:^14.2.0"
     "@types/node": "npm:^24.12.0"
     "@types/react": "npm:^19.2.0"
     "@types/react-dom": "npm:^19.2.0"
@@ -7467,11 +7554,13 @@ __metadata:
     eslint-plugin-react-hooks: "npm:^7.1.1"
     fast-glob: "npm:^3.3.3"
     globals: "npm:^17.0.0"
+    highlight.js: "npm:^11.13.0"
     husky: "npm:^9.1.7"
     i18next: "npm:^27.2.16"
     jsdom: "npm:^28.0.0"
     lint-staged: "npm:^16.2.7"
     lucide-react: "npm:^0.577.0"
+    markdown-it: "npm:^15.2.1"
     playwright-core: "npm:^1.66.1"
     prettier: "npm:^3.10.3"
     react: "npm:^19.3.1"
@@ -7655,6 +7744,13 @@ __metadata:
     tsc: bin/tsc
     tsserver: bin/tsserver
   checksum: 10c0/ad09fdf7a756814dce65bc60c1657b40d44451346858eea230e10f2e95a289d9183b6e32e5c11e95acc0ccc214b4f36289dcad4bf1886b0adb84d711d336a430
+  languageName: node
+  linkType: hard
+
+"uc.micro@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "uc.micro@npm:3.0.0"
+  checksum: 10c0/891907f5a389cdd48c5bad1a5516242a6db3a700620765b5bfe8b117a5632ccd276177382b0bd37aac85b56c90577840038cdd54f437dfbc30714cd2086a637a
   languageName: node
   linkType: hard
 

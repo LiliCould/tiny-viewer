@@ -1,3 +1,4 @@
+import { DEFAULT_EDITOR_MODE } from '../../../shared/constants/editor';
 import { decodeTinyViewerError, type ErrorPayload } from '../../../shared/errors';
 import type { OpenTarget, TinyViewerApi, WindowContext } from '../../../shared/types';
 import type { DocumentStoreApi } from '../../stores/documentStore';
@@ -204,6 +205,7 @@ export async function openTargetInThisWindow(
       baselineVersion: file.version,
       encoding: file.encoding,
       eol: file.eol,
+      mode: DEFAULT_EDITOR_MODE,
       conflict: null,
       missing: false,
     });
@@ -263,6 +265,7 @@ export async function createUntitledDocument(
     baselineVersion: null,
     encoding: 'utf8',
     eol: 'lf',
+    mode: DEFAULT_EDITOR_MODE,
     conflict: null,
     missing: false,
   });

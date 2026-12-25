@@ -439,17 +439,17 @@ test('single-page mode opens single-file windows, rejects folder open, guards re
     name: zhCommon.editor.modeSource,
     exact: true,
   });
-  const singleLive = singleModes.getByRole('radio', {
-    name: zhCommon.editor.modeLive,
+  const singleEdit = singleModes.getByRole('radio', {
+    name: zhCommon.editor.modeEdit,
     exact: true,
   });
   const singleRead = singleModes.getByRole('radio', {
     name: zhCommon.editor.modeRead,
     exact: true,
   });
-  await expect(singleSource).toHaveAttribute('aria-checked', 'true');
-  await expect(singleLive).toBeDisabled();
-  await expect(singleRead).toBeDisabled();
+  await expect(singleEdit).toHaveAttribute('aria-checked', 'true');
+  await expect(singleSource).toBeEnabled();
+  await expect(singleRead).toBeEnabled();
   await expect(pageSingle.getByText(zhCommon.status.markdown, { exact: true })).toBeVisible();
   expect(await getWindowCount(app)).toBe(2);
 

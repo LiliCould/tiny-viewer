@@ -1,5 +1,11 @@
 import type { BrowserWindowConstructorOptions } from 'electron';
 import { APP_NAME } from '../../shared/constants/app';
+import type { Rect } from './state';
+
+export interface WindowInitOptions {
+  bounds?: Rect;
+  minSize?: { width: number; height: number };
+}
 
 /**
  * Build secure BrowserWindow constructor options.
@@ -14,13 +20,25 @@ export function buildBrowserWindowOptions(
   entryUrl: string,
   preloadPath: string,
   iconPath?: string,
+  windowInit?: WindowInitOptions,
 ): BrowserWindowConstructorOptions {
   void entryUrl;
+  const bounds = windowInit?.bounds;
+  const minSize = windowInit?.minSize;
   return {
     title: APP_NAME,
     show: false,
     frame: true,
     ...(iconPath === undefined ? {} : { icon: iconPath }),
+    ...(bounds === undefined
+      ? {}
+      : {
+          x: bounds.x,
+          y: bounds.y,
+          width: bounds.width,
+          height: bounds.height,
+        }),
+    ...(minSize === undefined ? {} : { minWidth: minSize.width, minHeight: minSize.height }),
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,

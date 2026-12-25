@@ -101,6 +101,12 @@
     --tv-color-focus: #2f6b5b;
     --tv-color-overlay: rgb(31 42 36 / 32%);
     --tv-color-code: #f1f4f0;
+    --tv-code-keyword: #2f6b5b;
+    --tv-code-string: #8a5a1f;
+    --tv-code-number: #a5453b;
+    --tv-code-comment: #5c6b63;
+    --tv-code-type: #275a4d;
+    --tv-code-tag: #55645c;
 
     /* semantic：阴影、动效与层级 */
     --tv-shadow-dialog: 0 24px 64px rgb(31 42 36 / 18%), 0 2px 8px rgb(31 42 36 / 8%);
@@ -178,6 +184,12 @@
     --tv-color-focus: #6faf9b;
     --tv-color-overlay: rgb(0 0 0 / 50%);
     --tv-color-code: #1c2420;
+    --tv-code-keyword: #6faf9b;
+    --tv-code-string: #d8a563;
+    --tv-code-number: #e08a7f;
+    --tv-code-comment: #9aa9a1;
+    --tv-code-type: #82bfae;
+    --tv-code-tag: #b3c0b9;
     --tv-shadow-dialog: 0 24px 64px rgb(0 0 0 / 45%), 0 2px 8px rgb(0 0 0 / 30%);
     --tv-shadow-banner: 0 1px 2px rgb(0 0 0 / 20%);
   }

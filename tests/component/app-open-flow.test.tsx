@@ -209,7 +209,9 @@ describe('App open/close command wiring', () => {
     const tab = await screen.findByRole('tab', { name: /未命名文档/ });
     expect(tab).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: '关闭标签 未命名文档' }));
+    await user.click(
+      document.querySelector<HTMLButtonElement>('button[aria-label="关闭标签 未命名文档"]')!,
+    );
     await waitFor(() => {
       expect(screen.queryByRole('tab', { name: /未命名文档/ })).not.toBeInTheDocument();
     });
@@ -367,7 +369,9 @@ describe('App open/close command wiring', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       rendererI18n.t('errors:UNSUPPORTED_ENCODING', { path: targetPath }),
     );
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('tablist', { name: rendererI18n.t('tabs.list') }),
+    ).not.toBeInTheDocument();
 
     // 文件修复后再次打开同一路径应正常创建标签并同步非空状态。
     fake.emitOpen({ target: { kind: 'file', path: targetPath }, mode: 'direct' });

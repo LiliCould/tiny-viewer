@@ -1,9 +1,11 @@
 import { VITE_DEV_SERVER_ORIGINS, VITE_HMR_ORIGINS } from '../../shared/constants/dev';
+import { ASSET_PROTOCOL } from '../../shared/constants/markdown';
 
 /** Header name written on application page responses. */
 export const CSP_HEADER_NAME = 'Content-Security-Policy';
 
 const SELF = "'self'";
+const ASSET_SOURCE = `${ASSET_PROTOCOL}:`;
 
 const PRODUCTION_DIRECTIVES = [
   `default-src ${SELF}`,
@@ -13,7 +15,7 @@ const PRODUCTION_DIRECTIVES = [
   `frame-src 'none'`,
   `connect-src ${SELF}`,
   `style-src ${SELF} 'unsafe-inline'`,
-  `img-src ${SELF} data: https:`,
+  `img-src ${SELF} ${ASSET_SOURCE} data: https:`,
 ];
 
 function joinSources(...groups: ReadonlyArray<readonly string[]>): string {
@@ -50,7 +52,7 @@ export function buildContentSecurityPolicy(isDev: boolean): string {
     "frame-src 'none'",
     `connect-src ${joinSources([SELF], devSources, hmrSources)}`,
     `style-src ${joinSources([SELF], ["'unsafe-inline'"], devSources)}`,
-    `img-src ${joinSources([SELF], ['data:', 'https:'], devSources)}`,
+    `img-src ${joinSources([SELF], [ASSET_SOURCE, 'data:', 'https:'], devSources)}`,
   ].join('; ');
 }
 

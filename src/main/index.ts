@@ -5,6 +5,8 @@ import {
   ipcMain,
   Menu,
   nativeTheme,
+  protocol,
+  screen,
   shell,
   type OpenDialogOptions,
   type SaveDialogOptions,
@@ -13,7 +15,9 @@ import Store from 'electron-store';
 import path from 'node:path';
 import { APP_NAME, MARKDOWN_EXTENSION } from '../shared/constants/app';
 import { IPC_EVENTS, type IpcEventChannel } from '../shared/constants/ipc';
+import { ASSET_PROTOCOL } from '../shared/constants/markdown';
 import { STORAGE_FILE_NAMES } from '../shared/constants/storage';
+import { WINDOW_DEFAULT_SIZE, WINDOW_STATE_SAVE_DEBOUNCE_MS } from '../shared/constants/window';
 import { AppError, ERROR_MESSAGE_KEYS } from '../shared/errors';
 import type {
   AppInfo,
@@ -29,7 +33,7 @@ import type {
   ThemeExportCssRequest,
   ThemeExportCssResponse,
 } from '../shared/schemas/ipc';
-import type { OpenTarget, Settings, WindowContext } from '../shared/types';
+import type { OpenTarget, Settings, WindowContext, WindowKind } from '../shared/types';
 import { createAppServices, type AppServices } from './app-services';
 import type { KeyValueStore } from './config/store';
 import { atomicWriteFile } from './files/atomic-write';
@@ -42,6 +46,7 @@ import {
   type IpcWindowPort,
 } from './ipc/register';
 import { buildMenuTemplate } from './menu/template';
+import { extractOpenPath } from './open/argv';
 import { pickInitialWindowKind } from './open/coordinator';
 import {
   createOpenService,
@@ -50,7 +55,9 @@ import {
   type OpenUiPort,
 } from './open/service';
 import { normalizePath } from './platform/path';
+import { loadAsset } from './protocol/asset';
 import { applyNativeTheme } from './theme/native';
+import { clampWindowBounds, createWindowStateStore } from './window/state';
 import { resolveUserDataDir } from './user-data';
 import { resolveAppIconPath } from './window/icon';
 import {
@@ -67,8 +74,24 @@ interface ActiveRuntime {
   activate(): void;
 }
 
+const OPEN_PATH_OPTIONS = {
+  appPath: app.getAppPath(),
+  mainEntryPaths: [
+    path.join(import.meta.dirname, 'index.js'),
+    path.join(import.meta.dirname, 'index.cjs'),
+  ],
+};
+
 const pendingOpenPaths: string[] = [];
 let activeRuntime: ActiveRuntime | null = null;
+
+// 自定义资源协议必须在 app ready 之前注册特权。
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: ASSET_PROTOCOL,
+    privileges: { standard: true, secure: true, stream: true },
+  },
+]);
 
 function createElectronStoreAdapter(name: string): KeyValueStore {
   const store = new Store({ name });
@@ -161,41 +184,34 @@ function createDialogPort(): IpcDialogPort {
   };
 }
 
-function findPathArgument(argv: string[]): string | undefined {
-  const args = argv.slice(1);
-  const appPath = normalizePath(app.getAppPath());
-  const mainEntries = new Set([
-    normalizePath(path.join(import.meta.dirname, 'index.js')),
-    normalizePath(path.join(import.meta.dirname, 'index.cjs')),
-  ]);
-  let afterTerminator = false;
-  for (const arg of args) {
-    if (!afterTerminator && arg === '--') {
-      afterTerminator = true;
-      continue;
-    }
-    if (!afterTerminator && arg.startsWith('-')) {
-      continue;
-    }
-    if (arg.trim().length === 0 || arg === '.' || arg === '..') {
-      continue;
-    }
-    const resolved = normalizePath(arg);
-    if (resolved === appPath || mainEntries.has(resolved)) {
-      continue;
-    }
-    return resolved;
-  }
-  return undefined;
-}
-
 async function bootstrap(): Promise<void> {
   const services: AppServices = createAppServices({
     userDataPath: app.getPath('userData'),
     configStore: createElectronStoreAdapter(STORAGE_FILE_NAMES.settings),
     projectStore: createElectronStoreAdapter(STORAGE_FILE_NAMES.projects),
   });
+  const windowStateStore = createWindowStateStore(
+    createElectronStoreAdapter(STORAGE_FILE_NAMES.windowState),
+    {
+      onError: (error) => {
+        services.logger.warn('Failed to read window state', error);
+      },
+    },
+  );
   applyNativeTheme(nativeTheme, services.config.get().theme);
+
+  protocol.handle(ASSET_PROTOCOL, async (request) => {
+    const asset = await loadAsset(request.url, services.windows.allAllowedRoots());
+    if (!asset) {
+      return new Response(null, { status: 404 });
+    }
+    return new Response(asset.body as unknown as BodyInit, {
+      headers: {
+        'content-type': asset.mimeType,
+        'cache-control': 'no-cache',
+      },
+    });
+  });
 
   // 记录工厂同步创建的真实 BrowserWindow，以便绑定 sender、关闭拦截与事件发送。
   const createdQueue: BrowserWindow[] = [];
@@ -236,6 +252,19 @@ async function bootstrap(): Promise<void> {
       return owner.loadURL(url);
     },
     isPackaged: app.isPackaged,
+    resolveInitialWindowState: (kind: WindowKind) => {
+      const workAreas = screen.getAllDisplays().map((display) => display.workArea);
+      const primary = screen.getPrimaryDisplay().workArea;
+      const stored = windowStateStore.load(kind);
+      const fallback = {
+        x: Math.round(primary.x + Math.max(0, (primary.width - WINDOW_DEFAULT_SIZE.width) / 2)),
+        y: Math.round(primary.y + Math.max(0, (primary.height - WINDOW_DEFAULT_SIZE.height) / 2)),
+        width: WINDOW_DEFAULT_SIZE.width,
+        height: WINDOW_DEFAULT_SIZE.height,
+      };
+      const bounds = clampWindowBounds(stored ?? fallback, workAreas);
+      return { bounds, maximized: stored?.maximized ?? false };
+    },
     onClosed: (windowId: string): void => {
       browserWindows.delete(windowId);
       unbindIpcSender(windowId);
@@ -305,6 +334,53 @@ async function bootstrap(): Promise<void> {
       browserWindows.set(created.windowId, browserWindow);
       bindIpcSender(created.windowId, browserWindow.webContents.id);
       attachCloseHandler(created.windowId, browserWindow);
+
+      const windowKind = context.kind;
+      let windowStateTimer: ReturnType<typeof setTimeout> | null = null;
+      const persistWindowState = (): void => {
+        if (browserWindow.isDestroyed()) {
+          return;
+        }
+        const maximized = browserWindow.isMaximized();
+        const rect = maximized ? browserWindow.getNormalBounds() : browserWindow.getBounds();
+        windowStateStore.save(windowKind, {
+          x: Math.round(rect.x),
+          y: Math.round(rect.y),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          maximized,
+        });
+      };
+      const scheduleWindowStateSave = (): void => {
+        if (windowStateTimer !== null) {
+          clearTimeout(windowStateTimer);
+        }
+        windowStateTimer = setTimeout(() => {
+          windowStateTimer = null;
+          if (!browserWindow.isDestroyed() && !browserWindow.isMinimized()) {
+            persistWindowState();
+          }
+        }, WINDOW_STATE_SAVE_DEBOUNCE_MS);
+      };
+      browserWindow.on('resize', scheduleWindowStateSave);
+      browserWindow.on('move', scheduleWindowStateSave);
+      browserWindow.on('maximize', scheduleWindowStateSave);
+      browserWindow.on('unmaximize', scheduleWindowStateSave);
+      browserWindow.on('close', () => {
+        if (windowStateTimer !== null) {
+          clearTimeout(windowStateTimer);
+          windowStateTimer = null;
+        }
+        if (!browserWindow.isDestroyed()) {
+          persistWindowState();
+        }
+      });
+      browserWindow.on('closed', () => {
+        if (windowStateTimer !== null) {
+          clearTimeout(windowStateTimer);
+          windowStateTimer = null;
+        }
+      });
       // 窗口以 show:false 创建以避免白屏，首帧就绪后显示；加载完成兜底确保窗口不会永久隐藏。
       browserWindow.once('ready-to-show', () => {
         if (!browserWindow.isDestroyed()) {
@@ -581,7 +657,8 @@ async function bootstrap(): Promise<void> {
     },
   };
 
-  const startupTarget = findPathArgument(process.argv) ?? pendingOpenPaths.shift();
+  const startupTarget =
+    extractOpenPath(process.argv, OPEN_PATH_OPTIONS) ?? pendingOpenPaths.shift();
   if (startupTarget !== undefined) {
     await openPath(startupTarget);
     if (services.windows.list().length === 0) {
@@ -611,7 +688,7 @@ if (!hasSingleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', (_event, argv) => {
-    const target = findPathArgument(argv);
+    const target = extractOpenPath(argv, OPEN_PATH_OPTIONS);
     if (activeRuntime) {
       if (target !== undefined) {
         void activeRuntime.openPath(target);

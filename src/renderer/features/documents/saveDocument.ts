@@ -15,6 +15,7 @@ export interface SaveDocumentApi {
 
 export interface SaveDocumentController {
   getText(docId: string): string;
+  flushDocument?(docId: string): void;
 }
 
 export interface SaveDocumentDeps {
@@ -76,6 +77,7 @@ async function saveDocumentInternal(
   if (!meta) {
     return { status: 'failed', error: { code: 'INVALID_PAYLOAD' } };
   }
+  deps.controller.flushDocument?.(docId);
   const text = deps.controller.getText(docId);
   const useSaveAs = options.saveAs === true || meta.kind === 'untitled' || meta.filePath === null;
 

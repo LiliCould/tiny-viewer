@@ -19,4 +19,25 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  .outline-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tv-size-control-small);
+    height: var(--tv-size-control-small);
+    padding: var(--tv-spacing-0);
+    border-radius: var(--tv-radius-button);
+    color: var(--tv-color-text-secondary);
+  }
+
+  .outline-button:hover {
+    background-color: var(--tv-color-hover);
+    color: var(--tv-color-text);
+  }
+
+  .outline-icon {
+    width: var(--tv-icon-size-sm);
+    height: var(--tv-icon-size-sm);
+  }
 }

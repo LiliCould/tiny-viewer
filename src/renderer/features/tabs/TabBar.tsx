@@ -109,6 +109,15 @@ export function TabBar({ tabs, activeId, onSelect, onRequestClose, trailing }: T
             0,
             tabs.findIndex((tab) => tab.id === activeId),
           );
+    if (event.key === 'Delete') {
+      const target = event.target instanceof Element ? event.target : null;
+      const tabId = target?.closest('[data-tab-id]')?.getAttribute('data-tab-id');
+      if (tabId) {
+        event.preventDefault();
+        onRequestClose(tabId);
+      }
+      return;
+    }
     let nextIndex: number | null = null;
     switch (event.key) {
       case 'ArrowRight':
@@ -152,7 +161,7 @@ export function TabBar({ tabs, activeId, onSelect, onRequestClose, trailing }: T
           return (
             <div
               key={tab.id}
-              role="presentation"
+              data-tab-id={tab.id}
               className={clsx(styles.tab, isActive && styles['tab-active'])}
               onAuxClick={(event) => {
                 handleAuxClick(event, tab.id);
@@ -169,6 +178,7 @@ export function TabBar({ tabs, activeId, onSelect, onRequestClose, trailing }: T
                 type="button"
                 role="tab"
                 aria-selected={isActive}
+                aria-keyshortcuts="Delete"
                 tabIndex={isActive || (activeId === null && index === 0) ? 0 : -1}
                 className={styles['tab-select']}
                 onClick={() => {
@@ -191,6 +201,8 @@ export function TabBar({ tabs, activeId, onSelect, onRequestClose, trailing }: T
                 type="button"
                 className={styles['close-button']}
                 aria-label={t('tabs.close', { title: tab.title })}
+                aria-hidden="true"
+                tabIndex={-1}
                 onClick={() => {
                   onRequestClose(tab.id);
                 }}

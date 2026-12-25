@@ -43,3 +43,8 @@ jobs:
 
       - name: Build
         run: yarn build
+
+      - name: Package installer
+        run: yarn run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'

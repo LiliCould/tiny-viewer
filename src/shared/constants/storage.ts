@@ -2,12 +2,14 @@
 export const STORAGE_KEYS = {
   settings: 'settings',
   projects: 'projects',
+  windowState: 'windowState',
 } as const;
 
 /** electron-store file names (without extension), one store per persisted domain. */
 export const STORAGE_FILE_NAMES = {
   settings: 'settings',
   projects: 'projects',
+  windowState: 'window-state',
 } as const;
 
 /** Version written into crash-recovery draft files. */

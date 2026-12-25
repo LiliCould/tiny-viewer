@@ -21,6 +21,7 @@ function createMeta(overrides: Partial<DocumentMeta> = {}): DocumentMeta {
     baselineVersion: 'v1',
     encoding: 'utf8',
     eol: 'lf',
+    mode: 'edit',
     conflict: { currentVersion: 'v-disk', keepMine: false },
     missing: false,
     ...overrides,

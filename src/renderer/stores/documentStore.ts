@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { EditorMode } from '../../shared/constants/editor';
 import type { Eol, TextEncoding } from '../../shared/types';
 
 /** 文档冲突元数据；正文与撤销栈仍由 EditorController 持有。 */
@@ -16,6 +17,7 @@ export interface DocumentMeta {
   baselineVersion: string | null;
   encoding: TextEncoding;
   eol: Eol;
+  mode: EditorMode;
   conflict: DocumentConflict | null;
   missing: boolean;
 }

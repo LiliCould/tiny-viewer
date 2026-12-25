@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { PROJECT_URLS } from '../constants/app';
 import { COMMAND_IDS, type CommandId } from '../constants/commands';
-import { THEME_CSS_MAX_LENGTH } from '../constants/limits';
+import { EXTERNAL_URL_MAX_LENGTH, THEME_CSS_MAX_LENGTH } from '../constants/limits';
 import { SettingsPatchSchema, SettingsSchema } from './config';
 import { ErrorPayloadSchema } from '../errors';
 import {
@@ -166,7 +165,11 @@ export const appConfirmRemoveProjectResponseSchema = z.object({ removed: z.boole
 export type AppConfirmRemoveProjectResponse = z.infer<typeof appConfirmRemoveProjectResponseSchema>;
 
 export const appOpenExternalRequestSchema = z.object({
-  url: z.enum([PROJECT_URLS.repository, PROJECT_URLS.readme]),
+  url: z
+    .string()
+    .min(1)
+    .max(EXTERNAL_URL_MAX_LENGTH)
+    .refine((value) => value.trim().length > 0, { message: 'Must not be blank' }),
 });
 export type AppOpenExternalRequest = z.infer<typeof appOpenExternalRequestSchema>;
 export const appOpenExternalResponseSchema = z.object({ opened: z.literal(true) });

@@ -15,6 +15,7 @@ function createMeta(id: string, overrides: Partial<DocumentMeta> = {}): Document
     baselineVersion: 'v1',
     encoding: 'utf8',
     eol: 'lf',
+    mode: 'edit',
     conflict: null,
     missing: false,
     ...overrides,
