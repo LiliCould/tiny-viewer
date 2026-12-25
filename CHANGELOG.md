@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-26
+
 ### Added
 
 - Windows NSIS packaging with electron-builder: assisted installer with zh-CN/en_US
@@ -92,4 +94,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The three-state mode switch is now a compact icon-only segmented control in the top bar with
   accessible labels and tooltips.
 
-[Unreleased]: https://github.com/LiliCould/tiny-viewer/commits/main
+[Unreleased]: https://github.com/LiliCould/tiny-viewer/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/LiliCould/tiny-viewer/releases/tag/v0.1.0
