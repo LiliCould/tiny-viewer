@@ -13,6 +13,21 @@
     background-color: var(--tv-color-bg);
   }
 
+  .overlay {
+    position: absolute;
+    top: var(--tv-size-tabbar-height);
+    right: var(--tv-spacing-3);
+    bottom: var(--tv-size-statusbar-height);
+    z-index: var(--tv-z-overlay);
+    width: var(--tv-sidebar-width);
+    padding: var(--tv-spacing-2);
+    overflow: auto;
+    border: var(--tv-border-width) solid var(--tv-color-border);
+    border-radius: var(--tv-radius-md);
+    background-color: var(--tv-color-surface);
+    box-shadow: var(--tv-shadow-banner);
+  }
+
   .content {
     display: flex;
     flex: var(--tv-flex-fill);

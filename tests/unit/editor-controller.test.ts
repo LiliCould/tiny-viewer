@@ -156,4 +156,89 @@ describe('EditorController', () => {
     controller.focus();
     expect(focusSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('tracks per-document modes and switches edit/source without rebuilding state or losing undo', () => {
+    const { controller, view } = createAttachedController();
+    controller.createDocument('a', 'alpha');
+    controller.createDocument('b', 'beta');
+    controller.activate('a');
+
+    expect(controller.getMode('a')).toBe('edit');
+    view.dispatch({ changes: { from: 5, insert: ' one' }, userEvent: 'input' });
+    view.dispatch({ selection: { anchor: 2 } });
+
+    controller.setMode('a', 'source');
+    expect(controller.getMode('a')).toBe('source');
+    expect(view.state.selection.main.head).toBe(2);
+    expect(undo(view)).toBe(true);
+    expect(controller.getText('a')).toBe('alpha');
+
+    controller.setMode('b', 'read');
+    controller.activate('b');
+    expect(controller.getMode('b')).toBe('read');
+    expect(controller.getText('b')).toBe('beta');
+
+    controller.activate('a');
+    expect(controller.getMode('a')).toBe('source');
+    expect(view.state.doc.toString()).toBe('alpha');
+  });
+
+  it('restores the source-line scroll anchor after switching between edit and source', () => {
+    const { controller, view } = createAttachedController();
+    controller.createDocument('a', 'one\ntwo\nthree');
+    controller.activate('a');
+    controller.setScrollAnchor('a', 1);
+    view.dispatch({ selection: { anchor: 6 } });
+
+    controller.setMode('a', 'source');
+    const dispatchSpy = vi.spyOn(view, 'dispatch');
+    controller.restoreScrollAnchor('a');
+    expect(dispatchSpy).toHaveBeenCalledTimes(1);
+    expect(view.state.selection.main.head).toBe(6);
+
+    dispatchSpy.mockClear();
+    controller.restoreScrollAnchor('a');
+    expect(dispatchSpy).not.toHaveBeenCalled();
+  });
+
+  it('preserves undo history across read-mode detach and reattach', () => {
+    const controller = new EditorController();
+    const firstView = new EditorView();
+    controller.attach(firstView);
+    controller.createDocument('a', 'alpha');
+    controller.activate('a');
+    firstView.dispatch({ changes: { from: 5, insert: ' one' }, userEvent: 'input' });
+
+    controller.setMode('a', 'read');
+    controller.detach(firstView);
+    firstView.destroy();
+
+    controller.setMode('a', 'edit');
+    const secondView = new EditorView();
+    views.push(secondView);
+    controller.attach(secondView);
+
+    expect(secondView.state.doc.toString()).toBe('alpha one');
+    expect(undo(secondView)).toBe(true);
+    expect(controller.getText('a')).toBe('alpha');
+  });
+
+  it('notifies document change subscribers for edits, replaceText and resetText', () => {
+    const { controller, view } = createAttachedController();
+    const listener = vi.fn();
+    controller.subscribeDocumentChanges(listener);
+    controller.createDocument('a', 'alpha');
+    controller.createDocument('b', 'beta');
+    controller.activate('a');
+    listener.mockClear();
+
+    view.dispatch({ changes: { from: 5, insert: ' one' }, userEvent: 'input' });
+    expect(listener).toHaveBeenLastCalledWith('a');
+
+    controller.replaceText('b', 'replaced', { suppressDirty: true });
+    expect(listener).toHaveBeenLastCalledWith('b');
+
+    controller.resetText('a', 'disk');
+    expect(listener).toHaveBeenLastCalledWith('a');
+  });
 });

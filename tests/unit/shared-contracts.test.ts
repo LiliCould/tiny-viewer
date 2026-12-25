@@ -299,14 +299,19 @@ describe('window context and domain schemas', () => {
     expect(themeExportCssResponseSchema.safeParse({ canceled: false }).success).toBe(false);
   });
 
-  it('validates trusted external URLs for the About links', () => {
+  it('validates external URL payload shape before protocol checks', () => {
     expect(appOpenExternalRequestSchema.safeParse({ url: PROJECT_URLS.readme }).success).toBe(true);
     expect(appOpenExternalRequestSchema.safeParse({ url: PROJECT_URLS.repository }).success).toBe(
       true,
     );
     expect(appOpenExternalRequestSchema.safeParse({ url: 'https://example.com' }).success).toBe(
-      false,
+      true,
     );
+    expect(appOpenExternalRequestSchema.safeParse({ url: '   ' }).success).toBe(false);
+    expect(
+      appOpenExternalRequestSchema.safeParse({ url: `https://example.com/${'a'.repeat(3000)}` })
+        .success,
+    ).toBe(false);
     expect(appOpenExternalResponseSchema.safeParse({ opened: true }).success).toBe(true);
     expect(appOpenExternalResponseSchema.safeParse({ opened: false }).success).toBe(false);
   });

@@ -96,6 +96,23 @@ describe('light and dark theme tokens', () => {
     expect(dark).toContain('--tv-color-overlay: rgb(0 0 0 / 50%);');
   });
 
+  it('defines code syntax highlight tokens in light and dark themes', () => {
+    const css = readFileSync(tokensPath, 'utf8');
+    const light = themeBlock(css, /:root\s*\{([\s\S]*?)\n\s*\}/);
+    const dark = themeBlock(css, /:root\[data-theme=['"]dark['"]\]\s*\{([\s\S]*?)\n\s*\}/);
+    for (const token of [
+      '--tv-code-keyword:',
+      '--tv-code-string:',
+      '--tv-code-number:',
+      '--tv-code-comment:',
+      '--tv-code-type:',
+      '--tv-code-tag:',
+    ]) {
+      expect(light).toContain(token);
+      expect(dark).toContain(token);
+    }
+  });
+
   it('keeps secondary and muted text at WCAG AA contrast across common surfaces', () => {
     const css = readFileSync(tokensPath, 'utf8');
     const light = themeBlock(css, /:root\s*\{([\s\S]*?)\n\s*\}/);

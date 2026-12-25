@@ -1,5 +1,6 @@
+import * as Tabs from '@radix-ui/react-tabs';
 import { AlertTriangle, ChevronDown, ChevronUp, FolderOpen, RotateCw, Trash2 } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   decodeTinyViewerError,
@@ -22,6 +23,8 @@ export interface WorkspaceSidebarProps {
   onRemoveProject(project: ProjectWithExists): void;
   /** 由应用层接入未保存守护与文档重置后再切换工作区。 */
   onSwitchProject?(project: ProjectWithExists): void | Promise<void>;
+  /** 可折叠大纲区域，由应用层注入已接线数据的 OutlinePanel。 */
+  outline?: ReactNode;
 }
 
 /** 工作区侧栏：顶部项目切换/列表与移除入口，下方虚拟化 Markdown 文件树。 */
@@ -33,17 +36,20 @@ export function WorkspaceSidebar({
   onOpenFolder,
   onRemoveProject,
   onSwitchProject,
+  outline,
 }: WorkspaceSidebarProps) {
   const { t } = useTranslation();
   const api = useTinyViewerApi();
   const { tree, loading, error: treeError, refresh } = useWorkspaceTree(workspacePath, api);
   const [switchError, setSwitchError] = useState<ErrorPayload | null>(null);
   const [projectsOpen, setProjectsOpen] = useState(false);
+  const [sidebarTab, setSidebarTab] = useState<'files' | 'outline'>('files');
   const projectsListId = useId();
 
   useEffect(() => {
     setSwitchError(null);
     setProjectsOpen(false);
+    setSidebarTab('files');
   }, [workspacePath]);
 
   const localizeError = (payload: ErrorPayload): string =>
@@ -156,43 +162,64 @@ export function WorkspaceSidebar({
         </p>
       ) : null}
 
-      <section className={styles.tree} aria-busy={loading}>
-        {loading && tree.length === 0 ? (
-          <p className={styles.status} role="status">
-            {t('workspace.loadingTree')}
-          </p>
-        ) : null}
+      <Tabs.Root
+        value={sidebarTab}
+        onValueChange={(value) => {
+          setSidebarTab(value === 'outline' ? 'outline' : 'files');
+        }}
+        className={styles['sidebar-tabs']}
+      >
+        <Tabs.List className={styles['tab-list']} aria-label={t('workspace.tabsLabel')}>
+          <Tabs.Trigger value="files" className={styles.tab}>
+            {t('workspace.filesTab')}
+          </Tabs.Trigger>
+          <Tabs.Trigger value="outline" className={styles.tab}>
+            {t('outline.title')}
+          </Tabs.Trigger>
+        </Tabs.List>
+        <Tabs.Content value="files" className={styles['tab-panel']}>
+          <section className={styles.tree} aria-busy={loading}>
+            {loading && tree.length === 0 ? (
+              <p className={styles.status} role="status">
+                {t('workspace.loadingTree')}
+              </p>
+            ) : null}
 
-        {treeError ? (
-          <div className={styles.error} role="alert">
-            <AlertTriangle className={styles.icon} aria-hidden="true" />
-            <p className={styles['error-message']}>{localizeError(treeError)}</p>
-            <button
-              type="button"
-              className={styles['retry-button']}
-              onClick={() => {
-                void refresh();
-              }}
-            >
-              <RotateCw className={styles.icon} aria-hidden="true" />
-              {t('common.retry')}
-            </button>
-          </div>
-        ) : null}
+            {treeError ? (
+              <div className={styles.error} role="alert">
+                <AlertTriangle className={styles.icon} aria-hidden="true" />
+                <p className={styles['error-message']}>{localizeError(treeError)}</p>
+                <button
+                  type="button"
+                  className={styles['retry-button']}
+                  onClick={() => {
+                    void refresh();
+                  }}
+                >
+                  <RotateCw className={styles.icon} aria-hidden="true" />
+                  {t('common.retry')}
+                </button>
+              </div>
+            ) : null}
 
-        {!loading && !treeError && tree.length === 0 ? (
-          <p className={styles.status}>{t('workspace.emptyTree')}</p>
-        ) : null}
+            {!loading && !treeError && tree.length === 0 ? (
+              <p className={styles.status}>{t('workspace.emptyTree')}</p>
+            ) : null}
 
-        {tree.length > 0 ? (
-          <FileTree
-            key={workspacePath}
-            nodes={tree}
-            activeFilePath={activeFilePath}
-            onOpenFile={onOpenFile}
-          />
-        ) : null}
-      </section>
+            {tree.length > 0 ? (
+              <FileTree
+                key={workspacePath}
+                nodes={tree}
+                activeFilePath={activeFilePath}
+                onOpenFile={onOpenFile}
+              />
+            ) : null}
+          </section>
+        </Tabs.Content>
+        <Tabs.Content value="outline" className={styles['tab-panel']}>
+          {outline ?? <p className={styles.status}>{t('outline.empty')}</p>}
+        </Tabs.Content>
+      </Tabs.Root>
     </aside>
   );
 }

@@ -2,6 +2,7 @@ import type { ZodType } from 'zod';
 import { LOG_WRITE_THROTTLE_MS } from '../../shared/constants/limits';
 import { IPC, IPC_EVENTS, type IpcChannel } from '../../shared/constants/ipc';
 import { AppError } from '../../shared/errors';
+import { isAllowedExternalUrl } from '../../shared/externalLink';
 import {
   appConfirmCloseWindowRequestSchema,
   appConfirmRemoveProjectRequestSchema,
@@ -277,6 +278,9 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
   handle(IPC.appOpenExternal, appOpenExternalRequestSchema, async (request) => {
     if (!deps.openExternal) {
       throw new AppError('UNKNOWN_ERROR');
+    }
+    if (!isAllowedExternalUrl(request.url)) {
+      throw new AppError('LINK_UNSUPPORTED', { href: request.url });
     }
     await deps.openExternal(request.url);
     return { opened: true as const };

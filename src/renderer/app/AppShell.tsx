@@ -9,6 +9,7 @@ export interface AppShellProps {
   sidebar?: ReactNode;
   /** 多标签窗口的顶部标签栏等固定区域，渲染在主内容区域上方。 */
   topBar?: ReactNode;
+  overlay?: ReactNode;
   statusBar?: ReactNode;
   windowKind?: WindowKind;
   onDropError?(error: unknown): void;
@@ -21,6 +22,7 @@ export function AppShell({
   children,
   sidebar,
   topBar,
+  overlay,
   statusBar,
   onDropError,
   onOpenDroppedPath,
@@ -107,6 +109,7 @@ export function AppShell({
       <div className={styles.content}>
         {topBar ? <div className={styles['top-bar']}>{topBar}</div> : null}
         <main className={styles.main}>{children}</main>
+        {overlay ? <aside className={styles.overlay}>{overlay}</aside> : null}
         {statusBar ? <div className={styles['status-bar']}>{statusBar}</div> : null}
       </div>
       {isDraggingFiles ? (

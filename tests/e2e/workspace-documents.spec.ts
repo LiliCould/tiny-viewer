@@ -102,14 +102,14 @@ test('shows markdown-only tree, opens files as tabs without duplicates and saves
   const modeGroup = page.getByRole('radiogroup', { name: zhCommon.editor.modeLegend });
   await expect(tabList.getByRole('radiogroup')).toHaveCount(0);
   await expect(
-    modeGroup.getByRole('radio', { name: zhCommon.editor.modeSource, exact: true }),
+    modeGroup.getByRole('radio', { name: zhCommon.editor.modeEdit, exact: true }),
   ).toHaveAttribute('aria-checked', 'true');
   await expect(
-    modeGroup.getByRole('radio', { name: zhCommon.editor.modeLive, exact: true }),
-  ).toBeDisabled();
+    modeGroup.getByRole('radio', { name: zhCommon.editor.modeSource, exact: true }),
+  ).toBeEnabled();
   await expect(
     modeGroup.getByRole('radio', { name: zhCommon.editor.modeRead, exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await expect(page.getByText(zhCommon.status.saved, { exact: true })).toBeVisible();
   await expect(page.getByText(zhCommon.status.markdown, { exact: true })).toBeVisible();
   const readmeRow = tree.getByRole('button', { name: 'readme.md', exact: true });

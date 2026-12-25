@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Three-state editor (reading / live-preview editing / source) built on shared CodeMirror 6
+  state, with `Ctrl+1/2/3` mode commands, CommonMark + GFM table-only parsing, live-preview
+  decorations, reading-mode markdown-it rendering with source-line scroll mapping, outline
+  navigation, GFM table structural editing with formatting and save/recovery flush, safe
+  relative Markdown links, `tv-asset:` local image loading and `https:`-only remote images.
+
 - Initial Electron + TypeScript + React + CodeMirror 6 scaffold with electron-vite.
 - Quality baseline: TypeScript strict configs, ESLint with project-local zero-hardcoding
   rules (`no-hardcoded-ui-text`, `no-raw-style-values`, `no-inline-ipc-channel`), Prettier,

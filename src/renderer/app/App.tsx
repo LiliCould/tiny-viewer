@@ -3,6 +3,7 @@ import { I18nextProvider, useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
 import { PROJECT_URLS, type ProjectUrl } from '../../shared/constants/app';
 import { COMMANDS, type CommandId } from '../../shared/constants/commands';
+import { DEFAULT_EDITOR_MODE, type EditorMode } from '../../shared/constants/editor';
 import { decodeTinyViewerError } from '../../shared/errors';
 import { buildThemeCss } from '../../shared/theme';
 import type { OpenChoice, ProjectWithExists, Settings } from '../../shared/types';
@@ -10,7 +11,9 @@ import { AboutDialog } from '../features/about/AboutDialog';
 import { ModeSwitch } from '../components/ModeSwitch';
 import { EditorController } from '../editor/EditorController';
 import { SourceEditor } from '../editor/SourceEditor';
+import { resolveImageSource } from '../markdown/images';
 import { ConflictBanner } from '../features/dialogs/ConflictBanner';
+import { ReaderView } from '../features/reader/ReaderView';
 import { DialogHost } from '../features/dialogs/DialogHost';
 import { MissingDialog } from '../features/dialogs/MissingDialog';
 import { useExternalChange } from '../features/dialogs/useExternalChange';
@@ -28,6 +31,9 @@ import {
   type SaveDocumentResult,
 } from '../features/documents/saveDocument';
 import { ActionErrorBanner, FatalErrorView } from '../features/errors/AppError';
+import { createDocumentLinkHandler } from '../features/links/documentLinks';
+import { OutlinePanel } from '../features/outline/OutlinePanel';
+import { useDocumentOutline } from '../features/outline/useDocumentOutline';
 import { RecoveryDialog } from '../features/recovery/RecoveryDialog';
 import { useRecoveryRestore } from '../features/recovery/useRecoveryRestore';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
@@ -38,10 +44,13 @@ import { useRemoveProject } from '../features/workspace/useRemoveProject';
 import { useSwitchProject } from '../features/workspace/useSwitchProject';
 import { WorkspaceSidebar } from '../features/workspace/WorkspaceSidebar';
 import { useAppTheme } from '../hooks/useAppTheme';
+import { useDocumentText } from '../hooks/useDocumentText';
 import { useDocumentWidth } from '../hooks/useDocumentWidth';
 import { useRecoveryDraft } from '../hooks/useRecoveryDraft';
 import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
 import { rendererI18n, resolveLocale } from '../i18n';
+import { extractOutline } from '../markdown/markdownIt';
+import type { OutlineItem } from '../markdown/outline';
 import { createAppStore } from '../stores/appStore';
 import { createDocumentStore, type DocumentMeta } from '../stores/documentStore';
 import { useUiStore } from '../stores/uiStore';
@@ -53,20 +62,32 @@ function AppContent() {
   const api = useTinyViewerApi();
   const [store] = useState(() => createAppStore({ api }));
   const [documentStore] = useState(() => createDocumentStore());
+  const [activeCursorLine, setActiveCursorLine] = useState(1);
+  const openLinkRef = useRef<(href: string) => Promise<void>>(async () => undefined);
   const [controller] = useState(
     () =>
       new EditorController({
         onDirty: (docId) => {
           documentStore.getState().updateDocument(docId, { dirty: true });
         },
+        onOpenLink: (_docId, href) => {
+          void openLinkRef.current(href);
+        },
+        resolveImage: (docId, src) =>
+          resolveImageSource(src, documentStore.getState().docs[docId]?.filePath ?? null),
+        imageFallbackText: () => rendererI18n.t('reader.imageUnavailable'),
+        onCursorLineChange: (_docId, line) => {
+          setActiveCursorLine(line);
+        },
       }),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [aboutVersion, setAboutVersion] = useState<string | null>(null);
   const [missingDialogDocId, setMissingDialogDocId] = useState<string | null>(null);
   const pendingSavesRef = useRef(new Map<string, Promise<SaveDocumentResult>>());
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
   const ready = useStore(store, (state) => state.ready);
   const settings = useStore(store, (state) => state.settings);
   useAppTheme(settings?.theme);
@@ -77,6 +98,17 @@ function AppContent() {
   const docs = useStore(documentStore, (state) => state.docs);
   const tabOrder = useStore(documentStore, (state) => state.tabOrder);
   const activeId = useStore(documentStore, (state) => state.activeId);
+  const { text: activeText } = useDocumentText(controller, activeId);
+  const outline = useDocumentOutline(activeText);
+  const [readerAnchor, setReaderAnchor] = useState<string | null>(null);
+  let derivedAnchor: string | null = null;
+  for (const item of outline) {
+    if (item.line <= activeCursorLine) {
+      derivedAnchor = item.anchor;
+    }
+  }
+  const activeMode = activeId === null ? null : (docs[activeId]?.mode ?? null);
+  const activeAnchor = activeMode === 'read' ? readerAnchor : derivedAnchor;
   const tabs = useMemo(
     () => tabOrder.map((id) => docs[id]).filter((doc): doc is DocumentMeta => doc !== undefined),
     [docs, tabOrder],
@@ -168,6 +200,7 @@ function AppContent() {
             if (updated) {
               document.title = updated.title;
             }
+            controller.refreshLivePreview(docId);
           }
           return result;
         } finally {
@@ -378,6 +411,7 @@ function AppContent() {
   const handleRequestCloseTab = useCallback(
     async (id: string): Promise<void> => {
       store.getState().setError(null);
+      controller.flushDocument(id);
       const result = await guard([id]);
       if (result !== 'proceed') {
         return;
@@ -385,7 +419,7 @@ function AppContent() {
       closeDocumentInWindow(id, actionDeps);
       await syncWindowDocuments(actionDeps).catch(reportError);
     },
-    [actionDeps, guard, reportError, store],
+    [actionDeps, controller, guard, reportError, store],
   );
 
   const handleSettingsUpdate = useCallback(
@@ -410,10 +444,109 @@ function AppContent() {
 
   const handleSelectTab = useCallback(
     (id: string): void => {
+      const current = documentStore.getState().activeId;
+      if (current !== null) {
+        controller.flushDocument(current);
+      }
       documentStore.getState().activate(id);
     },
-    [documentStore],
+    [controller, documentStore],
   );
+
+  const handleSetMode = useCallback(
+    (docId: string, mode: EditorMode): void => {
+      const current = documentStore.getState().docs[docId];
+      if (!current || current.mode === mode) {
+        return;
+      }
+      controller.flushDocument(docId);
+      if (current.mode !== 'read') {
+        const line = controller.captureTopSourceLine(docId);
+        if (line !== null) {
+          controller.setScrollAnchor(docId, line);
+        }
+      }
+      controller.setMode(docId, mode);
+      documentStore.getState().updateDocument(docId, { mode });
+      if (mode !== 'read') {
+        setReaderAnchor(null);
+      }
+    },
+    [controller, documentStore],
+  );
+
+  const handleSelectOutline = useCallback(
+    (item: OutlineItem): void => {
+      if (activeId === null) {
+        return;
+      }
+      const doc = documentStore.getState().docs[activeId];
+      if (!doc) {
+        return;
+      }
+      if (doc.mode === 'read') {
+        const heading = document.getElementById(item.id);
+        if (heading && typeof heading.scrollIntoView === 'function') {
+          heading.scrollIntoView({ block: 'start' });
+        }
+        setReaderAnchor(item.anchor);
+        return;
+      }
+      controller.gotoLine(activeId, item.line);
+      setActiveCursorLine(item.line);
+    },
+    [activeId, controller, documentStore],
+  );
+
+  const handleDocumentLink = useMemo(
+    () =>
+      createDocumentLinkHandler({
+        getDocument: () => {
+          const id = documentStore.getState().activeId;
+          return id === null ? null : (documentStore.getState().docs[id] ?? null);
+        },
+        getContext: () => store.getState().context,
+        openExternal: async (url) => {
+          await api.app.openExternal({ url });
+        },
+        openDocument: async (filePath) => {
+          await api.app.openTarget({ target: { kind: 'file', path: filePath } });
+        },
+        syncWindowDocuments: async () => {
+          await syncWindowDocuments(actionDeps);
+        },
+        navigateAnchor: (anchor) => {
+          const id = documentStore.getState().activeId;
+          if (id === null) {
+            return;
+          }
+          const meta = documentStore.getState().docs[id];
+          if (!meta) {
+            return;
+          }
+          if (meta.mode === 'read') {
+            const heading = document.getElementById(anchor);
+            if (heading && typeof heading.scrollIntoView === 'function') {
+              heading.scrollIntoView({ block: 'start' });
+            }
+            setReaderAnchor(anchor);
+            return;
+          }
+          const item = extractOutline(controller.getText(id)).find(
+            (entry) => entry.anchor === anchor,
+          );
+          if (item) {
+            controller.gotoLine(id, item.line);
+            setActiveCursorLine(item.line);
+          }
+        },
+        reportError: (payload) => {
+          store.getState().setError(payload);
+        },
+      }),
+    [actionDeps, api, controller, documentStore, store],
+  );
+  openLinkRef.current = handleDocumentLink;
 
   useEffect(() => {
     void store.getState().initialize();
@@ -479,6 +612,24 @@ function AppContent() {
     commandHandlers.set(COMMANDS.fileSaveAs, () => {
       handleSaveActive(true);
     });
+    commandHandlers.set(COMMANDS.viewModeRead, () => {
+      const active = documentStore.getState().activeId;
+      if (active !== null) {
+        handleSetMode(active, 'read');
+      }
+    });
+    commandHandlers.set(COMMANDS.viewModeEdit, () => {
+      const active = documentStore.getState().activeId;
+      if (active !== null) {
+        handleSetMode(active, 'edit');
+      }
+    });
+    commandHandlers.set(COMMANDS.viewModeSource, () => {
+      const active = documentStore.getState().activeId;
+      if (active !== null) {
+        handleSetMode(active, 'source');
+      }
+    });
     commandHandlers.set(COMMANDS.windowNew, () => {
       store.getState().setError(null);
       void api.app.newWindow().catch(reportError);
@@ -522,6 +673,7 @@ function AppContent() {
     handleNewUntitled,
     handleRequestCloseTab,
     handleSaveActive,
+    handleSetMode,
     openRecoveryFromMenu,
     reportError,
     store,
@@ -567,6 +719,7 @@ function AppContent() {
 
   const hasDocuments = tabs.length > 0 || activeId !== null;
   const activeDoc = activeId === null ? null : (docs[activeId] ?? null);
+  const isReadMode = activeDoc?.mode === 'read';
   const missingDialogDoc = missingDialogDocId === null ? null : (docs[missingDialogDocId] ?? null);
   const workspacePath = context.kind === 'workspace' ? context.workspacePath : null;
   const sidebar =
@@ -585,6 +738,14 @@ function AppContent() {
           void removeFlow.removeProject(project);
         }}
         onSwitchProject={handleSwitchProject}
+        outline={
+          <OutlinePanel
+            items={outline}
+            activeAnchor={activeAnchor}
+            onSelect={handleSelectOutline}
+            showTitle={false}
+          />
+        }
       />
     );
   const tabBar =
@@ -596,12 +757,33 @@ function AppContent() {
         onRequestClose={(id) => {
           void handleRequestCloseTab(id);
         }}
-        trailing={<ModeSwitch value="source" disabledModes={['read', 'live']} />}
+        trailing={
+          <ModeSwitch
+            value={activeDoc?.mode ?? DEFAULT_EDITOR_MODE}
+            onChange={(mode) => {
+              if (activeId !== null) {
+                handleSetMode(activeId, mode);
+              }
+            }}
+          />
+        }
       />
     ) : undefined;
   const documentHeader =
     context.kind === 'single-file' && activeDoc ? (
-      <DocumentHeader title={activeDoc.title} mode="source" disabledModes={['read', 'live']} />
+      <DocumentHeader
+        title={activeDoc.title}
+        mode={activeDoc.mode}
+        outlineOpen={outlineOpen}
+        onToggleOutline={() => {
+          setOutlineOpen((current) => !current);
+        }}
+        onModeChange={(mode) => {
+          if (activeId !== null) {
+            handleSetMode(activeId, mode);
+          }
+        }}
+      />
     ) : undefined;
   const topBar = context.kind === 'single-file' ? documentHeader : tabBar;
   const statusBar = activeDoc ? (
@@ -619,6 +801,16 @@ function AppContent() {
       <AppShell
         sidebar={sidebar}
         topBar={topBar}
+        overlay={
+          context.kind === 'single-file' && outlineOpen ? (
+            <OutlinePanel
+              items={outline}
+              activeAnchor={activeAnchor}
+              onSelect={handleSelectOutline}
+              collapsible
+            />
+          ) : undefined
+        }
         statusBar={statusBar}
         windowKind={context.kind}
         onDropError={reportError}
@@ -644,7 +836,33 @@ function AppContent() {
           />
         ) : null}
         {hasDocuments ? (
-          <SourceEditor controller={controller} activeId={activeId} />
+          isReadMode && activeDoc ? (
+            <ReaderView
+              text={activeText}
+              docFilePath={activeDoc.filePath}
+              imageFallbackText={t('reader.imageUnavailable')}
+              initialSourceLine={controller.getScrollAnchor(activeDoc.id)}
+              activeAnchor={activeAnchor}
+              onTopLineChange={(line) => {
+                controller.setScrollAnchor(activeDoc.id, line);
+              }}
+              onActiveAnchorChange={setReaderAnchor}
+              onLinkClick={(href) => {
+                void handleDocumentLink(href);
+              }}
+            />
+          ) : (
+            <SourceEditor
+              controller={controller}
+              activeId={activeId}
+              mode={activeDoc?.mode === 'source' ? 'source' : 'edit'}
+              onModeChange={(mode) => {
+                if (activeId !== null) {
+                  handleSetMode(activeId, mode);
+                }
+              }}
+            />
+          )
         ) : (
           <WelcomePage
             mode={context.kind}

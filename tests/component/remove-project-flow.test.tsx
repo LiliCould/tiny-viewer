@@ -202,6 +202,7 @@ function FlowHarness({
       baselineVersion: 'v1',
       encoding: 'utf8',
       eol: 'lf',
+      mode: 'edit',
       conflict: null,
       missing: false,
     });

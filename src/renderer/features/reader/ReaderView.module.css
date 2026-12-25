@@ -1,0 +1,6 @@
+@layer components {
+  .reader {
+    height: var(--tv-size-full);
+    overflow: auto;
+  }
+}

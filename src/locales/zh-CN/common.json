@@ -38,7 +38,10 @@
     "appRecovery": "恢复草稿",
     "appSettings": "设置…",
     "appAbout": "关于 tiny-viewer",
-    "appOpenRepository": "访问仓库"
+    "appOpenRepository": "访问仓库",
+    "viewModeRead": "阅读模式",
+    "viewModeEdit": "即时渲染模式",
+    "viewModeSource": "源码模式"
   },
   "open": {
     "folderRequiresMultiTab": "打开文件夹需要切换到多标签模式，请在设置中将页面模式切换为“多标签”。",
@@ -129,6 +132,8 @@
   },
   "workspace": {
     "sidebarLabel": "工作区侧栏",
+    "tabsLabel": "侧栏内容",
+    "filesTab": "文件",
     "projects": "项目",
     "openFolder": "打开文件夹",
     "removeProject": "移除项目 {{name}}",
@@ -145,9 +150,35 @@
     "label": "源码编辑器",
     "modeLegend": "编辑模式",
     "modeSource": "源码",
-    "modeLive": "即时渲染",
+    "modeEdit": "即时渲染",
     "modeRead": "阅读",
     "modeUnavailable": "将在三态编辑阶段提供"
+  },
+  "reader": {
+    "label": "阅读区",
+    "imageUnavailable": "图片无法显示"
+  },
+  "outline": {
+    "title": "大纲",
+    "empty": "当前文档没有标题",
+    "toggle": "显示或隐藏大纲",
+    "collapse": "折叠大纲",
+    "expand": "展开大纲"
+  },
+  "table": {
+    "toolbarLabel": "表格编辑",
+    "addRow": "添加行",
+    "removeRow": "删除最后一行",
+    "addColumn": "添加列",
+    "removeColumn": "删除最后一列",
+    "align": "列对齐",
+    "alignDefault": "默认",
+    "alignLeft": "左对齐",
+    "alignCenter": "居中",
+    "alignRight": "右对齐",
+    "editSource": "编辑源码",
+    "headerRow": "表头",
+    "cellLabel": "第 {{row}} 行第 {{column}} 列"
   },
   "drop": {
     "overlayHint": "松开以打开文件或工作区"

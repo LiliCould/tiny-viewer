@@ -55,6 +55,7 @@ describe('buildRestoredDocument', () => {
       baselineVersion: null,
       encoding: 'utf16le',
       eol: 'crlf',
+      mode: 'edit',
       conflict: null,
       missing: false,
     });
@@ -74,6 +75,7 @@ describe('buildRestoredDocument', () => {
       baselineVersion: 'hash-1',
       encoding: 'utf16le',
       eol: 'crlf',
+      mode: 'edit',
       conflict: null,
       missing: false,
     });
@@ -338,6 +340,7 @@ describe('restoreDraftInWindow', () => {
       baselineVersion: 'v1',
       encoding: 'utf8',
       eol: 'lf',
+      mode: 'edit',
       conflict: null,
       missing: false,
     });
@@ -373,6 +376,7 @@ describe('restoreDraftInWindow', () => {
       baselineVersion: 'hash-1',
       encoding: 'utf8',
       eol: 'lf',
+      mode: 'edit',
       conflict: null,
       missing: false,
     });
@@ -385,6 +389,7 @@ describe('restoreDraftInWindow', () => {
       baselineVersion: null,
       encoding: 'utf8',
       eol: 'lf',
+      mode: 'edit',
       conflict: null,
       missing: false,
     });
@@ -410,6 +415,7 @@ describe('restoreDraftInWindow', () => {
       baselineVersion: 'hash-1',
       encoding: 'utf8',
       eol: 'lf',
+      mode: 'edit',
       conflict: null,
       missing: false,
     });

@@ -367,7 +367,9 @@ describe('App open/close command wiring', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       rendererI18n.t('errors:UNSUPPORTED_ENCODING', { path: targetPath }),
     );
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('tablist', { name: rendererI18n.t('tabs.list') }),
+    ).not.toBeInTheDocument();
 
     // 文件修复后再次打开同一路径应正常创建标签并同步非空状态。
     fake.emitOpen({ target: { kind: 'file', path: targetPath }, mode: 'direct' });

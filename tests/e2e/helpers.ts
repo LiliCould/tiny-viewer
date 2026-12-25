@@ -141,6 +141,8 @@ interface LocaleCommon {
   };
   workspace: {
     sidebarLabel: string;
+    tabsLabel: string;
+    filesTab: string;
     projects: string;
     openFolder: string;
     removeProject: string;
@@ -153,9 +155,35 @@ interface LocaleCommon {
     label: string;
     modeLegend: string;
     modeSource: string;
-    modeLive: string;
+    modeEdit: string;
     modeRead: string;
     modeUnavailable: string;
+  };
+  reader: {
+    label: string;
+    imageUnavailable: string;
+  };
+  outline: {
+    title: string;
+    empty: string;
+    toggle: string;
+    collapse: string;
+    expand: string;
+  };
+  table: {
+    toolbarLabel: string;
+    addRow: string;
+    removeRow: string;
+    addColumn: string;
+    removeColumn: string;
+    align: string;
+    alignDefault: string;
+    alignLeft: string;
+    alignCenter: string;
+    alignRight: string;
+    editSource: string;
+    headerRow: string;
+    cellLabel: string;
   };
   settings: {
     title: string;

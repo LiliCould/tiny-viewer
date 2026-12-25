@@ -211,6 +211,7 @@ function OpenFlowHarness({
         baselineVersion: 'v0',
         encoding: 'utf8',
         eol: 'lf',
+        mode: 'edit',
         conflict: null,
         missing: false,
       });
@@ -225,6 +226,7 @@ function OpenFlowHarness({
         baselineVersion: null,
         encoding: 'utf8',
         eol: 'lf',
+        mode: 'edit',
         conflict: null,
         missing: false,
       });
