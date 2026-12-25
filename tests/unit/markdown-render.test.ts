@@ -37,4 +37,24 @@ describe('renderMarkdown', () => {
     expect(html).toContain('data-source-line="0"');
     expect(html).toContain('data-source-line="2"');
   });
+
+  it('renders table alignment through semantic classes without inline styles', () => {
+    const html = renderMarkdown('| a | b |\n| :---: | ---: |\n| 1 | 2 |');
+    expect(html).toContain('tv-align-center');
+    expect(html).toContain('tv-align-right');
+    expect(html).not.toContain('style=');
+  });
+
+  it('rewrites relative images, protects remote images and renders blocked image fallbacks', () => {
+    const html = renderMarkdown(
+      '![a](img/a%20b.png)\n\n![r](https://cdn.example/x.png)\n\n![x](http://example.com/x.png)',
+      { docFilePath: 'C:\\Notes\\a.md', imageFallbackText: '图片不可用' },
+    );
+    expect(html).toContain('tv-asset://local/');
+    expect(html).toContain('referrerpolicy="no-referrer"');
+    expect(html).toContain('loading="lazy"');
+    expect(html).toContain('tv-image-fallback');
+    expect(html).toContain('图片不可用');
+    expect(html).not.toContain('http://example.com/x.png');
+  });
 });

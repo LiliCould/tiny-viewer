@@ -153,6 +153,7 @@
     "modeUnavailable": "将在三态编辑阶段提供"
   },
   "reader": {
+    "label": "阅读区",
     "imageUnavailable": "图片无法显示"
   },
   "table": {

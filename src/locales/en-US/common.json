@@ -153,6 +153,7 @@
     "modeUnavailable": "Available in the three-mode editing milestone"
   },
   "reader": {
+    "label": "Reader",
     "imageUnavailable": "Image unavailable"
   },
   "table": {

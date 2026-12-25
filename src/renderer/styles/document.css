@@ -101,6 +101,14 @@
     display: none;
   }
 
+  .tv-image-broken {
+    display: none;
+  }
+
+  .tv-heading-active {
+    color: var(--tv-color-accent);
+  }
+
   .tv-table-widget {
     margin: var(--tv-spacing-4) var(--tv-spacing-0);
     cursor: pointer;
