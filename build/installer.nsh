@@ -25,7 +25,30 @@ LangString TV_UNINSTALL_DELETE_DATA_HINT 1033 "Checked removes settings and any 
   Var TVCheckboxState
 !endif
 
+!ifndef BUILD_UNINSTALLER
+  ; 选择“所有用户”触发 UAC 提权重启时，避免再次弹出语言选择框。
+  !define MUI_LANGDLL_REGISTRY_ROOT "HKCU"
+  !define MUI_LANGDLL_REGISTRY_KEY "Software\tiny-viewer\Installer"
+  !define MUI_LANGDLL_REGISTRY_VALUENAME "Language"
+
+  !macro preInit
+    ; 每次新的安装尝试先清理上次可能残留的语言记录，确保仍显示语言选择。
+    ${IfNot} ${UAC_IsInnerInstance}
+      DeleteRegValue HKCU "Software\tiny-viewer\Installer" "Language"
+    ${EndIf}
+  !macroend
+
+  !macro customInstallMode
+    ; 提权前保存当前已选语言，供管理员内层实例复用。
+    WriteRegStr HKCU "Software\tiny-viewer\Installer" "Language" "$LANGUAGE"
+  !macroend
+!endif
+
 !macro customInstall
+  ; 安装已开始，清理提权时临时保存的语言记录。
+  DeleteRegValue HKCU "Software\tiny-viewer\Installer" "Language"
+  DeleteRegKey /ifempty HKCU "Software\tiny-viewer\Installer"
+
   ; 备份原有 .md 默认关联（仅在尚未备份且当前不是本应用时）
   ReadRegStr $0 SHCTX "Software\Classes\.md" ""
   ReadRegStr $1 SHCTX "Software\tiny-viewer\Backup" "HasMdAssociation"

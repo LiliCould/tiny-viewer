@@ -30,7 +30,8 @@ describe('NSIS custom installer script', () => {
     expect(script).toContain('Backup');
     expect(script).toContain('HasMdAssociation');
     expect(script).toContain('MdAssociation');
-    expect(script).not.toMatch(/\bHKLM\b|\bHKCU\b/u);
+    expect(script).not.toMatch(/\bHKLM\b/u);
+    expect(script).not.toMatch(/WriteRegStr HKCU "Software\\\\(Classes|tiny-viewer\\\\Backup)/u);
     expect(script).toContain('SHCTX');
     expect(config.nsis.fileAssociations).toBeUndefined();
   });
@@ -43,6 +44,19 @@ describe('NSIS custom installer script', () => {
     expect(script).toContain('DeleteRegValue SHCTX "Software\\Classes\\.md" ""');
     expect(script).toContain('WriteRegStr SHCTX "Software\\Classes\\.md" ""');
     expect(script).toContain('Software\\tiny-viewer\\Backup');
+  });
+
+  it('preserves the selected installer language across UAC elevation and cleans temporary state', () => {
+    expect(script).toContain('!define MUI_LANGDLL_REGISTRY_ROOT "HKCU"');
+    expect(script).toContain('!define MUI_LANGDLL_REGISTRY_KEY "Software\\tiny-viewer\\Installer"');
+    expect(script).toContain('!define MUI_LANGDLL_REGISTRY_VALUENAME "Language"');
+    expect(script).toContain('!macro preInit');
+    expect(script).toContain('DeleteRegValue HKCU "Software\\tiny-viewer\\Installer" "Language"');
+    expect(script).toContain('!macro customInstallMode');
+    expect(script).toContain(
+      'WriteRegStr HKCU "Software\\tiny-viewer\\Installer" "Language" "$LANGUAGE"',
+    );
+    expect(script).toContain('DeleteRegKey /ifempty HKCU "Software\\tiny-viewer\\Installer"');
   });
 
   it('offers a default-checked uninstaller checkbox before uninstall and deletes data only when checked', () => {
