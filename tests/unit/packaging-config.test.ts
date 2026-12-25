@@ -97,5 +97,6 @@ describe('electron-builder packaging config', () => {
     expect(pkg.scripts.dist).toContain(
       'electron-builder --config electron-builder.config.cjs --win nsis',
     );
+    expect(pkg.scripts.dist).toContain('--publish never');
   });
 });
