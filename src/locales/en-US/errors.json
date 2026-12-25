@@ -5,6 +5,7 @@
   "FILE_CONFLICT": "File was modified externally: {{path}}",
   "FILE_ALREADY_OPEN": "File is already open in another tab or window: {{path}}",
   "INVALID_PATH": "Invalid path: {{path}}",
+  "LINK_UNSUPPORTED": "Unsupported link: {{href}}",
   "PATH_OUTSIDE_ALLOWED_ROOTS": "Path is outside the allowed roots: {{path}}",
   "PERMISSION_DENIED": "Permission denied: {{path}}",
   "SAVE_FAILED": "Failed to save file: {{path}}",
