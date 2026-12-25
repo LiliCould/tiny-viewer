@@ -11,6 +11,7 @@ export interface OutlinePanelProps {
   onSelect(item: OutlineItem): void;
   collapsible?: boolean;
   defaultCollapsed?: boolean;
+  showTitle?: boolean;
   label?: string;
 }
 
@@ -20,6 +21,7 @@ export function OutlinePanel({
   onSelect,
   collapsible = false,
   defaultCollapsed = false,
+  showTitle = true,
   label,
 }: OutlinePanelProps) {
   const { t } = useTranslation();
@@ -29,27 +31,29 @@ export function OutlinePanel({
 
   return (
     <nav className={styles.outline} aria-label={title}>
-      {collapsible ? (
-        <button
-          type="button"
-          className={styles['collapse-button']}
-          aria-expanded={!collapsed}
-          aria-controls={listId}
-          title={collapsed ? t('outline.expand') : t('outline.collapse')}
-          onClick={() => {
-            setCollapsed((current) => !current);
-          }}
-        >
-          <span className={styles.title}>{title}</span>
-          {collapsed ? (
-            <ChevronDown className={styles.icon} aria-hidden="true" />
-          ) : (
-            <ChevronUp className={styles.icon} aria-hidden="true" />
-          )}
-        </button>
-      ) : (
-        <p className={styles.title}>{title}</p>
-      )}
+      {showTitle ? (
+        collapsible ? (
+          <button
+            type="button"
+            className={styles['collapse-button']}
+            aria-expanded={!collapsed}
+            aria-controls={listId}
+            title={collapsed ? t('outline.expand') : t('outline.collapse')}
+            onClick={() => {
+              setCollapsed((current) => !current);
+            }}
+          >
+            <span className={styles.title}>{title}</span>
+            {collapsed ? (
+              <ChevronDown className={styles.icon} aria-hidden="true" />
+            ) : (
+              <ChevronUp className={styles.icon} aria-hidden="true" />
+            )}
+          </button>
+        ) : (
+          <p className={styles.title}>{title}</p>
+        )
+      ) : null}
       {!collapsed ? (
         items.length > 0 ? (
           <ul id={listId} className={styles.list}>

@@ -743,7 +743,7 @@ function AppContent() {
             items={outline}
             activeAnchor={activeAnchor}
             onSelect={handleSelectOutline}
-            collapsible
+            showTitle={false}
           />
         }
       />

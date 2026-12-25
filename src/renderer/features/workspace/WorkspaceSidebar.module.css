@@ -325,4 +325,8 @@
     overflow: auto;
     outline: none;
   }
+
+  .tab-panel[hidden] {
+    display: none;
+  }
 }

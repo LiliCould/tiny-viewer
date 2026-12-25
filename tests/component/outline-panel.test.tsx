@@ -48,8 +48,14 @@ describe('OutlinePanel', () => {
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     unmount();
-    render(wrap(i18n, <OutlinePanel items={ITEMS} activeAnchor={null} onSelect={vi.fn()} />));
+    render(
+      wrap(
+        i18n,
+        <OutlinePanel items={ITEMS} activeAnchor={null} onSelect={vi.fn()} showTitle={false} />,
+      ),
+    );
     expect(screen.getByRole('button', { name: 'Intro' })).toBeInTheDocument();
+    expect(screen.queryByText(i18n.t('outline.title'))).not.toBeInTheDocument();
   });
 });
 
