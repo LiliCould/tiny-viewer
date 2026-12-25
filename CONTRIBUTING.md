@@ -38,6 +38,13 @@ docs(readme): describe locale contribution
 
 5. 通过 Pull Request 合并到 `main`，CI 在 `windows-latest` 上运行类型检查、ESLint、Stylelint、语言包校验、测试与构建。
 
+## Windows 安装包与发布
+
+- 本地生成安装包：`yarn run dist`（输出到 `dist/`）；仅生成未打包目录可用 `yarn run pack`。注意 Yarn 4 内置 `yarn pack` 是打包 npm tarball，需写 `yarn run pack`。
+- CI 在 Windows runner 上执行安装包编译校验；打 `v*` tag 会触发 Release 工作流并附带安装包。
+- 安装版功能（文件关联、右键菜单、卸载器清理、单实例、窗口状态）需在真实 Windows 环境按验收清单人工确认；开发模式不要求文件关联生效。
+- 当前未启用代码签名；证书与签名服务确定后再接入 CI 凭据，禁止提交证书私钥或密码。
+
 ## 零硬编码约束
 
 以下规则由 ESLint 自定义插件（`eslint-rules/`）、Stylelint 与评审共同强制：
