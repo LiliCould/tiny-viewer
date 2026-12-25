@@ -4,7 +4,7 @@
     flex-direction: column;
     height: var(--tv-size-full);
     min-height: var(--tv-spacing-0);
-    background-color: var(--tv-color-bg-subtle);
+    background-color: var(--tv-color-bg);
   }
 
   .header {
@@ -12,7 +12,6 @@
     align-items: center;
     gap: var(--tv-spacing-1);
     padding: var(--tv-spacing-3) var(--tv-spacing-2);
-    border-bottom: var(--tv-border-width) solid var(--tv-color-border);
   }
 
   .project-switch {
@@ -80,7 +79,6 @@
 
   .projects {
     padding: var(--tv-spacing-2);
-    border-bottom: var(--tv-border-width) solid var(--tv-color-border);
   }
 
   .project-list {

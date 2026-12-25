@@ -10,6 +10,7 @@ export interface WelcomePageProps {
   projects: ProjectWithExists[];
   onOpenFolder(): void;
   onOpenFile(): void;
+  onOpenProject(project: ProjectWithExists): void;
   onRemoveProject(project: ProjectWithExists): void;
   onSettings(): void;
 }
@@ -23,6 +24,7 @@ export function WelcomePage({
   projects,
   onOpenFolder,
   onOpenFile,
+  onOpenProject,
   onRemoveProject,
   onSettings,
 }: WelcomePageProps) {
@@ -59,7 +61,11 @@ export function WelcomePage({
             <h2 id={headingId} className={styles['section-title']}>
               {t('projects.title')}
             </h2>
-            <ProjectList projects={projects} onRemoveProject={onRemoveProject} />
+            <ProjectList
+              projects={projects}
+              onOpenProject={onOpenProject}
+              onRemoveProject={onRemoveProject}
+            />
           </section>
         </div>
       ) : (

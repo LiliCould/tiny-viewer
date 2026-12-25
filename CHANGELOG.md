@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Main windows now appear after their first frame is ready (`ready-to-show`/`did-finish-load`)
   instead of staying hidden forever with `show: false`.
+- Recent projects on the welcome page are now clickable rows that open or focus the workspace
+  through the same switching and unsaved-change guard flow as the sidebar.
 - External-change conflict prompts now render as an inline notice aligned with the document
   column, keeping clear spacing below the tab bar and staying within narrow windows.
 
@@ -53,5 +55,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ignored by packaged builds.
 - Dialogs, recovery lists, error views and editor typography now share the unified design
   tokens, including dark theme contrast across all surfaces.
+- Application chrome now reads as a single paper surface: sidebar, tab bar, document header and
+  status bar share the canvas background without full-width divider lines, the three-state mode
+  control is borderless, and welcome project rows are flat list entries.
 
 [Unreleased]: https://github.com/LiliCould/tiny-viewer/commits/main

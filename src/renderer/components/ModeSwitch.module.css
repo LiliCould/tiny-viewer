@@ -5,9 +5,8 @@
     align-items: center;
     gap: var(--tv-spacing-1);
     padding: var(--tv-spacing-1);
-    border: var(--tv-border-width) solid var(--tv-color-border);
     border-radius: var(--tv-radius-pill);
-    background-color: var(--tv-color-hover);
+    background-color: transparent;
   }
 
   .option {
@@ -33,11 +32,10 @@
   }
 
   .option-active {
-    border-color: var(--tv-color-border);
-    background-color: var(--tv-color-surface);
+    border-color: transparent;
+    background-color: var(--tv-color-accent-subtle);
     color: var(--tv-color-accent);
     font-weight: var(--tv-font-weight-semibold);
-    box-shadow: var(--tv-shadow-control);
   }
 
   .option-disabled {

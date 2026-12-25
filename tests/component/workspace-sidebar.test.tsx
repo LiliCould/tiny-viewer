@@ -490,6 +490,34 @@ describe('App workspace sidebar integration', () => {
     });
   });
 
+  it('opens a historical project from the welcome page through the switch flow', async () => {
+    const fake = createFakeApi({
+      context: {
+        windowId: 'window-1',
+        kind: 'workspace',
+        workspacePath: null,
+        filePath: null,
+        allowedRoots: [],
+      },
+    });
+    fake.switchWorkspace.mockResolvedValueOnce({
+      windowId: 'window-1',
+      kind: 'workspace',
+      workspacePath: WORKSPACE_PATH,
+      filePath: null,
+      allowedRoots: [WORKSPACE_PATH],
+    });
+    window.tinyViewer = fake.api;
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /工作笔记/ }));
+    await waitFor(() => {
+      expect(fake.findBinding).toHaveBeenCalledWith({ workspacePath: WORKSPACE_PATH });
+      expect(fake.switchWorkspace).toHaveBeenCalledWith({ workspacePath: WORKSPACE_PATH });
+    });
+  });
+
   it('does not reset or sync the current window when switch targets an already bound workspace', async () => {
     const fake = createFakeApi();
     fake.findBinding.mockResolvedValueOnce({ windowId: 'window-2' });
@@ -505,8 +533,11 @@ describe('App workspace sidebar integration', () => {
     render(<App />);
 
     await screen.findByRole('button', { name: 'readme.md' });
-    await user.click(screen.getByRole('button', { name: '工作笔记' }));
-    await user.click(await screen.findByRole('button', { name: /^归档/ }));
+    const sidebar = screen.getByRole('complementary', {
+      name: rendererI18nGet('workspace.sidebarLabel'),
+    });
+    await user.click(within(sidebar).getByRole('button', { name: '工作笔记' }));
+    await user.click(await within(sidebar).findByRole('button', { name: /^归档/ }));
     await waitFor(() => {
       expect(fake.findBinding).toHaveBeenCalledWith({ workspacePath: 'D:\\Archive' });
       expect(fake.switchWorkspace).toHaveBeenCalledWith({ workspacePath: 'D:\\Archive' });

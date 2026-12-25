@@ -105,7 +105,6 @@ export const THEME_TOKEN_NAMES = [
   '--tv-color-overlay',
   '--tv-color-code',
   '--tv-shadow-dialog',
-  '--tv-shadow-control',
   '--tv-shadow-banner',
   '--tv-duration-fast',
   '--tv-duration-standard',

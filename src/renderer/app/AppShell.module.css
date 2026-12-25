@@ -10,8 +10,7 @@
     flex: var(--tv-flex-fixed);
     width: var(--tv-sidebar-width);
     overflow: hidden;
-    border-right: var(--tv-border-width) solid var(--tv-color-border);
-    background-color: var(--tv-color-bg-subtle);
+    background-color: var(--tv-color-bg);
   }
 
   .content {

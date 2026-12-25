@@ -638,6 +638,9 @@ function AppContent() {
             onOpenFile={() => {
               void handleOpenFile();
             }}
+            onOpenProject={(project) => {
+              void handleSwitchProject(project);
+            }}
             onRemoveProject={(project) => {
               void removeFlow.removeProject(project);
             }}

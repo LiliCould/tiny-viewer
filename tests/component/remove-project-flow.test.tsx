@@ -249,6 +249,7 @@ function FlowHarness({
       {projects.length > 0 ? (
         <ProjectList
           projects={projects}
+          onOpenProject={() => {}}
           onRemoveProject={(project) => {
             void removeProject(project);
           }}

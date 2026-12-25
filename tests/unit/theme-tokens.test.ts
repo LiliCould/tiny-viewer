@@ -142,7 +142,6 @@ describe('light and dark theme tokens', () => {
       '--tv-radius-lg: 0.875rem;',
       '--tv-duration-standard: 160ms;',
       '--tv-letter-spacing-tight: -0.01em;',
-      '--tv-shadow-control: 0 1px 2px rgb(31 42 36 / 10%);',
       '--tv-shadow-banner: 0 1px 2px rgb(31 42 36 / 4%);',
     ]) {
       expect(css).toContain(token);

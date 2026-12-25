@@ -8,8 +8,7 @@
     height: var(--tv-size-tabbar-height);
     padding: var(--tv-spacing-0) var(--tv-spacing-2);
     overflow: hidden;
-    border-bottom: var(--tv-border-width) solid var(--tv-color-border);
-    background-color: var(--tv-color-bg-subtle);
+    background-color: var(--tv-color-bg);
   }
 
   .tabs-scroll {
