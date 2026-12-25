@@ -282,4 +282,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  .outline {
+    flex: 0 0 auto;
+    max-height: 40%;
+    padding: var(--tv-spacing-2);
+    overflow: auto;
+    border-top: var(--tv-border-width) solid var(--tv-color-border);
+  }
 }

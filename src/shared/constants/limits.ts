@@ -20,3 +20,6 @@ export const THEME_CSS_MAX_LENGTH = 65536;
 
 /** Maximum accepted length of an external URL passed through IPC. */
 export const EXTERNAL_URL_MAX_LENGTH = 2048;
+
+/** Debounce before extracting document outline after edits. */
+export const OUTLINE_DEBOUNCE_MS = 150;

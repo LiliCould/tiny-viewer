@@ -31,6 +31,8 @@ import {
   type SaveDocumentResult,
 } from '../features/documents/saveDocument';
 import { ActionErrorBanner, FatalErrorView } from '../features/errors/AppError';
+import { OutlinePanel } from '../features/outline/OutlinePanel';
+import { useDocumentOutline } from '../features/outline/useDocumentOutline';
 import { RecoveryDialog } from '../features/recovery/RecoveryDialog';
 import { useRecoveryRestore } from '../features/recovery/useRecoveryRestore';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
@@ -46,6 +48,7 @@ import { useDocumentWidth } from '../hooks/useDocumentWidth';
 import { useRecoveryDraft } from '../hooks/useRecoveryDraft';
 import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
 import { rendererI18n, resolveLocale } from '../i18n';
+import type { OutlineItem } from '../markdown/outline';
 import { createAppStore } from '../stores/appStore';
 import { createDocumentStore, type DocumentMeta } from '../stores/documentStore';
 import { useUiStore } from '../stores/uiStore';
@@ -57,6 +60,7 @@ function AppContent() {
   const api = useTinyViewerApi();
   const [store] = useState(() => createAppStore({ api }));
   const [documentStore] = useState(() => createDocumentStore());
+  const [activeCursorLine, setActiveCursorLine] = useState(1);
   const [controller] = useState(
     () =>
       new EditorController({
@@ -67,9 +71,13 @@ function AppContent() {
         resolveImage: (docId, src) =>
           resolveImageSource(src, documentStore.getState().docs[docId]?.filePath ?? null),
         imageFallbackText: () => rendererI18n.t('reader.imageUnavailable'),
+        onCursorLineChange: (_docId, line) => {
+          setActiveCursorLine(line);
+        },
       }),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [aboutVersion, setAboutVersion] = useState<string | null>(null);
   const [missingDialogDocId, setMissingDialogDocId] = useState<string | null>(null);
@@ -86,7 +94,16 @@ function AppContent() {
   const tabOrder = useStore(documentStore, (state) => state.tabOrder);
   const activeId = useStore(documentStore, (state) => state.activeId);
   const { text: activeText } = useDocumentText(controller, activeId);
-  const [activeAnchor, setActiveAnchor] = useState<string | null>(null);
+  const outline = useDocumentOutline(activeText);
+  const [readerAnchor, setReaderAnchor] = useState<string | null>(null);
+  let derivedAnchor: string | null = null;
+  for (const item of outline) {
+    if (item.line <= activeCursorLine) {
+      derivedAnchor = item.anchor;
+    }
+  }
+  const activeMode = activeId === null ? null : (docs[activeId]?.mode ?? null);
+  const activeAnchor = activeMode === 'read' ? readerAnchor : derivedAnchor;
   const tabs = useMemo(
     () => tabOrder.map((id) => docs[id]).filter((doc): doc is DocumentMeta => doc !== undefined),
     [docs, tabOrder],
@@ -447,10 +464,33 @@ function AppContent() {
       controller.setMode(docId, mode);
       documentStore.getState().updateDocument(docId, { mode });
       if (mode !== 'read') {
-        setActiveAnchor(null);
+        setReaderAnchor(null);
       }
     },
     [controller, documentStore],
+  );
+
+  const handleSelectOutline = useCallback(
+    (item: OutlineItem): void => {
+      if (activeId === null) {
+        return;
+      }
+      const doc = documentStore.getState().docs[activeId];
+      if (!doc) {
+        return;
+      }
+      if (doc.mode === 'read') {
+        const heading = document.getElementById(item.id);
+        if (heading && typeof heading.scrollIntoView === 'function') {
+          heading.scrollIntoView({ block: 'start' });
+        }
+        setReaderAnchor(item.anchor);
+        return;
+      }
+      controller.gotoLine(activeId, item.line);
+      setActiveCursorLine(item.line);
+    },
+    [activeId, controller, documentStore],
   );
 
   useEffect(() => {
@@ -643,6 +683,14 @@ function AppContent() {
           void removeFlow.removeProject(project);
         }}
         onSwitchProject={handleSwitchProject}
+        outline={
+          <OutlinePanel
+            items={outline}
+            activeAnchor={activeAnchor}
+            onSelect={handleSelectOutline}
+            collapsible
+          />
+        }
       />
     );
   const tabBar =
@@ -671,6 +719,10 @@ function AppContent() {
       <DocumentHeader
         title={activeDoc.title}
         mode={activeDoc.mode}
+        outlineOpen={outlineOpen}
+        onToggleOutline={() => {
+          setOutlineOpen((current) => !current);
+        }}
         onModeChange={(mode) => {
           if (activeId !== null) {
             handleSetMode(activeId, mode);
@@ -694,6 +746,16 @@ function AppContent() {
       <AppShell
         sidebar={sidebar}
         topBar={topBar}
+        overlay={
+          context.kind === 'single-file' && outlineOpen ? (
+            <OutlinePanel
+              items={outline}
+              activeAnchor={activeAnchor}
+              onSelect={handleSelectOutline}
+              collapsible
+            />
+          ) : undefined
+        }
         statusBar={statusBar}
         windowKind={context.kind}
         onDropError={reportError}
@@ -729,7 +791,7 @@ function AppContent() {
               onTopLineChange={(line) => {
                 controller.setScrollAnchor(activeDoc.id, line);
               }}
-              onActiveAnchorChange={setActiveAnchor}
+              onActiveAnchorChange={setReaderAnchor}
               onLinkClick={() => undefined}
             />
           ) : (

@@ -1,5 +1,5 @@
 import { AlertTriangle, ChevronDown, ChevronUp, FolderOpen, RotateCw, Trash2 } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   decodeTinyViewerError,
@@ -22,6 +22,8 @@ export interface WorkspaceSidebarProps {
   onRemoveProject(project: ProjectWithExists): void;
   /** 由应用层接入未保存守护与文档重置后再切换工作区。 */
   onSwitchProject?(project: ProjectWithExists): void | Promise<void>;
+  /** 可折叠大纲区域，由应用层注入已接线数据的 OutlinePanel。 */
+  outline?: ReactNode;
 }
 
 /** 工作区侧栏：顶部项目切换/列表与移除入口，下方虚拟化 Markdown 文件树。 */
@@ -33,6 +35,7 @@ export function WorkspaceSidebar({
   onOpenFolder,
   onRemoveProject,
   onSwitchProject,
+  outline,
 }: WorkspaceSidebarProps) {
   const { t } = useTranslation();
   const api = useTinyViewerApi();
@@ -193,6 +196,7 @@ export function WorkspaceSidebar({
           />
         ) : null}
       </section>
+      {outline ? <section className={styles.outline}>{outline}</section> : null}
     </aside>
   );
 }

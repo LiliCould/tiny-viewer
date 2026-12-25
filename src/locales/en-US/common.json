@@ -156,6 +156,13 @@
     "label": "Reader",
     "imageUnavailable": "Image unavailable"
   },
+  "outline": {
+    "title": "Outline",
+    "empty": "This document has no headings",
+    "toggle": "Show or hide outline",
+    "collapse": "Collapse outline",
+    "expand": "Expand outline"
+  },
   "table": {
     "toolbarLabel": "Table editing",
     "addRow": "Add row",

@@ -156,6 +156,13 @@
     "label": "阅读区",
     "imageUnavailable": "图片无法显示"
   },
+  "outline": {
+    "title": "大纲",
+    "empty": "当前文档没有标题",
+    "toggle": "显示或隐藏大纲",
+    "collapse": "折叠大纲",
+    "expand": "展开大纲"
+  },
   "table": {
     "toolbarLabel": "表格编辑",
     "addRow": "添加行",
