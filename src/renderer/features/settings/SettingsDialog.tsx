@@ -7,8 +7,14 @@ import {
   ERROR_MESSAGE_KEYS,
   type ErrorPayload,
 } from '../../../shared/errors';
-import type { Settings } from '../../../shared/types';
+import type { DocumentWidthSetting, Settings } from '../../../shared/types';
 import styles from './SettingsDialog.module.css';
+
+const DOC_WIDTH_OPTIONS: readonly { value: DocumentWidthSetting; labelKey: string }[] = [
+  { value: 'comfortable', labelKey: 'settings.docWidthComfortable' },
+  { value: 'wide', labelKey: 'settings.docWidthWide' },
+  { value: 'full', labelKey: 'settings.docWidthFull' },
+];
 
 export interface SettingsDialogProps {
   open: boolean;
@@ -59,6 +65,8 @@ export function SettingsDialog({
   const languageGroupName = `${groupPrefix}-language`;
   const pageModeGroupName = `${groupPrefix}-page-mode`;
   const themeGroupName = `${groupPrefix}-theme`;
+  const docWidthGroupName = `${groupPrefix}-doc-width`;
+  const activeDocWidth = settings.docWidth ?? 'wide';
 
   useEffect(() => {
     requestGenerationRef.current += 1;
@@ -127,138 +135,161 @@ export function SettingsDialog({
               <X className={styles.icon} aria-hidden="true" />
             </button>
           </div>
-
-          <div className={styles.fields}>
-            <fieldset className={styles.fieldset}>
-              <legend className={styles.legend}>{t('settings.appearanceLegend')}</legend>
-              <div className={styles.options} role="group" aria-label={t('settings.themeLegend')}>
-                <RadioOption
-                  name={themeGroupName}
-                  checked={settings.theme === 'system'}
-                  onChange={() => {
-                    void handleUpdate({ theme: 'system' });
-                  }}
-                >
-                  <span className={styles['option-text']}>
-                    <span className={styles['option-label']}>{t('settings.themeSystem')}</span>
-                    <span className={styles['option-description']}>
-                      {t('settings.themeSystemDescription')}
+          <div className={styles['dialog-scroll']}>
+            <div className={styles.fields}>
+              <fieldset className={styles.fieldset}>
+                <legend className={styles.legend}>{t('settings.appearanceLegend')}</legend>
+                <div className={styles.options} role="group" aria-label={t('settings.themeLegend')}>
+                  <RadioOption
+                    name={themeGroupName}
+                    checked={settings.theme === 'system'}
+                    onChange={() => {
+                      void handleUpdate({ theme: 'system' });
+                    }}
+                  >
+                    <span className={styles['option-text']}>
+                      <span className={styles['option-label']}>{t('settings.themeSystem')}</span>
+                      <span className={styles['option-description']}>
+                        {t('settings.themeSystemDescription')}
+                      </span>
                     </span>
-                  </span>
-                </RadioOption>
-                <RadioOption
-                  name={themeGroupName}
-                  checked={settings.theme === 'light'}
-                  onChange={() => {
-                    void handleUpdate({ theme: 'light' });
-                  }}
-                >
-                  <span className={styles['option-text']}>
-                    <span className={styles['option-label']}>{t('settings.themeLight')}</span>
-                    <span className={styles['option-description']}>
-                      {t('settings.themeLightDescription')}
+                  </RadioOption>
+                  <RadioOption
+                    name={themeGroupName}
+                    checked={settings.theme === 'light'}
+                    onChange={() => {
+                      void handleUpdate({ theme: 'light' });
+                    }}
+                  >
+                    <span className={styles['option-text']}>
+                      <span className={styles['option-label']}>{t('settings.themeLight')}</span>
+                      <span className={styles['option-description']}>
+                        {t('settings.themeLightDescription')}
+                      </span>
                     </span>
-                  </span>
-                </RadioOption>
-                <RadioOption
-                  name={themeGroupName}
-                  checked={settings.theme === 'dark'}
-                  onChange={() => {
-                    void handleUpdate({ theme: 'dark' });
-                  }}
-                >
-                  <span className={styles['option-text']}>
-                    <span className={styles['option-label']}>{t('settings.themeDark')}</span>
-                    <span className={styles['option-description']}>
-                      {t('settings.themeDarkDescription')}
+                  </RadioOption>
+                  <RadioOption
+                    name={themeGroupName}
+                    checked={settings.theme === 'dark'}
+                    onChange={() => {
+                      void handleUpdate({ theme: 'dark' });
+                    }}
+                  >
+                    <span className={styles['option-text']}>
+                      <span className={styles['option-label']}>{t('settings.themeDark')}</span>
+                      <span className={styles['option-description']}>
+                        {t('settings.themeDarkDescription')}
+                      </span>
                     </span>
-                  </span>
-                </RadioOption>
-              </div>
-              <div className={styles['export-row']}>
-                <button
-                  type="button"
-                  className={styles['secondary-button']}
-                  disabled={exportStatus === 'exporting'}
-                  onClick={() => {
-                    void handleExportTheme();
-                  }}
+                  </RadioOption>
+                </div>
+                <span className={styles['field-label']}>{t('settings.docWidthLegend')}</span>
+                <div
+                  className={styles['width-options']}
+                  role="group"
+                  aria-label={t('settings.docWidthLegend')}
                 >
-                  {t('settings.exportThemeCss')}
-                </button>
-                <span className={styles.note}>{t('settings.exportThemeHint')}</span>
-              </div>
-              {showExportSuccess ? (
-                <p role="status" className={styles.success}>
-                  {t('settings.exportThemeSuccess')}
-                </p>
-              ) : null}
-            </fieldset>
+                  {DOC_WIDTH_OPTIONS.map(({ value, labelKey }) => (
+                    <label key={value} className={styles['width-option']}>
+                      <input
+                        type="radio"
+                        className={styles['radio-input']}
+                        name={docWidthGroupName}
+                        checked={activeDocWidth === value}
+                        onChange={() => {
+                          void handleUpdate({ docWidth: value });
+                        }}
+                      />
+                      <span>{t(labelKey)}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className={styles.note}>{t('settings.docWidthNote')}</p>
+                <div className={styles['export-row']}>
+                  <button
+                    type="button"
+                    className={styles['secondary-button']}
+                    disabled={exportStatus === 'exporting'}
+                    onClick={() => {
+                      void handleExportTheme();
+                    }}
+                  >
+                    {t('settings.exportThemeCss')}
+                  </button>
+                  <span className={styles.note}>{t('settings.exportThemeHint')}</span>
+                </div>
+                {showExportSuccess ? (
+                  <p role="status" className={styles.success}>
+                    {t('settings.exportThemeSuccess')}
+                  </p>
+                ) : null}
+              </fieldset>
 
-            <fieldset className={styles.fieldset}>
-              <legend className={styles.legend}>{t('settings.languageLegend')}</legend>
-              <div className={styles.options}>
-                <RadioOption
-                  name={languageGroupName}
-                  checked={settings.language === 'system'}
-                  onChange={() => {
-                    void handleUpdate({ language: 'system' });
-                  }}
-                >
-                  {t('settings.languageSystem')}
-                </RadioOption>
-                <RadioOption
-                  name={languageGroupName}
-                  checked={settings.language === 'zh-CN'}
-                  onChange={() => {
-                    void handleUpdate({ language: 'zh-CN' });
-                  }}
-                >
-                  {t('settings.languageZhCn')}
-                </RadioOption>
-                <RadioOption
-                  name={languageGroupName}
-                  checked={settings.language === 'en-US'}
-                  onChange={() => {
-                    void handleUpdate({ language: 'en-US' });
-                  }}
-                >
-                  {t('settings.languageEnUs')}
-                </RadioOption>
-              </div>
-            </fieldset>
+              <fieldset className={styles.fieldset}>
+                <legend className={styles.legend}>{t('settings.languageLegend')}</legend>
+                <div className={styles.options}>
+                  <RadioOption
+                    name={languageGroupName}
+                    checked={settings.language === 'system'}
+                    onChange={() => {
+                      void handleUpdate({ language: 'system' });
+                    }}
+                  >
+                    {t('settings.languageSystem')}
+                  </RadioOption>
+                  <RadioOption
+                    name={languageGroupName}
+                    checked={settings.language === 'zh-CN'}
+                    onChange={() => {
+                      void handleUpdate({ language: 'zh-CN' });
+                    }}
+                  >
+                    {t('settings.languageZhCn')}
+                  </RadioOption>
+                  <RadioOption
+                    name={languageGroupName}
+                    checked={settings.language === 'en-US'}
+                    onChange={() => {
+                      void handleUpdate({ language: 'en-US' });
+                    }}
+                  >
+                    {t('settings.languageEnUs')}
+                  </RadioOption>
+                </div>
+              </fieldset>
 
-            <fieldset className={styles.fieldset}>
-              <legend className={styles.legend}>{t('settings.pageModeLegend')}</legend>
-              <div className={styles.options}>
-                <RadioOption
-                  name={pageModeGroupName}
-                  checked={settings.pageMode === 'multi-tab'}
-                  onChange={() => {
-                    void handleUpdate({ pageMode: 'multi-tab' });
-                  }}
-                >
-                  {t('settings.pageModeMultiTab')}
-                </RadioOption>
-                <RadioOption
-                  name={pageModeGroupName}
-                  checked={settings.pageMode === 'single-page'}
-                  onChange={() => {
-                    void handleUpdate({ pageMode: 'single-page' });
-                  }}
-                >
-                  {t('settings.pageModeSinglePage')}
-                </RadioOption>
-              </div>
-              <p className={styles.note}>{t('settings.pageModeNote')}</p>
-            </fieldset>
+              <fieldset className={styles.fieldset}>
+                <legend className={styles.legend}>{t('settings.pageModeLegend')}</legend>
+                <div className={styles.options}>
+                  <RadioOption
+                    name={pageModeGroupName}
+                    checked={settings.pageMode === 'multi-tab'}
+                    onChange={() => {
+                      void handleUpdate({ pageMode: 'multi-tab' });
+                    }}
+                  >
+                    {t('settings.pageModeMultiTab')}
+                  </RadioOption>
+                  <RadioOption
+                    name={pageModeGroupName}
+                    checked={settings.pageMode === 'single-page'}
+                    onChange={() => {
+                      void handleUpdate({ pageMode: 'single-page' });
+                    }}
+                  >
+                    {t('settings.pageModeSinglePage')}
+                  </RadioOption>
+                </div>
+                <p className={styles.note}>{t('settings.pageModeNote')}</p>
+              </fieldset>
+            </div>
+
+            {errorMessage ? (
+              <p role="alert" className={styles.error}>
+                {errorMessage}
+              </p>
+            ) : null}
           </div>
-
-          {errorMessage ? (
-            <p role="alert" className={styles.error}>
-              {errorMessage}
-            </p>
-          ) : null}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

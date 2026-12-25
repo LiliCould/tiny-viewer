@@ -79,6 +79,16 @@ export function TabBar({ tabs, activeId, onSelect, onRequestClose, trailing }: T
     };
   }, [tabs, activeId, onSelect]);
 
+  useEffect(() => {
+    if (activeId === null) {
+      return;
+    }
+    const activeTab = tabButtonRefs.current.get(activeId);
+    if (activeTab && typeof activeTab.scrollIntoView === 'function') {
+      activeTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [activeId, tabs.length]);
+
   function handleAuxClick(event: ReactMouseEvent<HTMLDivElement>, id: string): void {
     if (event.button !== 1) {
       return;

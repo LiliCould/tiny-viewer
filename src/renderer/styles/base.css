@@ -56,6 +56,32 @@
     outline-offset: var(--tv-focus-ring-offset);
   }
 
+  *::-webkit-scrollbar {
+    width: var(--tv-spacing-2);
+    height: var(--tv-spacing-2);
+  }
+
+  *::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    border-radius: var(--tv-radius-pill);
+    background-color: var(--tv-color-border-strong);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--tv-color-text-muted);
+  }
+
+  *::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  *::-webkit-scrollbar-corner {
+    background-color: transparent;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

@@ -95,6 +95,7 @@ function createFakeApi(options: FakeOptions = {}) {
       confirmCloseWindow: vi.fn(async () => ({ closed: false })),
       confirmRemoveProject,
       logWrite: vi.fn(async () => ({ logged: true })),
+      openExternal: vi.fn(async () => ({ opened: true as const })),
       onOpenRequest: vi.fn(() => () => {}),
       onNewUntitled: vi.fn(() => () => {}),
       onMenuCommand: vi.fn(() => () => {}),
@@ -249,6 +250,7 @@ function FlowHarness({
       {projects.length > 0 ? (
         <ProjectList
           projects={projects}
+          onOpenProject={() => {}}
           onRemoveProject={(project) => {
             void removeProject(project);
           }}

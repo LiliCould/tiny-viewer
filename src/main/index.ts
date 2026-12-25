@@ -4,6 +4,8 @@ import {
   dialog,
   ipcMain,
   Menu,
+  nativeTheme,
+  shell,
   type OpenDialogOptions,
   type SaveDialogOptions,
 } from 'electron';
@@ -48,7 +50,9 @@ import {
   type OpenUiPort,
 } from './open/service';
 import { normalizePath } from './platform/path';
+import { applyNativeTheme } from './theme/native';
 import { resolveUserDataDir } from './user-data';
+import { resolveAppIconPath } from './window/icon';
 import {
   createWindowManager,
   type BrowserWindowLike,
@@ -191,6 +195,7 @@ async function bootstrap(): Promise<void> {
     configStore: createElectronStoreAdapter(STORAGE_FILE_NAMES.settings),
     projectStore: createElectronStoreAdapter(STORAGE_FILE_NAMES.projects),
   });
+  applyNativeTheme(nativeTheme, services.config.get().theme);
 
   // 记录工厂同步创建的真实 BrowserWindow，以便绑定 sender、关闭拦截与事件发送。
   const createdQueue: BrowserWindow[] = [];
@@ -218,6 +223,11 @@ async function bootstrap(): Promise<void> {
     },
     registry: services.windows,
     preloadPath: path.join(import.meta.dirname, '../preload/index.cjs'),
+    appIconPath: resolveAppIconPath({
+      appPath: app.getAppPath(),
+      isPackaged: app.isPackaged,
+      resourcesPath: process.resourcesPath,
+    }),
     loadUrl: (webContents: WebContentsLike, url: string): Promise<void> => {
       const owner = createdQueue.find((candidate) => candidate.webContents === webContents);
       if (!owner) {
@@ -442,6 +452,7 @@ async function bootstrap(): Promise<void> {
     const template = buildMenuTemplate({
       t: (key) => getMainT(key),
       pageMode: settings.pageMode,
+      theme: settings.theme,
       onCommand: (commandId) => {
         const focusedId = services.windows.focusedId;
         if (!focusedId) {
@@ -451,6 +462,13 @@ async function bootstrap(): Promise<void> {
           sendToWindow(focusedId, IPC_EVENTS.appOnMenuCommand, { commandId });
         } catch (error) {
           services.logger.warn('Failed to send menu command', error);
+        }
+      },
+      onThemeChange: (theme) => {
+        try {
+          services.config.update({ theme });
+        } catch (error) {
+          services.logger.warn('Failed to update theme from menu', error);
         }
       },
     });
@@ -475,7 +493,13 @@ async function bootstrap(): Promise<void> {
       version: app.getVersion(),
       isDev: !app.isPackaged,
     }),
-    onConfigChanged: () => rebuildMenu(),
+    openExternal: async (url) => {
+      await shell.openExternal(url);
+    },
+    onConfigChanged: (settings) => {
+      applyNativeTheme(nativeTheme, settings.theme);
+      rebuildMenu();
+    },
   });
 
   rebuildMenu();

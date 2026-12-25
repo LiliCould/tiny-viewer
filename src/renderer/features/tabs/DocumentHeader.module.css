@@ -6,7 +6,6 @@
     gap: var(--tv-spacing-4);
     height: var(--tv-size-tabbar-height);
     padding: var(--tv-spacing-0) var(--tv-spacing-4) var(--tv-spacing-0) var(--tv-spacing-6);
-    border-bottom: var(--tv-border-width) solid var(--tv-color-border);
     background-color: var(--tv-color-bg);
   }
 

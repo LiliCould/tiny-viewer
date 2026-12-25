@@ -40,6 +40,7 @@ function createProps(overrides: Partial<WelcomePageProps> = {}): WelcomePageProp
     projects: [],
     onOpenFolder: vi.fn(),
     onOpenFile: vi.fn(),
+    onOpenProject: vi.fn(),
     onRemoveProject: vi.fn(),
     onSettings: vi.fn(),
     ...overrides,
@@ -86,6 +87,22 @@ describe('WelcomePage', () => {
 
     await user.click(screen.getByRole('button', { name: i18n.t('common.settings') }));
     expect(props.onSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens a historical project from its row without triggering removal', async () => {
+    const user = userEvent.setup();
+    const props = createProps({ mode: 'workspace', projects: PROJECTS });
+    renderWithLocale(<WelcomePage {...props} />);
+
+    await user.click(screen.getByRole('button', { name: /工作笔记/ }));
+    expect(props.onOpenProject).toHaveBeenCalledTimes(1);
+    expect(props.onOpenProject).toHaveBeenCalledWith(PROJECTS[0]);
+    expect(props.onRemoveProject).not.toHaveBeenCalled();
+
+    const items = screen.getAllByRole('listitem');
+    await user.click(within(items[1]!).getByRole('button', { name: /移除项目/ }));
+    expect(props.onRemoveProject).toHaveBeenCalledWith(PROJECTS[1]);
+    expect(props.onOpenProject).toHaveBeenCalledTimes(1);
   });
 
   it('shows a localized missing marker only for projects whose path no longer exists', () => {

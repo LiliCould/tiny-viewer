@@ -4,7 +4,7 @@
     flex-direction: column;
     height: var(--tv-size-full);
     min-height: var(--tv-spacing-0);
-    background-color: var(--tv-color-bg-subtle);
+    background-color: var(--tv-color-bg);
   }
 
   .header {
@@ -12,7 +12,6 @@
     align-items: center;
     gap: var(--tv-spacing-1);
     padding: var(--tv-spacing-3) var(--tv-spacing-2);
-    border-bottom: var(--tv-border-width) solid var(--tv-color-border);
   }
 
   .project-switch {
@@ -50,26 +49,34 @@
     align-items: center;
     justify-content: center;
     gap: var(--tv-spacing-1);
-    min-height: var(--tv-size-control-height);
-    padding: var(--tv-spacing-1) var(--tv-spacing-2);
-    border: var(--tv-border-width) solid var(--tv-color-border);
-    border-radius: var(--tv-radius-sm);
-    background-color: var(--tv-color-surface);
-    color: var(--tv-color-text);
-    font-size: var(--tv-font-size-sm);
+    height: var(--tv-size-control-small);
+    padding: var(--tv-spacing-0) var(--tv-spacing-2);
+    border: var(--tv-border-width) solid transparent;
+    border-radius: var(--tv-radius-button);
+    background-color: transparent;
+    color: var(--tv-color-text-secondary);
+    font-size: var(--tv-font-size-xs);
     font-weight: var(--tv-font-weight-medium);
     white-space: nowrap;
-    transition: background-color var(--tv-duration-fast) var(--tv-ease-standard);
+    transition:
+      background-color var(--tv-duration-fast) var(--tv-ease-standard),
+      color var(--tv-duration-fast) var(--tv-ease-standard);
   }
 
   .open-folder-button {
-    width: var(--tv-size-control-height);
+    width: var(--tv-size-control-small);
     padding: var(--tv-spacing-0);
+  }
+
+  .retry-button {
+    border-color: var(--tv-color-border);
+    color: var(--tv-color-text);
   }
 
   .open-folder-button:hover,
   .retry-button:hover {
     background-color: var(--tv-color-hover);
+    color: var(--tv-color-text);
   }
 
   .icon {
@@ -80,7 +87,6 @@
 
   .projects {
     padding: var(--tv-spacing-2);
-    border-bottom: var(--tv-border-width) solid var(--tv-color-border);
   }
 
   .project-list {
@@ -153,20 +159,20 @@
     flex: var(--tv-flex-fixed);
     align-items: center;
     justify-content: center;
-    width: var(--tv-size-control-icon);
-    height: var(--tv-size-control-icon);
-    border: var(--tv-border-width) solid var(--tv-color-danger);
-    border-radius: var(--tv-radius-sm);
-    background-color: var(--tv-color-danger-subtle);
-    color: var(--tv-color-danger);
+    width: var(--tv-size-control-small);
+    height: var(--tv-size-control-small);
+    border: var(--tv-border-width) solid transparent;
+    border-radius: var(--tv-radius-button);
+    background-color: transparent;
+    color: var(--tv-color-text-secondary);
     transition:
       background-color var(--tv-duration-fast) var(--tv-ease-standard),
       color var(--tv-duration-fast) var(--tv-ease-standard);
   }
 
   .remove-button:hover {
-    background-color: var(--tv-color-danger);
-    color: var(--tv-color-accent-contrast);
+    background-color: var(--tv-color-danger-subtle);
+    color: var(--tv-color-danger);
   }
 
   .error-inline {

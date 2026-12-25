@@ -103,6 +103,7 @@ interface HarnessOptions {
   entryUrl?: string | null;
   isDev?: boolean;
   isPackaged?: boolean;
+  appIconPath?: string;
 }
 
 function createHarnessWith(options: HarnessOptions = {}) {
@@ -126,6 +127,7 @@ function createHarnessWith(options: HarnessOptions = {}) {
       : { entryUrl: options.entryUrl }),
     ...(options.isDev === undefined ? {} : { isDev: options.isDev }),
     ...(options.isPackaged === undefined ? {} : { isPackaged: options.isPackaged }),
+    ...(options.appIconPath === undefined ? {} : { appIconPath: options.appIconPath }),
   });
   const entryUrl = options.entryUrl ?? builtEntryUrl;
   return { manager, registry, createdWindows, loadUrl, createWindow, onWindowClosed, entryUrl };
@@ -143,6 +145,15 @@ const workspaceContext: Omit<WindowContext, 'windowId'> = {
 };
 
 describe('createWindowManager', () => {
+  it('passes the resolved app icon path to window creation', () => {
+    const harness = createHarnessWith({ appIconPath: 'C:\\app\\build\\icon.png' });
+    harness.manager.create(workspaceContext);
+
+    expect(harness.createWindow).toHaveBeenCalledWith(
+      expect.objectContaining({ icon: 'C:\\app\\build\\icon.png' }),
+    );
+  });
+
   it('creates a window, registers its record, loads the entry URL and returns context', async () => {
     const harness = createHarness();
     const context = harness.manager.create(workspaceContext);

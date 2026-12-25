@@ -20,6 +20,7 @@ import {
   type WindowManager,
 } from '../../src/main/window/manager';
 import type { WindowRegistry } from '../../src/main/window/registry';
+import { PROJECT_URLS } from '../../src/shared/constants/app';
 import {
   IPC,
   IPC_EVENTS,
@@ -364,6 +365,7 @@ interface Harness {
   createdWindows: FakeBrowserWindow[];
   logEntries: Array<{ message: string; error: unknown }>;
   configChanges: Settings[];
+  openExternal: ReturnType<typeof vi.fn<(url: string) => Promise<void>>>;
   registration: ReturnType<typeof registerIpcHandlers>;
   invoke<T = unknown>(
     channel: IpcChannel,
@@ -404,6 +406,7 @@ function createHarness(overrides: { openService?: OpenService } = {}): Harness {
     loadUrl: async () => undefined,
   });
   const configChanges: Settings[] = [];
+  const openExternal = vi.fn(async (_url: string) => undefined);
 
   configureIpcGuards({
     registry: services.windows,
@@ -421,6 +424,7 @@ function createHarness(overrides: { openService?: OpenService } = {}): Harness {
     dialogs,
     windowPort,
     getAppInfo: () => ({ name: 'tiny-viewer', version: '0.1.0', isDev: true }),
+    openExternal,
     onConfigChanged: (settings) => {
       configChanges.push(settings);
     },
@@ -452,6 +456,7 @@ function createHarness(overrides: { openService?: OpenService } = {}): Harness {
     createdWindows,
     logEntries,
     configChanges,
+    openExternal,
     registration,
     invoke: (channel, senderId, payload) => registrar.invoke(channel, senderId, payload),
     addWindow,
@@ -616,6 +621,36 @@ describe('registerIpcHandlers', () => {
         hasLocalDocuments: true,
       });
       expect(expectError(outsideSync)).toMatchObject({ code: 'PATH_OUTSIDE_ALLOWED_ROOTS' });
+    } finally {
+      harness.dispose();
+    }
+  });
+
+  it('appOpenExternal forwards only trusted project URLs', async () => {
+    const harness = createHarness();
+    try {
+      harness.addWindow(
+        'about-window',
+        {
+          kind: 'workspace',
+          workspacePath: null,
+          filePath: null,
+          allowedRoots: [],
+        },
+        301,
+      );
+
+      const opened = await harness.invoke(IPC.appOpenExternal, 301, {
+        url: PROJECT_URLS.readme,
+      });
+      expect(expectOk(opened)).toEqual({ opened: true });
+      expect(harness.openExternal).toHaveBeenCalledWith(PROJECT_URLS.readme);
+
+      const rejected = await harness.invoke(IPC.appOpenExternal, 301, {
+        url: 'https://example.com',
+      });
+      expect(expectError(rejected)).toMatchObject({ code: 'INVALID_PAYLOAD' });
+      expect(harness.openExternal).toHaveBeenCalledTimes(1);
     } finally {
       harness.dispose();
     }

@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { BookOpen, FileCode2, PenLine } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import styles from './ModeSwitch.module.css';
 
@@ -19,6 +20,12 @@ const MODE_LABEL_KEYS = {
   read: 'editor.modeRead',
 } as const;
 
+const MODE_ICONS = {
+  source: FileCode2,
+  live: PenLine,
+  read: BookOpen,
+} as const;
+
 /** Three-state editor mode switch; disabled modes stay visible for layout stability. */
 export function ModeSwitch({ value, onChange, disabledModes = [], className }: ModeSwitchProps) {
   const { t } = useTranslation();
@@ -31,14 +38,17 @@ export function ModeSwitch({ value, onChange, disabledModes = [], className }: M
     >
       {MODE_ORDER.map((mode) => {
         const disabled = disabledModes.includes(mode);
+        const Icon = MODE_ICONS[mode];
+        const label = t(MODE_LABEL_KEYS[mode]);
         return (
           <button
             key={mode}
             type="button"
             role="radio"
+            aria-label={label}
             aria-checked={value === mode}
             disabled={disabled}
-            title={disabled ? t('editor.modeUnavailable') : undefined}
+            title={disabled ? t('editor.modeUnavailable') : label}
             className={clsx(
               styles.option,
               value === mode && styles['option-active'],
@@ -50,7 +60,7 @@ export function ModeSwitch({ value, onChange, disabledModes = [], className }: M
               }
             }}
           >
-            {t(MODE_LABEL_KEYS[mode])}
+            <Icon className={styles.icon} aria-hidden="true" />
           </button>
         );
       })}

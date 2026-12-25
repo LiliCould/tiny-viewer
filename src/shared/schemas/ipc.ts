@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PROJECT_URLS } from '../constants/app';
 import { COMMAND_IDS, type CommandId } from '../constants/commands';
 import { THEME_CSS_MAX_LENGTH } from '../constants/limits';
 import { SettingsPatchSchema, SettingsSchema } from './config';
@@ -163,6 +164,13 @@ export const appConfirmRemoveProjectRequestSchema = z.object({
 export type AppConfirmRemoveProjectRequest = z.infer<typeof appConfirmRemoveProjectRequestSchema>;
 export const appConfirmRemoveProjectResponseSchema = z.object({ removed: z.boolean() });
 export type AppConfirmRemoveProjectResponse = z.infer<typeof appConfirmRemoveProjectResponseSchema>;
+
+export const appOpenExternalRequestSchema = z.object({
+  url: z.enum([PROJECT_URLS.repository, PROJECT_URLS.readme]),
+});
+export type AppOpenExternalRequest = z.infer<typeof appOpenExternalRequestSchema>;
+export const appOpenExternalResponseSchema = z.object({ opened: z.literal(true) });
+export type AppOpenExternalResponse = z.infer<typeof appOpenExternalResponseSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* window                                                                     */
@@ -458,6 +466,10 @@ export const IPC_SCHEMAS = {
   appConfirmRemoveProject: {
     request: appConfirmRemoveProjectRequestSchema,
     response: appConfirmRemoveProjectResponseSchema,
+  },
+  appOpenExternal: {
+    request: appOpenExternalRequestSchema,
+    response: appOpenExternalResponseSchema,
   },
   windowGetContext: {
     request: windowGetContextRequestSchema,

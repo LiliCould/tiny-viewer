@@ -10,10 +10,14 @@ export type PageMode = z.infer<typeof PageModeSchema>;
 export const ThemeSettingSchema = z.enum(['system', 'light', 'dark']);
 export type ThemeSetting = z.infer<typeof ThemeSettingSchema>;
 
+export const DocumentWidthSettingSchema = z.enum(['comfortable', 'wide', 'full']);
+export type DocumentWidthSetting = z.infer<typeof DocumentWidthSettingSchema>;
+
 export const SettingsSchema = z.object({
   language: LanguageSettingSchema.default('system'),
   pageMode: PageModeSchema.default('multi-tab'),
   theme: ThemeSettingSchema.default('system'),
+  docWidth: DocumentWidthSettingSchema.optional(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
@@ -22,6 +26,7 @@ export const SettingsPatchSchema = z
     language: LanguageSettingSchema.optional(),
     pageMode: PageModeSchema.optional(),
     theme: ThemeSettingSchema.optional(),
+    docWidth: DocumentWidthSettingSchema.optional(),
   })
   .strict();
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;

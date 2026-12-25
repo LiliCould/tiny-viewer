@@ -37,6 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sidebar, active-file highlighting in the file tree, tab bar with an inline three-state mode
   control, document header and status bar for single-file windows, and updated welcome page
   actions.
+- Custom pine-sprig application icon with SVG masters, transparent PNG previews, multi-size
+  Windows ICO assets, a dark variant and runtime window icon integration.
+- Adjustable document column width in settings (Comfortable / Wide default / Full) shared by
+  source editor, document styles and the inline conflict notice.
+- In-app About dialog with version, clickable README and GitHub repository links, plus a
+  top-level Theme menu for switching Follow system / Light / Dark directly from the menu bar.
 - End-to-end coverage for theme switching, system theme following, theme CSS export and
   conflict prompt layout.
 
@@ -44,6 +50,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Main windows now appear after their first frame is ready (`ready-to-show`/`did-finish-load`)
   instead of staying hidden forever with `show: false`.
+- Recent projects on the welcome page are now clickable rows that open or focus the workspace
+  through the same switching and unsaved-change guard flow as the sidebar.
+- Tab strips hide their horizontal scrollbar while keeping the active tab scrolled into view,
+  and the settings close button stays pinned to a fixed header without overlapping scrolling
+  fields.
+- Help menu About/Repository actions now open the README/repository in the default browser
+  through an allowlisted main-process external-link bridge.
+- The main process now syncs the persisted theme setting with Electron's native theme source
+  so native window chrome and menus follow light, dark and system themes; the application icon
+  now appears in window chrome.
 - External-change conflict prompts now render as an inline notice aligned with the document
   column, keeping clear spacing below the tab bar and staying within narrow windows.
 
@@ -53,5 +69,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ignored by packaged builds.
 - Dialogs, recovery lists, error views and editor typography now share the unified design
   tokens, including dark theme contrast across all surfaces.
+- Application chrome now reads as a single paper surface: sidebar, tab bar, document header and
+  status bar share the canvas background without full-width divider lines, the three-state mode
+  control is borderless, and welcome project rows are flat list entries.
+- Buttons now use compact 32px/28px heights, 8px corner radii and quieter ghost styling for
+  secondary actions; scrollbars outside the tab strip use a thin rounded token-based style.
+- The three-state mode switch is now a compact icon-only segmented control in the top bar with
+  accessible labels and tooltips.
 
 [Unreleased]: https://github.com/LiliCould/tiny-viewer/commits/main

@@ -22,6 +22,10 @@
   "menu": {
     "file": "File",
     "view": "View",
+    "theme": "Theme",
+    "themeSystem": "Follow system",
+    "themeLight": "Light",
+    "themeDark": "Dark",
     "help": "Help",
     "fileNew": "New",
     "fileOpen": "Open File…",
@@ -111,6 +115,11 @@
     "openFile": "Open File",
     "singlePageHint": "Single-page mode opens one Markdown file at a time and does not show the project list."
   },
+  "about": {
+    "version": "Version {{version}}",
+    "readme": "README",
+    "repository": "GitHub repository"
+  },
   "projects": {
     "title": "Projects",
     "remove": "Remove project",
@@ -161,6 +170,11 @@
     "themeSystemDescription": "Switch between light and dark automatically with the system",
     "themeLightDescription": "Warm paper background for daytime and bright rooms",
     "themeDarkDescription": "Deep ink-green background for comfortable night reading",
+    "docWidthLegend": "Content width",
+    "docWidthComfortable": "Comfortable",
+    "docWidthWide": "Wide",
+    "docWidthFull": "Full",
+    "docWidthNote": "Adjust the maximum width of the document and source editor column",
     "exportThemeCss": "Export current theme CSS",
     "exportThemeHint": "Export a single CSS file with the current theme tokens",
     "exportThemeSuccess": "Theme CSS exported",

@@ -7,6 +7,7 @@ import {
   appConfirmRemoveProjectRequestSchema,
   appGetInfoRequestSchema,
   appNewWindowRequestSchema,
+  appOpenExternalRequestSchema,
   appOpenTargetRequestSchema,
   appRestoreDraftRequestSchema,
   configGetRequestSchema,
@@ -91,6 +92,8 @@ export interface RegisterIpcDeps {
   dialogs: IpcDialogPort;
   windowPort: IpcWindowPort;
   getAppInfo(): AppInfo;
+  /** 打开受信任的项目外部链接（README / 仓库）。 */
+  openExternal?(url: string): Promise<void>;
   /** 配置变更后重建应用菜单。 */
   onConfigChanged?: (settings: Settings) => void;
 }
@@ -270,6 +273,14 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
   /* ------------------------------ app ------------------------------ */
 
   handle(IPC.appGetInfo, appGetInfoRequestSchema, async () => deps.getAppInfo());
+
+  handle(IPC.appOpenExternal, appOpenExternalRequestSchema, async (request) => {
+    if (!deps.openExternal) {
+      throw new AppError('UNKNOWN_ERROR');
+    }
+    await deps.openExternal(request.url);
+    return { opened: true as const };
+  });
 
   handle(IPC.appOpenTarget, appOpenTargetRequestSchema, async (request, sender) => {
     if (request.choice === 'cancel') {

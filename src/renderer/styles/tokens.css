@@ -48,6 +48,8 @@
     --tv-size-tabbar-height: 2.5rem;
     --tv-size-statusbar-height: 1.625rem;
     --tv-size-doc-max-width: 48.75rem;
+    --tv-size-doc-wide-max-width: 65rem;
+    --tv-size-doc-full-max-width: 100%;
     --tv-size-doc-padding-inline: 3rem;
     --tv-size-welcome-max-width: 40rem;
     --tv-size-dialog-width: 35rem;
@@ -64,6 +66,7 @@
     /* primitive：圆角、边框与焦点 */
     --tv-radius-sm: 0.375rem;
     --tv-radius-md: 0.625rem;
+    --tv-radius-button: 0.5rem;
     --tv-radius-lg: 0.875rem;
     --tv-radius-pill: 999px;
     --tv-border-width: 1px;
@@ -101,7 +104,6 @@
 
     /* semantic：阴影、动效与层级 */
     --tv-shadow-dialog: 0 24px 64px rgb(31 42 36 / 18%), 0 2px 8px rgb(31 42 36 / 8%);
-    --tv-shadow-control: 0 1px 2px rgb(31 42 36 / 10%);
     --tv-shadow-banner: 0 1px 2px rgb(31 42 36 / 4%);
     --tv-duration-fast: 120ms;
     --tv-duration-standard: 160ms;
@@ -128,12 +130,21 @@
     --tv-tab-max-width: var(--tv-size-tab-max-width);
     --tv-tree-indent-step: var(--tv-spacing-4);
     --tv-welcome-max-width: var(--tv-size-welcome-max-width);
+    --tv-doc-max-width: var(--tv-size-doc-max-width);
     --tv-dialog-width: var(--tv-size-dialog-width);
     --tv-dialog-wide-width: var(--tv-size-dialog-wide);
     --tv-dialog-small-width: var(--tv-size-dialog-small);
     --tv-dialog-max-width: var(--tv-size-dialog-max-width);
     --tv-dialog-max-height: var(--tv-size-dialog-max-height);
     --tv-error-max-width: 40rem;
+  }
+
+  :root[data-doc-width='wide'] {
+    --tv-doc-max-width: var(--tv-size-doc-wide-max-width);
+  }
+
+  :root[data-doc-width='full'] {
+    --tv-doc-max-width: var(--tv-size-doc-full-max-width);
   }
 
   :root[data-theme='dark'] {
@@ -168,7 +179,6 @@
     --tv-color-overlay: rgb(0 0 0 / 50%);
     --tv-color-code: #1c2420;
     --tv-shadow-dialog: 0 24px 64px rgb(0 0 0 / 45%), 0 2px 8px rgb(0 0 0 / 30%);
-    --tv-shadow-control: 0 1px 2px rgb(0 0 0 / 35%);
     --tv-shadow-banner: 0 1px 2px rgb(0 0 0 / 20%);
   }
 }

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="tiny-viewer">
+  <title>tiny-viewer</title>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="#FBFAF7" stroke="#DFE6DF" stroke-width="2"/>
+  <circle cx="128" cy="128" r="78" fill="#E3EEE9"/>
+  <path d="M126 196 C108 158 82 108 68 52 C104 90 130 142 136 188 Z" fill="#1F2A24"/>
+  <path d="M130 196 C148 158 174 108 188 52 C152 90 126 142 120 188 Z" fill="#275A4D"/>
+  <path d="M128 202 C108 158 108 94 128 42 C148 94 148 158 128 202 Z" fill="#2F6B5B"/>
+  <path d="M128 180 C126 140 126 96 128 64" fill="none" stroke="#FBFAF7" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+</svg>

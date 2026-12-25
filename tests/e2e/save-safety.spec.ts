@@ -84,20 +84,20 @@ test('dirty document enters conflict on external change and keep-mine save requi
   expect(await getEditorText(page)).toBe('原始内容本地修改');
   await expect.poll(() => isTabDirty(page, 'keep.md')).toBe(true);
 
-  // 冲突内联提示在常规窗口下与正文列同宽（上限 780px），距标签栏不少于 16px，按钮可操作。
+  // 冲突内联提示在常规窗口下与正文列同宽（宽模式上限 1040px），距标签栏不少于 16px，按钮可操作。
   const banner = page.getByRole('alert').filter({ hasText: zhCommon.conflict.bannerTitle });
   const tabBar = page.getByRole('tablist', { name: zhCommon.tabs.list });
   await resizePageWindow(app, page, 1200, 800);
   await expect
     .poll(async () => (await banner.boundingBox())?.width ?? Number.POSITIVE_INFINITY)
-    .toBeLessThanOrEqual(780 + 1);
+    .toBeLessThanOrEqual(1040 + 1);
   const bannerBox = await banner.boundingBox();
   const tabBarBox = await tabBar.boundingBox();
   if (bannerBox === null || tabBarBox === null) {
     throw new Error('Expected conflict banner and tab bar to have layout boxes');
   }
   expect(bannerBox.y - (tabBarBox.y + tabBarBox.height)).toBeGreaterThanOrEqual(16);
-  expect(bannerBox.width).toBeLessThanOrEqual(780 + 1);
+  expect(bannerBox.width).toBeLessThanOrEqual(1040 + 1);
   expect(bannerBox.height).toBeLessThanOrEqual(64);
   await expect(
     banner.getByRole('button', { name: zhCommon.conflict.loadDisk, exact: true }),

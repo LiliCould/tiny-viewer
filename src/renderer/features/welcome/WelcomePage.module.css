@@ -43,7 +43,7 @@
   .actions {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--tv-spacing-3);
+    gap: var(--tv-spacing-2);
   }
 
   .primary-button,
@@ -51,19 +51,24 @@
   .settings-button {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: var(--tv-spacing-2);
-    min-height: var(--tv-size-control-height);
-    padding: var(--tv-spacing-2) var(--tv-spacing-4);
-    border-radius: var(--tv-radius-sm);
+    height: var(--tv-size-control-height);
+    padding: var(--tv-spacing-0) var(--tv-spacing-3);
+    border: var(--tv-border-width) solid transparent;
+    border-radius: var(--tv-radius-button);
+    font-size: var(--tv-font-size-sm);
     font-weight: var(--tv-font-weight-medium);
+    line-height: var(--tv-line-height-tight);
     white-space: nowrap;
     transition:
       background-color var(--tv-duration-fast) var(--tv-ease-standard),
-      border-color var(--tv-duration-fast) var(--tv-ease-standard);
+      border-color var(--tv-duration-fast) var(--tv-ease-standard),
+      color var(--tv-duration-fast) var(--tv-ease-standard);
   }
 
   .primary-button {
-    border: var(--tv-border-width) solid var(--tv-color-accent);
+    border-color: var(--tv-color-accent);
     background-color: var(--tv-color-accent);
     color: var(--tv-color-accent-contrast);
   }
@@ -73,16 +78,26 @@
     background-color: var(--tv-color-accent-hover);
   }
 
-  .secondary-button,
-  .settings-button {
-    border: var(--tv-border-width) solid var(--tv-color-border-strong);
-    background-color: var(--tv-color-surface);
+  .secondary-button {
+    border-color: var(--tv-color-border);
+    background-color: transparent;
     color: var(--tv-color-text);
   }
 
-  .secondary-button:hover,
+  .secondary-button:hover {
+    background-color: var(--tv-color-hover);
+  }
+
+  .settings-button {
+    gap: var(--tv-spacing-1);
+    padding: var(--tv-spacing-0) var(--tv-spacing-2);
+    background-color: transparent;
+    color: var(--tv-color-text-secondary);
+  }
+
   .settings-button:hover {
     background-color: var(--tv-color-hover);
+    color: var(--tv-color-text);
   }
 
   .icon {
@@ -119,17 +134,25 @@
     justify-content: space-between;
     gap: var(--tv-spacing-4);
     padding: var(--tv-spacing-3) var(--tv-spacing-4);
-    border: var(--tv-border-width) solid var(--tv-color-border);
     border-radius: var(--tv-radius-md);
-    background-color: var(--tv-color-surface);
+    background-color: transparent;
   }
 
   .item:hover {
     background-color: var(--tv-color-hover);
   }
 
+  .project-open {
+    display: flex;
+    flex: var(--tv-flex-fill);
+    min-width: var(--tv-spacing-0);
+    border-radius: var(--tv-radius-sm);
+    text-align: start;
+  }
+
   .project-info {
     display: flex;
+    flex: var(--tv-flex-fill);
     flex-direction: column;
     gap: var(--tv-spacing-1);
     min-width: var(--tv-spacing-0);
@@ -161,14 +184,15 @@
     display: inline-flex;
     flex: var(--tv-flex-fixed);
     align-items: center;
+    justify-content: center;
     gap: var(--tv-spacing-1);
-    min-height: var(--tv-size-remove-min-height);
-    padding: var(--tv-spacing-1) var(--tv-spacing-3);
-    border: var(--tv-border-width) solid var(--tv-color-danger);
-    border-radius: var(--tv-radius-sm);
-    background-color: var(--tv-color-danger-subtle);
-    color: var(--tv-color-danger);
-    font-size: var(--tv-font-size-sm);
+    height: var(--tv-size-control-small);
+    padding: var(--tv-spacing-0) var(--tv-spacing-2);
+    border: var(--tv-border-width) solid transparent;
+    border-radius: var(--tv-radius-button);
+    background-color: transparent;
+    color: var(--tv-color-text-secondary);
+    font-size: var(--tv-font-size-xs);
     font-weight: var(--tv-font-weight-medium);
     white-space: nowrap;
     transition:
@@ -177,8 +201,8 @@
   }
 
   .remove-button:hover {
-    background-color: var(--tv-color-danger);
-    color: var(--tv-color-accent-contrast);
+    background-color: var(--tv-color-danger-subtle);
+    color: var(--tv-color-danger);
   }
 
   .hint {
