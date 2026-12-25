@@ -14,6 +14,8 @@ describe('NSIS custom installer script', () => {
   it('defines localized strings for association, context menu and uninstall data choice', () => {
     expect(script).toMatch(/LangString TV_OPEN_WITH\s+2052\s+"[^"]*"/u);
     expect(script).toMatch(/LangString TV_OPEN_WITH\s+1033\s+"[^"]*"/u);
+    expect(script).toMatch(/LangString TV_APP_DESCRIPTION\s+2052\s+"[^"]*"/u);
+    expect(script).toMatch(/LangString TV_APP_DESCRIPTION\s+1033\s+"[^"]*"/u);
     expect(script).toMatch(/LangString TV_UNINSTALL_DELETE_DATA\s+2052\s+"[^"]*"/u);
     expect(script).toMatch(/LangString TV_UNINSTALL_DELETE_DATA\s+1033\s+"[^"]*"/u);
     expect(script).toContain('!macro customInstall');
@@ -21,29 +23,55 @@ describe('NSIS custom installer script', () => {
     expect(script).toContain('!macroend');
   });
 
-  it('registers ProgID, file association and context-menu verb with quoted paths', () => {
-    expect(script).toContain('Software\\Classes\\tiny-viewer.md');
-    expect(script).toContain('Software\\Classes\\.md');
+  it('registers ProgID, OpenWithProgids, Default Apps capabilities and context-menu verb', () => {
+    expect(script).toContain('!macro TVRegisterHandler REGCTX');
+    expect(script).toContain('WriteRegStr ${REGCTX} "Software\\Classes\\tiny-viewer.md"');
+    expect(script).toContain('DefaultIcon');
+    expect(script).toContain('WriteRegNone ${REGCTX} "Software\\Classes\\.md\\OpenWithProgids"');
+    expect(script).toContain('Software\\Classes\\Applications\\${APP_EXECUTABLE_FILENAME}');
+    expect(script).toContain('Software\\tiny-viewer\\Capabilities');
+    expect(script).toContain('Software\\tiny-viewer\\Capabilities\\FileAssociations');
+    expect(script).toContain('Software\\RegisteredApplications');
     expect(script).toContain('SystemFileAssociations\\.md\\shell\\tiny-viewer');
     expect(script).toContain('"$INSTDIR\\${APP_EXECUTABLE_FILENAME}" "%1"');
-    expect(script).toContain('DefaultIcon');
-    expect(script).toContain('Backup');
-    expect(script).toContain('HasMdAssociation');
-    expect(script).toContain('MdAssociation');
+    expect(script).toContain('!insertmacro TVRegisterHandler SHCTX');
     expect(script).not.toMatch(/\bHKLM\b/u);
-    expect(script).not.toMatch(/WriteRegStr HKCU "Software\\\\(Classes|tiny-viewer\\\\Backup)/u);
-    expect(script).toContain('SHCTX');
     expect(config.nsis.fileAssociations).toBeUndefined();
   });
 
-  it('restores the previous .md association and removes app-owned registry keys on uninstall', () => {
-    expect(script).toContain(
-      'DeleteRegKey SHCTX "Software\\Classes\\SystemFileAssociations\\.md\\shell\\tiny-viewer"',
+  it('also registers and overrides the current user classes for all-users installs', () => {
+    expect(script).toContain('!macro TVWriteMdBackup REGCTX');
+    expect(script).toContain('HasMdAssociation');
+    expect(script).toContain('MdAssociation');
+    expect(script).toMatch(
+      /\$\{If\}\s+\$installMode\s+==\s+"all"[\s\S]*!insertmacro TVRegisterHandler HKCU[\s\S]*!insertmacro TVWriteMdBackup HKCU[\s\S]*WriteRegStr HKCU "Software\\Classes\\\.md" "" "tiny-viewer\.md"[\s\S]*\$\{EndIf\}/u,
     );
-    expect(script).toContain('DeleteRegKey SHCTX "Software\\Classes\\tiny-viewer.md"');
-    expect(script).toContain('DeleteRegValue SHCTX "Software\\Classes\\.md" ""');
-    expect(script).toContain('WriteRegStr SHCTX "Software\\Classes\\.md" ""');
+    expect(script).toContain('SHChangeNotify');
+  });
+
+  it('restores the previous .md association and removes app-owned registry keys on uninstall', () => {
+    expect(script).toContain('!macro TVUnregister REGCTX');
+    expect(script).toContain(
+      'DeleteRegKey ${REGCTX} "Software\\Classes\\SystemFileAssociations\\.md\\shell\\tiny-viewer"',
+    );
+    expect(script).toContain(
+      'DeleteRegValue ${REGCTX} "Software\\Classes\\.md\\OpenWithProgids" "tiny-viewer.md"',
+    );
+    expect(script).toContain('DeleteRegKey ${REGCTX} "Software\\Classes\\tiny-viewer.md"');
+    expect(script).toContain(
+      'DeleteRegKey ${REGCTX} "Software\\Classes\\Applications\\${APP_EXECUTABLE_FILENAME}"',
+    );
+    expect(script).toContain(
+      'DeleteRegValue ${REGCTX} "Software\\RegisteredApplications" "tiny-viewer"',
+    );
+    expect(script).toContain('DeleteRegKey ${REGCTX} "Software\\tiny-viewer\\Capabilities"');
+    expect(script).toContain('DeleteRegValue ${REGCTX} "Software\\Classes\\.md" ""');
+    expect(script).toContain('WriteRegStr ${REGCTX} "Software\\Classes\\.md" ""');
     expect(script).toContain('Software\\tiny-viewer\\Backup');
+    expect(script).toContain('!insertmacro TVUnregister SHCTX');
+    expect(script).toMatch(
+      /\$\{If\}\s+\$installMode\s+==\s+"all"[\s\S]*!insertmacro TVUnregister HKCU[\s\S]*\$\{EndIf\}/u,
+    );
   });
 
   it('preserves the selected installer language across UAC elevation and cleans temporary state', () => {
