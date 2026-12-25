@@ -1,4 +1,9 @@
 export const APP_NAME = 'tiny-viewer' as const;
+/** 应用图标资源位置：开发环境位于 build/，打包后位于 resources/ 根目录。 */
+export const APP_ICON = {
+  fileName: 'icon.png',
+  buildDirectory: 'build',
+} as const;
 export const MARKDOWN_EXTENSION = '.md' as const;
 /** 工作区扫描与监听需要忽略的目录名（按小写比较）。 */
 export const WORKSPACE_IGNORED_DIRECTORIES = ['node_modules'] as const;

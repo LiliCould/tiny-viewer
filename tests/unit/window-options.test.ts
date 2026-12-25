@@ -41,6 +41,17 @@ describe('buildBrowserWindowOptions', () => {
     expect(options.frame).not.toBe(false);
     expect(options.titleBarStyle).toBeUndefined();
     expect(options.autoHideMenuBar).not.toBe(true);
+    expect(options.icon).toBeUndefined();
+  });
+
+  it('uses the resolved app icon when one is available', () => {
+    const options = buildBrowserWindowOptions(
+      'file:///C:/app/out/renderer/index.html',
+      'C:\\app\\out\\preload\\index.cjs',
+      'C:\\app\\build\\icon.png',
+    );
+
+    expect(options.icon).toBe('C:\\app\\build\\icon.png');
   });
 });
 

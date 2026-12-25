@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sidebar, active-file highlighting in the file tree, tab bar with an inline three-state mode
   control, document header and status bar for single-file windows, and updated welcome page
   actions.
+- Custom pine-sprig application icon with SVG masters, transparent PNG previews, multi-size
+  Windows ICO assets, a dark variant and runtime window icon integration.
 - End-to-end coverage for theme switching, system theme following, theme CSS export and
   conflict prompt layout.
 

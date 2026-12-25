@@ -37,6 +37,8 @@ export interface WindowManagerDeps {
   createWindow(options: BrowserWindowConstructorOptions): BrowserWindowLike;
   registry: WindowRegistry;
   preloadPath: string;
+  /** Optional resolved window icon path; omitted when no local icon asset is available. */
+  appIconPath?: string;
   loadUrl(webContents: WebContentsLike, url: string): Promise<void>;
   /** App entry URL; must be the built renderer file or a trusted loopback dev origin. */
   entryUrl?: string;
@@ -318,7 +320,7 @@ export function createWindowManager(deps: WindowManagerDeps): WindowManager {
 
       let window: BrowserWindowLike;
       try {
-        const options = buildBrowserWindowOptions(entry.url, deps.preloadPath);
+        const options = buildBrowserWindowOptions(entry.url, deps.preloadPath, deps.appIconPath);
         window = deps.createWindow(options);
       } catch (error) {
         registry.remove(id);

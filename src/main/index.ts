@@ -49,6 +49,7 @@ import {
 } from './open/service';
 import { normalizePath } from './platform/path';
 import { resolveUserDataDir } from './user-data';
+import { resolveAppIconPath } from './window/icon';
 import {
   createWindowManager,
   type BrowserWindowLike,
@@ -218,6 +219,11 @@ async function bootstrap(): Promise<void> {
     },
     registry: services.windows,
     preloadPath: path.join(import.meta.dirname, '../preload/index.cjs'),
+    appIconPath: resolveAppIconPath({
+      appPath: app.getAppPath(),
+      isPackaged: app.isPackaged,
+      resourcesPath: process.resourcesPath,
+    }),
     loadUrl: (webContents: WebContentsLike, url: string): Promise<void> => {
       const owner = createdQueue.find((candidate) => candidate.webContents === webContents);
       if (!owner) {

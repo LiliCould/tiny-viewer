@@ -13,12 +13,14 @@ import { APP_NAME } from '../../shared/constants/app';
 export function buildBrowserWindowOptions(
   entryUrl: string,
   preloadPath: string,
+  iconPath?: string,
 ): BrowserWindowConstructorOptions {
   void entryUrl;
   return {
     title: APP_NAME,
     show: false,
     frame: true,
+    ...(iconPath === undefined ? {} : { icon: iconPath }),
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
