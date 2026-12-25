@@ -31,6 +31,7 @@ import {
   type SaveDocumentResult,
 } from '../features/documents/saveDocument';
 import { ActionErrorBanner, FatalErrorView } from '../features/errors/AppError';
+import { createDocumentLinkHandler } from '../features/links/documentLinks';
 import { OutlinePanel } from '../features/outline/OutlinePanel';
 import { useDocumentOutline } from '../features/outline/useDocumentOutline';
 import { RecoveryDialog } from '../features/recovery/RecoveryDialog';
@@ -48,6 +49,7 @@ import { useDocumentWidth } from '../hooks/useDocumentWidth';
 import { useRecoveryDraft } from '../hooks/useRecoveryDraft';
 import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
 import { rendererI18n, resolveLocale } from '../i18n';
+import { extractOutline } from '../markdown/markdownIt';
 import type { OutlineItem } from '../markdown/outline';
 import { createAppStore } from '../stores/appStore';
 import { createDocumentStore, type DocumentMeta } from '../stores/documentStore';
@@ -61,13 +63,16 @@ function AppContent() {
   const [store] = useState(() => createAppStore({ api }));
   const [documentStore] = useState(() => createDocumentStore());
   const [activeCursorLine, setActiveCursorLine] = useState(1);
+  const openLinkRef = useRef<(href: string) => Promise<void>>(async () => undefined);
   const [controller] = useState(
     () =>
       new EditorController({
         onDirty: (docId) => {
           documentStore.getState().updateDocument(docId, { dirty: true });
         },
-        onOpenLink: () => undefined,
+        onOpenLink: (_docId, href) => {
+          void openLinkRef.current(href);
+        },
         resolveImage: (docId, src) =>
           resolveImageSource(src, documentStore.getState().docs[docId]?.filePath ?? null),
         imageFallbackText: () => rendererI18n.t('reader.imageUnavailable'),
@@ -493,6 +498,56 @@ function AppContent() {
     [activeId, controller, documentStore],
   );
 
+  const handleDocumentLink = useMemo(
+    () =>
+      createDocumentLinkHandler({
+        getDocument: () => {
+          const id = documentStore.getState().activeId;
+          return id === null ? null : (documentStore.getState().docs[id] ?? null);
+        },
+        getContext: () => store.getState().context,
+        openExternal: async (url) => {
+          await api.app.openExternal({ url });
+        },
+        openDocument: async (filePath) => {
+          await api.app.openTarget({ target: { kind: 'file', path: filePath } });
+        },
+        syncWindowDocuments: async () => {
+          await syncWindowDocuments(actionDeps);
+        },
+        navigateAnchor: (anchor) => {
+          const id = documentStore.getState().activeId;
+          if (id === null) {
+            return;
+          }
+          const meta = documentStore.getState().docs[id];
+          if (!meta) {
+            return;
+          }
+          if (meta.mode === 'read') {
+            const heading = document.getElementById(anchor);
+            if (heading && typeof heading.scrollIntoView === 'function') {
+              heading.scrollIntoView({ block: 'start' });
+            }
+            setReaderAnchor(anchor);
+            return;
+          }
+          const item = extractOutline(controller.getText(id)).find(
+            (entry) => entry.anchor === anchor,
+          );
+          if (item) {
+            controller.gotoLine(id, item.line);
+            setActiveCursorLine(item.line);
+          }
+        },
+        reportError: (payload) => {
+          store.getState().setError(payload);
+        },
+      }),
+    [actionDeps, api, controller, documentStore, store],
+  );
+  openLinkRef.current = handleDocumentLink;
+
   useEffect(() => {
     void store.getState().initialize();
     return () => store.getState().dispose();
@@ -792,7 +847,9 @@ function AppContent() {
                 controller.setScrollAnchor(activeDoc.id, line);
               }}
               onActiveAnchorChange={setReaderAnchor}
-              onLinkClick={() => undefined}
+              onLinkClick={(href) => {
+                void handleDocumentLink(href);
+              }}
             />
           ) : (
             <SourceEditor
