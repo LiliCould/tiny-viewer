@@ -99,6 +99,12 @@ function createApi() {
 }
 
 beforeEach(async () => {
+  if (typeof Range !== 'undefined' && typeof Range.prototype.getClientRects !== 'function') {
+    Object.defineProperty(Range.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => [],
+    });
+  }
   useUiStore.getState().reset();
   await rendererI18n.changeLanguage('zh-CN');
 });
@@ -127,6 +133,9 @@ describe('App three-state switching', () => {
     fake.emitMenu('view:mode-source');
     await waitFor(() => {
       expect(document.querySelector('.cm-editor')).not.toBeNull();
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toHaveClass('cm-content');
     });
     expect(screen.queryByRole('region', { name: rendererI18n.t('reader.label') })).toBeNull();
   });

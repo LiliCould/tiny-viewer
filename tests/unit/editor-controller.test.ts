@@ -183,6 +183,28 @@ describe('EditorController', () => {
     expect(view.state.doc.toString()).toBe('alpha');
   });
 
+  it('preserves undo history across read-mode detach and reattach', () => {
+    const controller = new EditorController();
+    const firstView = new EditorView();
+    controller.attach(firstView);
+    controller.createDocument('a', 'alpha');
+    controller.activate('a');
+    firstView.dispatch({ changes: { from: 5, insert: ' one' }, userEvent: 'input' });
+
+    controller.setMode('a', 'read');
+    controller.detach(firstView);
+    firstView.destroy();
+
+    controller.setMode('a', 'edit');
+    const secondView = new EditorView();
+    views.push(secondView);
+    controller.attach(secondView);
+
+    expect(secondView.state.doc.toString()).toBe('alpha one');
+    expect(undo(secondView)).toBe(true);
+    expect(controller.getText('a')).toBe('alpha');
+  });
+
   it('notifies document change subscribers for edits, replaceText and resetText', () => {
     const { controller, view } = createAttachedController();
     const listener = vi.fn();
