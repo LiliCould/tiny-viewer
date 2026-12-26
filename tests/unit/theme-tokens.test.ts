@@ -176,6 +176,10 @@ describe('light and dark theme tokens', () => {
     expect(css).toContain('.tv-document');
     expect(css).toContain('--tv-doc-max-width');
     expect(css).not.toMatch(/#[0-9a-f]{3,8}/i);
+    expect(css).toContain('margin-inline: var(--tv-spacing-0)');
+    expect(css).not.toMatch(
+      /margin-inline:\s*auto\s*;\s*padding:\s*var\(--tv-size-doc-padding-top\)/u,
+    );
     expect(css).toContain('var(--tv-size-doc-padding-top)');
     expect(css).toContain('var(--tv-size-doc-padding-inline)');
     expect(css).toContain('var(--tv-size-doc-padding-bottom)');
