@@ -14,6 +14,7 @@ export interface ReaderViewProps {
   onTopLineChange(line: number): void;
   onActiveAnchorChange(anchor: string | null): void;
   onLinkClick(href: string): void;
+  onToggleTaskLine?(line: number): void;
 }
 
 const HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6';
@@ -27,12 +28,19 @@ export function ReaderView({
   onTopLineChange,
   onActiveAnchorChange,
   onLinkClick,
+  onToggleTaskLine,
 }: ReaderViewProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLElement>(null);
   const { html } = useMemo(
-    () => renderDocument(text, { docFilePath, imageFallbackText }),
-    [docFilePath, imageFallbackText, text],
+    () =>
+      renderDocument(text, {
+        docFilePath,
+        imageFallbackText,
+        docInfoLabel: (count) => t('reader.docInfo', { count }),
+        docInfoErrorLabel: t('reader.docInfoError'),
+      }),
+    [docFilePath, imageFallbackText, t, text],
   );
 
   useEffect(() => {
@@ -85,6 +93,15 @@ export function ReaderView({
 
   const handleClick = (event: MouseEvent<HTMLElement>): void => {
     const target = event.target instanceof Element ? event.target : null;
+    const checkbox = target?.closest('input.tv-task-checkbox');
+    if (checkbox) {
+      event.preventDefault();
+      const line = Number(checkbox.getAttribute('data-task-line'));
+      if (Number.isInteger(line)) {
+        onToggleTaskLine?.(line);
+      }
+      return;
+    }
     const anchor = target?.closest('a[href]');
     const href = anchor?.getAttribute('href');
     if (!href) {

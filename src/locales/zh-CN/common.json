@@ -175,7 +175,9 @@
   },
   "reader": {
     "label": "阅读区",
-    "imageUnavailable": "图片无法显示"
+    "imageUnavailable": "图片无法显示",
+    "docInfo": "文档信息 · {{count}} 项",
+    "docInfoError": "Front Matter 解析失败，已按正文继续渲染"
   },
   "outline": {
     "title": "大纲",

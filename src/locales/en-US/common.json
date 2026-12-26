@@ -175,7 +175,9 @@
   },
   "reader": {
     "label": "Reader",
-    "imageUnavailable": "Image unavailable"
+    "imageUnavailable": "Image unavailable",
+    "docInfo": "Document info · {{count}} items",
+    "docInfoError": "Failed to parse Front Matter; rendering body only"
   },
   "outline": {
     "title": "Outline",

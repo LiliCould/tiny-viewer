@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { I18nextProvider, useTranslation } from 'react-i18next';
+import 'katex/dist/katex.min.css';
 import { useStore } from 'zustand';
 import { PROJECT_URLS, type ProjectUrl } from '../../shared/constants/app';
 import { COMMANDS, type CommandId } from '../../shared/constants/commands';
@@ -60,6 +61,7 @@ import { useRecoveryDraft } from '../hooks/useRecoveryDraft';
 import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
 import { rendererI18n, resolveLocale } from '../i18n';
 import { extractOutline } from '../markdown/markdownIt';
+import { toggleTaskLine } from '../markdown/taskList';
 import type { OutlineItem } from '../markdown/outline';
 import { createAppStore } from '../stores/appStore';
 import { createDocumentStore, type DocumentMeta } from '../stores/documentStore';
@@ -744,6 +746,21 @@ function AppContent() {
     [api, confirmRemovalById, store],
   );
 
+  const handleToggleTaskLine = useCallback(
+    (line: number): void => {
+      const activeIdNow = documentStore.getState().activeId;
+      if (activeIdNow === null) {
+        return;
+      }
+      const currentText = controller.getText(activeIdNow);
+      const nextText = toggleTaskLine(currentText, line);
+      if (nextText !== currentText) {
+        controller.replaceText(activeIdNow, nextText);
+      }
+    },
+    [controller, documentStore],
+  );
+
   const executeCommand = useCallback((commandId: CommandId): void => {
     commandDispatchRef.current(commandId);
   }, []);
@@ -987,6 +1004,7 @@ function AppContent() {
               onLinkClick={(href) => {
                 void handleDocumentLink(href);
               }}
+              onToggleTaskLine={handleToggleTaskLine}
             />
           ) : (
             <SourceEditor
