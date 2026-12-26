@@ -233,6 +233,21 @@
     "pageModeLegend": "Default page mode",
     "pageModeMultiTab": "Multi-tab",
     "pageModeSinglePage": "Single-page",
-    "pageModeNote": "Only affects later launches, new windows, and newly opened targets"
+    "pageModeNote": "Only affects later launches, new windows, and newly opened targets",
+    "settingsNavAria": "Settings categories",
+    "settingsNavAppearance": "Appearance & themes",
+    "settingsNavLanguage": "Language",
+    "settingsNavPage": "Page mode & session",
+    "settingsNavPlugins": "Plugins",
+    "settingsNavSources": "Download sources",
+    "customThemesLegend": "Custom themes",
+    "customThemesEmpty": "No custom themes imported yet",
+    "customThemesHint": "Import an exported CSS theme file; only --tv-* token overrides are allowed",
+    "importCustomTheme": "Import CSS theme…",
+    "removeCustomTheme": "Remove custom theme",
+    "customThemeImportHint": "Only :root { --tv-*: ... } is accepted; scripts, @import and external url() are rejected",
+    "restoreSessionLegend": "Startup & session",
+    "restoreSessionLabel": "Restore last session on startup",
+    "restoreSessionDescription": "Restore previous windows, workspaces, tabs, active tab and page mode; only saved files are restored, unsaved content still uses recovery drafts."
   }
 }

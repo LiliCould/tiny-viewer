@@ -753,6 +753,38 @@ function AppContent() {
   }, []);
   useMenuKeybindings(runMenuCommand, ready);
 
+  const refreshCustomThemes = useCallback(async (): Promise<void> => {
+    try {
+      const list = await api.theme.list();
+      setCustomThemes(list);
+    } catch (caught) {
+      reportError(caught);
+    }
+  }, [api, reportError]);
+
+  const handleImportTheme = useCallback(async (): Promise<void> => {
+    try {
+      const result = await api.theme.importCss();
+      if (!result.canceled) {
+        await refreshCustomThemes();
+      }
+    } catch (caught) {
+      reportError(caught);
+    }
+  }, [api, refreshCustomThemes, reportError]);
+
+  const handleRemoveTheme = useCallback(
+    async (id: string): Promise<void> => {
+      try {
+        await api.theme.remove({ id });
+        await refreshCustomThemes();
+      } catch (caught) {
+        reportError(caught);
+      }
+    },
+    [api, refreshCustomThemes, reportError],
+  );
+
   const handleMenuAction = useCallback(
     (action: MenuAction): void => {
       if (action.kind === 'separator') {
@@ -986,6 +1018,9 @@ function AppContent() {
           onOpenChange={setSettingsOpen}
           onUpdate={handleSettingsUpdate}
           onExportTheme={handleExportTheme}
+          customThemes={customThemes}
+          onImportTheme={handleImportTheme}
+          onRemoveTheme={handleRemoveTheme}
         />
       ) : null}
       <AboutDialog

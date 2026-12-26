@@ -233,6 +233,21 @@
     "pageModeLegend": "默认页面模式",
     "pageModeMultiTab": "多标签",
     "pageModeSinglePage": "单页",
-    "pageModeNote": "只影响之后启动、新窗口和新打开的目标"
+    "pageModeNote": "只影响之后启动、新窗口和新打开的目标",
+    "settingsNavAria": "设置分类",
+    "settingsNavAppearance": "外观与主题",
+    "settingsNavLanguage": "语言",
+    "settingsNavPage": "页面模式与会话",
+    "settingsNavPlugins": "插件",
+    "settingsNavSources": "下载源",
+    "customThemesLegend": "自定义主题",
+    "customThemesEmpty": "还没有导入自定义主题",
+    "customThemesHint": "由导出的 CSS 主题文件导入，仅接受 --tv-* 令牌覆盖",
+    "importCustomTheme": "导入 CSS 主题…",
+    "removeCustomTheme": "移除自定义主题",
+    "customThemeImportHint": "只接受 :root { --tv-*: ... } 格式；不允许脚本、@import 或外部 url()",
+    "restoreSessionLegend": "启动与会话",
+    "restoreSessionLabel": "启动时恢复上次会话",
+    "restoreSessionDescription": "恢复上次打开的窗口、工作区、标签、活动标签与页面模式；仅恢复已保存文件，未保存内容仍由恢复草稿处理。"
   }
 }

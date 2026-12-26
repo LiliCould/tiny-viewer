@@ -176,5 +176,13 @@ describe('light and dark theme tokens', () => {
     expect(css).toContain('.tv-document');
     expect(css).toContain('--tv-doc-max-width');
     expect(css).not.toMatch(/#[0-9a-f]{3,8}/i);
+    expect(css).toContain('var(--tv-size-doc-padding-top)');
+    expect(css).toContain('var(--tv-size-doc-padding-inline)');
+    expect(css).toContain('var(--tv-size-doc-padding-bottom)');
+    expect(css).not.toContain('var(--tv-spacing-10) var(--tv-size-doc-padding-inline)');
+    const tokens = readFileSync(tokensPath, 'utf8');
+    expect(tokens).toContain('--tv-size-doc-padding-top: 1.25rem;');
+    expect(tokens).toContain('--tv-size-doc-padding-inline: 1.875rem;');
+    expect(tokens).toContain('--tv-size-doc-padding-bottom: 1.75rem;');
   });
 });
