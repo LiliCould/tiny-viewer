@@ -24,9 +24,16 @@ const DESC_KEYS: Record<BuiltinPluginId, string> = {
 export interface PluginsSettingsProps {
   pluginState?: PluginState;
   onSetBuiltinPlugin?(id: BuiltinPluginId, enabled: boolean): Promise<void>;
+  onInstallOfficialPlugin?(id: string): Promise<void>;
+  onUninstallOfficialPlugin?(id: string): Promise<void>;
 }
 
-export function PluginsSettings({ pluginState, onSetBuiltinPlugin }: PluginsSettingsProps) {
+export function PluginsSettings({
+  pluginState,
+  onSetBuiltinPlugin,
+  onInstallOfficialPlugin,
+  onUninstallOfficialPlugin,
+}: PluginsSettingsProps) {
   const { t } = useTranslation();
   return (
     <div className={styles.fields}>
@@ -45,6 +52,30 @@ export function PluginsSettings({ pluginState, onSetBuiltinPlugin }: PluginsSett
               {t('settings.settingsPluginsMermaidDesc')}
             </span>
           </span>
+          {pluginState?.installed.mermaid ? (
+            <span className={styles['plugin-actions']}>
+              <span className={styles.badge}>{t('settings.settingsPluginsInstalled')}</span>
+              <button
+                type="button"
+                className={styles['secondary-button']}
+                onClick={() => {
+                  void onUninstallOfficialPlugin?.('mermaid');
+                }}
+              >
+                {t('settings.settingsPluginsUninstall')}
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              className={styles['secondary-button']}
+              onClick={() => {
+                void onInstallOfficialPlugin?.('mermaid');
+              }}
+            >
+              {t('settings.settingsPluginsInstall')}
+            </button>
+          )}
         </div>
       </fieldset>
       <fieldset className={styles.fieldset}>

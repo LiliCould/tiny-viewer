@@ -92,6 +92,12 @@ import type {
   PluginSetInstalledEnabledRequest,
   PluginSetSourceRequest,
   PluginSetSourceResponse,
+  PluginListCatalogRequest,
+  PluginListCatalogResponse,
+  PluginInstallRequest,
+  PluginInstallResponse,
+  PluginUninstallRequest,
+  PluginUninstallResponse,
   WindowToggleMaximizeResponse,
   VersionCheck,
   WindowCloseResponse,
@@ -266,6 +272,9 @@ export interface TinyViewerApi {
     setBuiltinEnabled(request: PluginSetBuiltinEnabledRequest): Promise<PluginGetStateResponse>;
     setInstalledEnabled(request: PluginSetInstalledEnabledRequest): Promise<PluginGetStateResponse>;
     setSource(request: PluginSetSourceRequest): Promise<PluginSetSourceResponse>;
+    listCatalog(request: PluginListCatalogRequest): Promise<PluginListCatalogResponse>;
+    install(request: PluginInstallRequest): Promise<PluginInstallResponse>;
+    uninstall(request: PluginUninstallRequest): Promise<PluginUninstallResponse>;
   };
   /** Resolve the real path of a dropped file inside the sandboxed preload. */
   getDroppedPath(file: File): string;

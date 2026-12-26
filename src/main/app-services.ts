@@ -14,6 +14,7 @@ import { createProjectStore, type ProjectStore } from './projects/store';
 import { createRecoveryStore, type RecoveryStore } from './recovery/store';
 import { createThemeService, type ThemeService } from './theme/service';
 import { createPluginStateStore, type PluginStateStore } from './plugins/stateStore';
+import { createPluginService, type PluginService } from './plugins/service';
 import { createWindowRegistry, type WindowRegistry } from './window/registry';
 import { createWorkspaceService, type WorkspaceService } from './workspace/service';
 
@@ -21,6 +22,7 @@ export type FileChangeListener = (event: FileChangeEvent) => void;
 
 export interface AppServicesDeps {
   userDataPath: string;
+  appVersion?: string;
   configStore: KeyValueStore;
   projectStore: KeyValueStore;
   /** 测试可注入的日志 sink；省略时使用 electron-log 写入本地文件。 */
@@ -41,6 +43,7 @@ export interface AppServices {
   onFileChange(listener: FileChangeListener): () => void;
   themes: ThemeService;
   plugins: PluginStateStore;
+  pluginService: PluginService;
   logger: AppLogger;
 }
 
@@ -73,6 +76,11 @@ export function createAppServices(deps: AppServicesDeps): AppServices {
     directory: deps.userDataPath,
     onError: reportError('Failed to read plugin state'),
   });
+  const pluginService = createPluginService({
+    pluginsRoot: path.join(deps.userDataPath, 'plugins'),
+    appVersion: deps.appVersion ?? '0.0.0',
+    stateStore: plugins,
+  });
   const windows = createWindowRegistry();
   const openFiles = createOpenFileRegistry();
   const workspace = createWorkspaceService();
@@ -101,6 +109,7 @@ export function createAppServices(deps: AppServicesDeps): AppServices {
     recovery,
     themes,
     plugins,
+    pluginService,
     windows,
     openFiles,
     workspace,

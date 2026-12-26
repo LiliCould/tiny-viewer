@@ -279,6 +279,9 @@
     "settingsPluginsNameFrontMatter": "Front Matter",
     "settingsPluginsNameInlineHtml": "Inline HTML",
     "settingsPluginsNameMermaid": "Mermaid diagrams",
-    "settingsPluginsOfficialBadge": "Official"
+    "settingsPluginsOfficialBadge": "Official",
+    "settingsPluginsInstall": "Install online",
+    "settingsPluginsInstalled": "Installed and enabled",
+    "settingsPluginsUninstall": "Uninstall"
   }
 }

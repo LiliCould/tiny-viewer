@@ -201,6 +201,7 @@ function createDialogPort(): IpcDialogPort {
 async function bootstrap(): Promise<void> {
   const services: AppServices = createAppServices({
     userDataPath: app.getPath('userData'),
+    appVersion: app.getVersion(),
     configStore: createElectronStoreAdapter(STORAGE_FILE_NAMES.settings),
     projectStore: createElectronStoreAdapter(STORAGE_FILE_NAMES.projects),
   });

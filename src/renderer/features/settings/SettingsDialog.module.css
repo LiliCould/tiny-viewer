@@ -393,4 +393,11 @@
     background-color: var(--tv-color-hover);
     border-radius: var(--tv-radius-sm);
   }
+
+  .plugin-actions {
+    display: flex;
+    flex: var(--tv-flex-fixed);
+    align-items: center;
+    gap: var(--tv-spacing-2);
+  }
 }

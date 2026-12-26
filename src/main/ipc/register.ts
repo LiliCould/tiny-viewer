@@ -33,6 +33,9 @@ import {
   pluginSetBuiltinEnabledRequestSchema,
   pluginSetInstalledEnabledRequestSchema,
   pluginSetSourceRequestSchema,
+  pluginListCatalogRequestSchema,
+  pluginInstallRequestSchema,
+  pluginUninstallRequestSchema,
   themeListRequestSchema,
   themeRemoveRequestSchema,
   windowCloseRequestSchema,
@@ -836,6 +839,16 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
     }
     return { sourceId: request.sourceId };
   });
+
+  handle(IPC.pluginListCatalog, pluginListCatalogRequestSchema, async (request) =>
+    services.pluginService.listCatalog(request.sourceId),
+  );
+  handle(IPC.pluginInstall, pluginInstallRequestSchema, async (request) =>
+    services.pluginService.install(request),
+  );
+  handle(IPC.pluginUninstall, pluginUninstallRequestSchema, async (request) =>
+    services.pluginService.uninstall(request.id),
+  );
 
   handle(IPC.themeRemove, themeRemoveRequestSchema, async (request) => {
     services.themes.remove(request.id);

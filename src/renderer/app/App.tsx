@@ -840,6 +840,31 @@ function AppContent() {
     [api, reportError],
   );
 
+  const handleInstallOfficialPlugin = useCallback(
+    async (id: string): Promise<void> => {
+      try {
+        const sourceId = (settings?.pluginDownloadSource ?? 'gh-proxy.com') as PluginSourceId;
+        const next = await api.plugin?.install({ id, sourceId });
+        if (next) setPluginState(next);
+      } catch (caught) {
+        reportError(caught);
+      }
+    },
+    [api, reportError, settings?.pluginDownloadSource],
+  );
+
+  const handleUninstallOfficialPlugin = useCallback(
+    async (id: string): Promise<void> => {
+      try {
+        const next = await api.plugin?.uninstall({ id });
+        if (next) setPluginState(next);
+      } catch (caught) {
+        reportError(caught);
+      }
+    },
+    [api, reportError],
+  );
+
   const handleSetDownloadSource = useCallback(
     async (sourceId: PluginSourceId): Promise<void> => {
       try {
@@ -1132,6 +1157,8 @@ function AppContent() {
           downloadSource={(settings.pluginDownloadSource ?? 'gh-proxy.com') as PluginSourceId}
           onSetBuiltinPlugin={handleSetBuiltinPlugin}
           onSetDownloadSource={handleSetDownloadSource}
+          onInstallOfficialPlugin={handleInstallOfficialPlugin}
+          onUninstallOfficialPlugin={handleUninstallOfficialPlugin}
         />
       ) : null}
       <AboutDialog

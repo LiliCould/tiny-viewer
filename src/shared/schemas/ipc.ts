@@ -21,7 +21,12 @@ import {
   RecoveryStateSchema,
 } from './recovery';
 import { ThemeDefinitionSchema } from './theme';
-import { BuiltinPluginIdSchema, PluginSourceIdSchema, PluginStateSchema } from './plugin';
+import {
+  BuiltinPluginIdSchema,
+  PluginCatalogSchema,
+  PluginSourceIdSchema,
+  PluginStateSchema,
+} from './plugin';
 
 const nonBlankString = z
   .string()
@@ -432,6 +437,27 @@ export type PluginSetSourceRequest = z.infer<typeof pluginSetSourceRequestSchema
 export const pluginSetSourceResponseSchema = z.object({ sourceId: PluginSourceIdSchema });
 export type PluginSetSourceResponse = z.infer<typeof pluginSetSourceResponseSchema>;
 
+export const pluginListCatalogRequestSchema = z.object({
+  sourceId: PluginSourceIdSchema.optional(),
+});
+export type PluginListCatalogRequest = z.infer<typeof pluginListCatalogRequestSchema>;
+export const pluginListCatalogResponseSchema = PluginCatalogSchema;
+export type PluginListCatalogResponse = z.infer<typeof pluginListCatalogResponseSchema>;
+export const pluginInstallRequestSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  version: z.string().optional(),
+  sourceId: PluginSourceIdSchema,
+});
+export type PluginInstallRequest = z.infer<typeof pluginInstallRequestSchema>;
+export const pluginInstallResponseSchema = PluginStateSchema;
+export type PluginInstallResponse = z.infer<typeof pluginInstallResponseSchema>;
+export const pluginUninstallRequestSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+});
+export type PluginUninstallRequest = z.infer<typeof pluginUninstallRequestSchema>;
+export const pluginUninstallResponseSchema = PluginStateSchema;
+export type PluginUninstallResponse = z.infer<typeof pluginUninstallResponseSchema>;
+
 /* -------------------------------------------------------------------------- */
 /* recovery                                                                   */
 /* -------------------------------------------------------------------------- */
@@ -637,6 +663,18 @@ export const IPC_SCHEMAS = {
   pluginSetSource: {
     request: pluginSetSourceRequestSchema,
     response: pluginSetSourceResponseSchema,
+  },
+  pluginListCatalog: {
+    request: pluginListCatalogRequestSchema,
+    response: pluginListCatalogResponseSchema,
+  },
+  pluginInstall: {
+    request: pluginInstallRequestSchema,
+    response: pluginInstallResponseSchema,
+  },
+  pluginUninstall: {
+    request: pluginUninstallRequestSchema,
+    response: pluginUninstallResponseSchema,
   },
   recoveryList: { request: recoveryListRequestSchema, response: recoveryListResponseSchema },
   recoveryLoad: { request: recoveryLoadRequestSchema, response: recoveryLoadResponseSchema },

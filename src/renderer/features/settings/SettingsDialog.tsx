@@ -43,6 +43,8 @@ export interface SettingsDialogProps {
   downloadSource?: PluginSourceId;
   onSetBuiltinPlugin?(id: BuiltinPluginId, enabled: boolean): Promise<void>;
   onSetDownloadSource?(sourceId: PluginSourceId): Promise<void>;
+  onInstallOfficialPlugin?(id: string): Promise<void>;
+  onUninstallOfficialPlugin?(id: string): Promise<void>;
 }
 
 interface RadioOptionProps {
@@ -99,6 +101,8 @@ export function SettingsDialog({
   downloadSource = 'gh-proxy.com',
   onSetBuiltinPlugin,
   onSetDownloadSource,
+  onInstallOfficialPlugin,
+  onUninstallOfficialPlugin,
 }: SettingsDialogProps) {
   const { t } = useTranslation();
   const groupPrefix = useId();
@@ -445,6 +449,8 @@ export function SettingsDialog({
                   <PluginsSettings
                     pluginState={pluginState}
                     onSetBuiltinPlugin={onSetBuiltinPlugin}
+                    onInstallOfficialPlugin={onInstallOfficialPlugin}
+                    onUninstallOfficialPlugin={onUninstallOfficialPlugin}
                   />
                 </div>
                 <div
