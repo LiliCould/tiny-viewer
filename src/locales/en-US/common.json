@@ -303,5 +303,24 @@
     "settingsPluginsStartDownload": "Start download",
     "settingsPluginsDownloadingButton": "Downloading…",
     "settingsPluginsProgressLabel": "Plugin installation progress"
+  },
+  "search": {
+    "barLabel": "Find and replace in document",
+    "findLabel": "Find",
+    "findPlaceholder": "Find…",
+    "replaceLabel": "Replace with",
+    "replacePlaceholder": "Replace with…",
+    "caseSensitive": "Match case",
+    "caseSensitiveShort": "Aa",
+    "wholeWord": "Match whole word",
+    "wholeWordShort": "ab",
+    "regex": "Use regular expression",
+    "regexShort": ".*",
+    "previous": "Previous match",
+    "next": "Next match",
+    "replaceCurrent": "Replace",
+    "replaceAll": "Replace all",
+    "matchCount": "{{current}} / {{total}}",
+    "invalidRegex": "Invalid regular expression"
   }
 }

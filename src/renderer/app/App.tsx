@@ -50,6 +50,8 @@ import { OutlinePanel } from '../features/outline/OutlinePanel';
 import { useDocumentOutline } from '../features/outline/useDocumentOutline';
 import { RecoveryDialog } from '../features/recovery/RecoveryDialog';
 import { useRecoveryRestore } from '../features/recovery/useRecoveryRestore';
+import { FindReplaceBar } from '../features/search/FindReplaceBar';
+import { useDocumentSearch } from '../features/search/useDocumentSearch';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { TitleBar } from '../features/menu/TitleBar';
 import { buildAppMenuModel, type MenuAction } from '../features/menu/menuModel';
@@ -187,6 +189,59 @@ function AppContent() {
     () => tabOrder.map((id) => docs[id]).filter((doc): doc is DocumentMeta => doc !== undefined),
     [docs, tabOrder],
   );
+
+  const handleSearchReplaceText = useCallback(
+    (nextText: string): void => {
+      const currentId = documentStore.getState().activeId;
+      if (currentId === null) {
+        return;
+      }
+      controller.replaceText(currentId, nextText);
+    },
+    [controller, documentStore],
+  );
+  const documentSearch = useDocumentSearch({
+    docId: activeId,
+    text: activeText,
+    onReplaceText: handleSearchReplaceText,
+  });
+  const searchHighlight = useMemo(
+    () =>
+      documentSearch.open
+        ? {
+            query: documentSearch.query,
+            options: documentSearch.options,
+            activeIndex: documentSearch.activeIndex,
+          }
+        : undefined,
+    [documentSearch.open, documentSearch.query, documentSearch.options, documentSearch.activeIndex],
+  );
+
+  useEffect(() => {
+    if (activeId === null) {
+      return;
+    }
+    if (!documentSearch.open) {
+      controller.setSearchHighlights([], -1);
+      return;
+    }
+    controller.setSearchHighlights(documentSearch.matches, documentSearch.activeIndex);
+    if (activeMode !== 'read' && documentSearch.activeMatch !== null) {
+      controller.selectRange(
+        activeId,
+        documentSearch.activeMatch.from,
+        documentSearch.activeMatch.to,
+      );
+    }
+  }, [
+    activeId,
+    activeMode,
+    controller,
+    documentSearch.open,
+    documentSearch.matches,
+    documentSearch.activeIndex,
+    documentSearch.activeMatch,
+  ]);
 
   const reportError = useCallback(
     (caught: unknown): void => {
@@ -747,6 +802,12 @@ function AppContent() {
     commandHandlers.set(COMMANDS.editCopy, () => runEditCommand('copy'));
     commandHandlers.set(COMMANDS.editPaste, () => runEditCommand('paste'));
     commandHandlers.set(COMMANDS.editSelectAll, () => runEditCommand('selectAll'));
+    commandHandlers.set(COMMANDS.editFind, () => {
+      documentSearch.openFind();
+    });
+    commandHandlers.set(COMMANDS.editReplace, () => {
+      documentSearch.openReplace();
+    });
     commandDispatchRef.current = (commandId) => {
       commandHandlers.get(commandId)?.();
     };
@@ -765,6 +826,8 @@ function AppContent() {
     openRecoveryFromMenu,
     reportError,
     store,
+    documentSearch.openFind,
+    documentSearch.openReplace,
   ]);
 
   useEffect(
@@ -1102,6 +1165,26 @@ function AppContent() {
         onDropError={reportError}
         onOpenDroppedPath={handleOpenDroppedPath}
       >
+        {hasDocuments ? (
+          <FindReplaceBar
+            open={documentSearch.open}
+            replaceMode={documentSearch.replaceMode}
+            query={documentSearch.query}
+            replacement={documentSearch.replacement}
+            options={documentSearch.options}
+            matchCount={documentSearch.matches.length}
+            activeIndex={documentSearch.activeIndex}
+            error={documentSearch.error}
+            onChangeQuery={documentSearch.setQuery}
+            onChangeReplacement={documentSearch.setReplacement}
+            onToggleOption={documentSearch.toggleOption}
+            onNext={documentSearch.next}
+            onPrevious={documentSearch.previous}
+            onReplaceCurrent={documentSearch.replaceCurrent}
+            onReplaceAll={documentSearch.replaceEvery}
+            onClose={documentSearch.close}
+          />
+        ) : null}
         {error ? (
           <ActionErrorBanner
             error={error}
@@ -1137,6 +1220,7 @@ function AppContent() {
                 void handleDocumentLink(href);
               }}
               onToggleTaskLine={handleToggleTaskLine}
+              search={searchHighlight}
               pluginsVersion={pluginVersion}
               plugins={{
                 taskList: pluginState.builtins['task-list'] ?? true,

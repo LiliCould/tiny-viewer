@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { renderDocument } from '../../markdown/markdownIt';
 import { renderPluginCodeBlocks } from '../../plugins/host';
 import { findLineElementAtOrBefore, resolveTopSourceLine } from '../../markdown/scrollMapping';
+import type { SearchOptions } from '../search/documentSearch';
+import { applyReaderHighlights } from '../search/readerHighlight';
 import styles from './ReaderView.module.css';
 
 export interface ReaderViewProps {
@@ -16,6 +18,11 @@ export interface ReaderViewProps {
   onActiveAnchorChange(anchor: string | null): void;
   onLinkClick(href: string): void;
   onToggleTaskLine?(line: number): void;
+  search?: {
+    query: string;
+    options: SearchOptions;
+    activeIndex: number;
+  };
   pluginsVersion?: number;
   plugins?: {
     taskList?: boolean;
@@ -38,6 +45,7 @@ export function ReaderView({
   onActiveAnchorChange,
   onLinkClick,
   onToggleTaskLine,
+  search,
   plugins,
   pluginsVersion = 0,
 }: ReaderViewProps) {
@@ -108,6 +116,17 @@ export function ReaderView({
     if (!container) return;
     renderPluginCodeBlocks(container, t('reader.mermaidUnavailable'));
   }, [html, pluginsVersion, t]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    applyReaderHighlights(
+      container,
+      search?.query ?? '',
+      search?.options ?? {},
+      search?.activeIndex ?? -1,
+    );
+  }, [html, search]);
 
   const handleClick = (event: MouseEvent<HTMLElement>): void => {
     const target = event.target instanceof Element ? event.target : null;

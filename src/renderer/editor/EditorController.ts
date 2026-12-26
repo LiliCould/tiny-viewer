@@ -10,6 +10,8 @@ import { DEFAULT_EDITOR_MODE, type EditorMode } from '../../shared/constants/edi
 import type { ImageResolution } from '../markdown/images';
 import type { MarkdownPluginOptions } from '../markdown/markdownIt';
 import { sourceLineToCmLine } from '../markdown/scrollMapping';
+import type { SearchMatch } from '../features/search/documentSearch';
+import { searchHighlightExtension, setSearchHighlightsEffect } from './searchHighlight';
 import { sourceEditorBaseExtensions } from './editorTheme';
 import {
   livePreviewExtension,
@@ -137,6 +139,7 @@ export class EditorController {
       doc: text,
       extensions: [
         ...sourceEditorBaseExtensions,
+        searchHighlightExtension,
         this.modeCompartment.of(this.modeExtensions(docId, mode)),
         EditorView.updateListener.of((update) => {
           const activeId = this.activeId;
@@ -266,6 +269,43 @@ export class EditorController {
         this.states.set(docId, storedState.update({ effects: reconfigure }).state);
       }
     }
+  }
+
+  /** 更新当前文档的查找高亮范围与活动匹配项。 */
+  setSearchHighlights(matches: readonly SearchMatch[], activeIndex: number): void {
+    const payload = { matches: [...matches], activeIndex };
+    if (this.activeId === null) {
+      return;
+    }
+    const effect = setSearchHighlightsEffect.of(payload);
+    if (this.activeId !== null && this.view !== null) {
+      this.view.dispatch({ effects: effect });
+      this.states.set(this.activeId, this.view.state);
+      return;
+    }
+    const stored = this.states.get(this.activeId);
+    if (stored !== undefined) {
+      this.states.set(this.activeId, stored.update({ effects: effect }).state);
+    }
+  }
+
+  /** 将编辑/源码态的当前匹配范围设为选区并滚动到视口中间。 */
+  selectRange(docId: string, from: number, to: number): void {
+    this.requireState(docId);
+    if (this.activeId !== docId) {
+      this.activate(docId);
+    }
+    if (this.view === null) {
+      return;
+    }
+    const length = this.view.state.doc.length;
+    const anchor = Math.max(0, Math.min(from, length));
+    const head = Math.max(0, Math.min(to, length));
+    this.view.dispatch({
+      selection: { anchor, head },
+      effects: EditorView.scrollIntoView(anchor, { y: 'center' }),
+    });
+    this.states.set(docId, this.view.state);
   }
 
   /** 请求重建活动文档的即时渲染装饰（例如另存为改变文档路径后刷新图片 URL）。 */

@@ -427,4 +427,16 @@
     color: var(--tv-color-text-muted);
     font-size: var(--tv-font-size-xs);
   }
+
+  .tv-search-match {
+    padding: var(--tv-spacing-0);
+    border-radius: var(--tv-radius-sm);
+    background-color: var(--tv-color-warning-subtle);
+    color: inherit;
+  }
+
+  .tv-search-match-active {
+    background-color: var(--tv-color-accent);
+    color: var(--tv-color-accent-contrast);
+  }
 }
