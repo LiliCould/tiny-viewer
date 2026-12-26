@@ -1,0 +1,104 @@
+@layer components {
+  .menus {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--tv-spacing-1);
+    padding-left: var(--tv-spacing-2);
+    -webkit-app-region: no-drag;
+  }
+
+  .trigger {
+    height: var(--tv-size-control-small);
+    padding: var(--tv-spacing-0) var(--tv-spacing-2);
+    border-radius: var(--tv-radius-button);
+    color: var(--tv-color-text-secondary);
+    font-size: var(--tv-font-size-sm);
+  }
+
+  .trigger:hover,
+  .trigger.active {
+    background-color: var(--tv-color-hover);
+    color: var(--tv-color-text);
+  }
+
+  .popover {
+    position: absolute;
+    top: calc(var(--tv-size-titlebar-height) - var(--tv-spacing-1));
+    z-index: var(--tv-z-overlay);
+    display: flex;
+    flex-direction: column;
+    gap: var(--tv-spacing-1);
+    min-width: 15.5rem;
+    padding: var(--tv-spacing-2);
+    border: var(--tv-border-width) solid var(--tv-color-border);
+    border-radius: var(--tv-radius-md);
+    background-color: var(--tv-color-surface);
+    box-shadow: var(--tv-shadow-dialog);
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--tv-spacing-2);
+    width: var(--tv-size-full);
+    min-height: 1.875rem;
+    padding: var(--tv-spacing-0) var(--tv-spacing-2);
+    border-radius: var(--tv-radius-sm);
+    color: var(--tv-color-text);
+    font-size: var(--tv-font-size-sm);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .row:disabled {
+    color: var(--tv-color-text-muted);
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .row:hover:not(:disabled) {
+    background-color: var(--tv-color-hover);
+  }
+
+  .row.checked {
+    background-color: var(--tv-color-accent-subtle);
+  }
+
+  .label {
+    flex: var(--tv-flex-fill);
+  }
+
+  .row.checked .label {
+    color: var(--tv-color-accent);
+    font-weight: var(--tv-font-weight-semibold);
+  }
+
+  .shortcut {
+    color: var(--tv-color-text-muted);
+    font-size: var(--tv-font-size-2xs);
+  }
+
+  .radio-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--tv-size-icon-sm);
+    color: var(--tv-color-accent);
+    visibility: hidden;
+    text-align: center;
+  }
+
+  .row.checked .radio-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    visibility: visible;
+  }
+
+  .separator {
+    height: var(--tv-border-width);
+    margin: var(--tv-spacing-1) var(--tv-spacing-1);
+    background-color: var(--tv-color-border);
+  }
+}

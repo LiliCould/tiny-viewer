@@ -552,6 +552,19 @@ async function bootstrap(): Promise<void> {
   }
 
   const windowPort: IpcWindowPort = {
+    editCommand(windowId, command) {
+      const browserWindow = browserWindows.get(windowId);
+      if (!browserWindow || browserWindow.isDestroyed()) {
+        return false;
+      }
+      const contents = browserWindow.webContents;
+      const method = contents[command];
+      if (typeof method !== 'function') {
+        return false;
+      }
+      method.call(contents);
+      return true;
+    },
     closeWindow(windowId) {
       const browserWindow = browserWindows.get(windowId);
       if (!browserWindow) {
@@ -595,6 +608,10 @@ async function bootstrap(): Promise<void> {
         }
       },
     });
+    if (process.platform !== 'darwin') {
+      Menu.setApplicationMenu(null);
+      return;
+    }
     Menu.setApplicationMenu(Menu.buildFromTemplate(template));
   }
 

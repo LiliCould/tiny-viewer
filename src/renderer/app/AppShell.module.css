@@ -1,8 +1,16 @@
 @layer components {
+  .frame {
+    display: flex;
+    flex-direction: column;
+    height: var(--tv-size-full);
+    background-color: var(--tv-color-bg);
+  }
+
   .shell {
     position: relative;
     display: flex;
-    height: var(--tv-size-full);
+    flex: var(--tv-flex-fill);
+    min-height: var(--tv-spacing-0);
     background-color: var(--tv-color-bg);
   }
 

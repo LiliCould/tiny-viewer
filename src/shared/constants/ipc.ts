@@ -13,6 +13,7 @@ export const IPC = {
   windowGetContext: 'window:get-context',
   windowSyncDocuments: 'window:sync-documents',
   windowClose: 'window:close',
+  windowEditCommand: 'window:edit-command',
   configGet: 'config:get',
   configUpdate: 'config:update',
   workspaceListProjects: 'workspace:list-projects',

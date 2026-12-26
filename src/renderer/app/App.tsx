@@ -6,7 +6,14 @@ import { COMMANDS, type CommandId } from '../../shared/constants/commands';
 import { DEFAULT_EDITOR_MODE, type EditorMode } from '../../shared/constants/editor';
 import { decodeTinyViewerError } from '../../shared/errors';
 import { buildThemeCss } from '../../shared/theme';
-import type { OpenChoice, ProjectWithExists, Settings } from '../../shared/types';
+import type {
+  LanguageSetting,
+  OpenChoice,
+  ProjectWithExists,
+  Settings,
+  ThemeDefinition,
+  ThemeSetting,
+} from '../../shared/types';
 import { AboutDialog } from '../features/about/AboutDialog';
 import { ModeSwitch } from '../components/ModeSwitch';
 import { EditorController } from '../editor/EditorController';
@@ -37,6 +44,9 @@ import { useDocumentOutline } from '../features/outline/useDocumentOutline';
 import { RecoveryDialog } from '../features/recovery/RecoveryDialog';
 import { useRecoveryRestore } from '../features/recovery/useRecoveryRestore';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
+import { TitleBar } from '../features/menu/TitleBar';
+import { buildAppMenuModel, type MenuAction } from '../features/menu/menuModel';
+import { useMenuKeybindings } from '../features/menu/keybindings';
 import { DocumentHeader } from '../features/tabs/DocumentHeader';
 import { TabBar } from '../features/tabs/TabBar';
 import { WelcomePage } from '../features/welcome/WelcomePage';
@@ -82,6 +92,8 @@ function AppContent() {
       }),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [customThemes, setCustomThemes] = useState<ThemeDefinition[]>([]);
+  const commandDispatchRef = useRef<(commandId: CommandId) => void>(() => undefined);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [aboutVersion, setAboutVersion] = useState<string | null>(null);
@@ -90,8 +102,26 @@ function AppContent() {
   const { i18n, t } = useTranslation();
   const ready = useStore(store, (state) => state.ready);
   const settings = useStore(store, (state) => state.settings);
-  useAppTheme(settings?.theme);
+  useAppTheme(settings?.theme, customThemes);
   useDocumentWidth(settings?.docWidth);
+
+  useEffect(() => {
+    if (!ready) {
+      return undefined;
+    }
+    let cancelled = false;
+    void api.theme
+      .list()
+      .then((list) => {
+        if (!cancelled) {
+          setCustomThemes(list);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [api, ready, settings?.theme]);
   const projects = useStore(store, (state) => state.projects);
   const context = useStore(store, (state) => state.context);
   const error = useStore(store, (state) => state.error);
@@ -662,6 +692,20 @@ function AppContent() {
     commandHandlers.set(COMMANDS.appOpenRepository, () => {
       void api.app.openExternal({ url: PROJECT_URLS.repository }).catch(reportError);
     });
+    const runEditCommand = (
+      command: 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'selectAll',
+    ): void => {
+      void api.window.editCommand?.({ command }).catch(reportError);
+    };
+    commandHandlers.set(COMMANDS.editUndo, () => runEditCommand('undo'));
+    commandHandlers.set(COMMANDS.editRedo, () => runEditCommand('redo'));
+    commandHandlers.set(COMMANDS.editCut, () => runEditCommand('cut'));
+    commandHandlers.set(COMMANDS.editCopy, () => runEditCommand('copy'));
+    commandHandlers.set(COMMANDS.editPaste, () => runEditCommand('paste'));
+    commandHandlers.set(COMMANDS.editSelectAll, () => runEditCommand('selectAll'));
+    commandDispatchRef.current = (commandId) => {
+      commandHandlers.get(commandId)?.();
+    };
     return api.app.onMenuCommand(({ commandId }) => {
       commandHandlers.get(commandId)?.();
     });
@@ -698,6 +742,50 @@ function AppContent() {
         void confirmRemovalById(projectId, project?.name ?? projectId);
       }),
     [api, confirmRemovalById, store],
+  );
+
+  const executeCommand = useCallback((commandId: CommandId): void => {
+    commandDispatchRef.current(commandId);
+  }, []);
+
+  const runMenuCommand = useCallback((commandId: CommandId): void => {
+    commandDispatchRef.current(commandId);
+  }, []);
+  useMenuKeybindings(runMenuCommand, ready);
+
+  const handleMenuAction = useCallback(
+    (action: MenuAction): void => {
+      if (action.kind === 'separator') {
+        return;
+      }
+      if (action.kind === 'radio' && action.action !== undefined) {
+        if (action.action === 'set-theme') {
+          void handleSettingsUpdate({ theme: action.value as ThemeSetting });
+        } else {
+          void handleSettingsUpdate({ language: action.value as LanguageSetting });
+        }
+        return;
+      }
+      if (action.command !== undefined) {
+        executeCommand(action.command);
+      }
+    },
+    [executeCommand, handleSettingsUpdate],
+  );
+
+  const menuModel = useMemo(
+    () =>
+      settings === null
+        ? []
+        : buildAppMenuModel({
+            settings: {
+              theme: settings.theme,
+              language: settings.language,
+              pageMode: settings.pageMode,
+            },
+            customThemes,
+          }),
+    [settings, customThemes],
   );
 
   if (!ready) {
@@ -799,6 +887,14 @@ function AppContent() {
   return (
     <>
       <AppShell
+        chrome={
+          <TitleBar
+            t={t}
+            menuModel={menuModel}
+            windowTitle={activeDoc ? `${activeDoc.title} — ${t('app.name')}` : t('app.name')}
+            onAction={handleMenuAction}
+          />
+        }
         sidebar={sidebar}
         topBar={topBar}
         overlay={

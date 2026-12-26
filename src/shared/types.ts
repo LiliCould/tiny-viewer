@@ -84,6 +84,8 @@ import type {
   ThemeListResponse,
   ThemeRemoveRequest,
   ThemeRemoveResponse,
+  WindowEditCommandRequest,
+  WindowEditCommandResponse,
   VersionCheck,
   WindowCloseResponse,
   WindowOnCloseRequestEvent,
@@ -203,6 +205,7 @@ export interface TinyViewerApi {
     getContext(): Promise<WindowContext>;
     syncDocuments(request: WindowSyncDocumentsRequest): Promise<WindowSyncDocumentsResponse>;
     close(): Promise<WindowCloseResponse>;
+    editCommand?(request: WindowEditCommandRequest): Promise<WindowEditCommandResponse>;
     onContextChanged(listener: EventListener<WindowOnContextChangedEvent>): Unsubscribe;
     onCloseRequest(listener: EventListener<WindowOnCloseRequestEvent>): Unsubscribe;
     onFocusFile(listener: EventListener<WindowOnFocusFileEvent>): Unsubscribe;

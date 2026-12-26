@@ -196,6 +196,13 @@ export type WindowSyncDocumentsRequest = z.infer<typeof windowSyncDocumentsReque
 export const windowSyncDocumentsResponseSchema = z.object({ synced: z.boolean() });
 export type WindowSyncDocumentsResponse = z.infer<typeof windowSyncDocumentsResponseSchema>;
 
+export const editCommandSchema = z.enum(['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll']);
+export type EditCommand = z.infer<typeof editCommandSchema>;
+export const windowEditCommandRequestSchema = z.object({ command: editCommandSchema });
+export type WindowEditCommandRequest = z.infer<typeof windowEditCommandRequestSchema>;
+export const windowEditCommandResponseSchema = z.object({ applied: z.boolean() });
+export type WindowEditCommandResponse = z.infer<typeof windowEditCommandResponseSchema>;
+
 export const windowCloseRequestSchema = emptyRequestSchema;
 export type WindowCloseRequest = z.infer<typeof windowCloseRequestSchema>;
 export const windowCloseResponseSchema = z.object({
@@ -504,6 +511,10 @@ export const IPC_SCHEMAS = {
     response: windowSyncDocumentsResponseSchema,
   },
   windowClose: { request: windowCloseRequestSchema, response: windowCloseResponseSchema },
+  windowEditCommand: {
+    request: windowEditCommandRequestSchema,
+    response: windowEditCommandResponseSchema,
+  },
   configGet: { request: configGetRequestSchema, response: configGetResponseSchema },
   configUpdate: { request: configUpdateRequestSchema, response: configUpdateResponseSchema },
   workspaceListProjects: {

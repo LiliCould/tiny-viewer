@@ -6,6 +6,8 @@ import styles from './AppShell.module.css';
 
 export interface AppShellProps {
   children: ReactNode;
+  /** 窗口顶部自绘标题栏与菜单。 */
+  chrome?: ReactNode;
   sidebar?: ReactNode;
   /** 多标签窗口的顶部标签栏等固定区域，渲染在主内容区域上方。 */
   topBar?: ReactNode;
@@ -20,6 +22,7 @@ export interface AppShellProps {
 /** 应用外壳：固定可选的左侧栏、主区域与底部状态栏；正文始终是视觉主角。 */
 export function AppShell({
   children,
+  chrome,
   sidebar,
   topBar,
   overlay,
@@ -77,46 +80,49 @@ export function AppShell({
   }
 
   return (
-    <div
-      className={styles.shell}
-      onDragEnter={(event) => {
-        if (!hasFileDrag(event)) {
-          return;
-        }
-        event.preventDefault();
-        dragDepthRef.current += 1;
-        setIsDraggingFiles(true);
-      }}
-      onDragOver={(event) => {
-        if (hasFileDrag(event)) {
+    <div className={styles.frame}>
+      {chrome}
+      <div
+        className={styles.shell}
+        onDragEnter={(event) => {
+          if (!hasFileDrag(event)) {
+            return;
+          }
           event.preventDefault();
-        }
-      }}
-      onDragLeave={(event) => {
-        if (!hasFileDrag(event)) {
-          return;
-        }
-        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-        if (dragDepthRef.current === 0) {
-          setIsDraggingFiles(false);
-        }
-      }}
-      onDrop={(event) => {
-        void handleDrop(event);
-      }}
-    >
-      {sidebar ? <div className={styles.sidebar}>{sidebar}</div> : null}
-      <div className={styles.content}>
-        {topBar ? <div className={styles['top-bar']}>{topBar}</div> : null}
-        <main className={styles.main}>{children}</main>
-        {overlay ? <aside className={styles.overlay}>{overlay}</aside> : null}
-        {statusBar ? <div className={styles['status-bar']}>{statusBar}</div> : null}
-      </div>
-      {isDraggingFiles ? (
-        <div className={styles['drop-overlay']} role="status">
-          <span className={styles['drop-overlay-label']}>{t('drop.overlayHint')}</span>
+          dragDepthRef.current += 1;
+          setIsDraggingFiles(true);
+        }}
+        onDragOver={(event) => {
+          if (hasFileDrag(event)) {
+            event.preventDefault();
+          }
+        }}
+        onDragLeave={(event) => {
+          if (!hasFileDrag(event)) {
+            return;
+          }
+          dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+          if (dragDepthRef.current === 0) {
+            setIsDraggingFiles(false);
+          }
+        }}
+        onDrop={(event) => {
+          void handleDrop(event);
+        }}
+      >
+        {sidebar ? <div className={styles.sidebar}>{sidebar}</div> : null}
+        <div className={styles.content}>
+          {topBar ? <div className={styles['top-bar']}>{topBar}</div> : null}
+          <main className={styles.main}>{children}</main>
+          {overlay ? <aside className={styles.overlay}>{overlay}</aside> : null}
+          {statusBar ? <div className={styles['status-bar']}>{statusBar}</div> : null}
         </div>
-      ) : null}
+        {isDraggingFiles ? (
+          <div className={styles['drop-overlay']} role="status">
+            <span className={styles['drop-overlay-label']}>{t('drop.overlayHint')}</span>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -32,6 +32,7 @@ import {
   themeListRequestSchema,
   themeRemoveRequestSchema,
   windowCloseRequestSchema,
+  windowEditCommandRequestSchema,
   windowGetContextRequestSchema,
   windowSyncDocumentsRequestSchema,
   workspaceAddProjectRequestSchema,
@@ -85,6 +86,7 @@ export interface IpcDialogPort {
 /** 窗口关闭拦截端口（由主进程管理真实 BrowserWindow 关闭）。 */
 export interface IpcWindowPort {
   closeWindow(windowId: string): WindowCloseResponse;
+  editCommand?(windowId: string, command: EditCommand): boolean;
   confirmCloseWindow(windowId: string, confirmed: boolean): AppConfirmCloseWindowResponse;
 }
 
@@ -495,6 +497,10 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
     await broadcastWorkspaceChanged();
     return project;
   });
+
+  handle(IPC.windowEditCommand, windowEditCommandRequestSchema, async (request, sender) => ({
+    applied: deps.windowPort.editCommand?.(sender.windowId, request.command) ?? false,
+  }));
 
   handle(
     IPC.workspaceRemoveProject,

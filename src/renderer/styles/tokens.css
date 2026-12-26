@@ -46,6 +46,8 @@
     --tv-size-control-icon: 2rem;
     --tv-size-remove-min-height: 2rem;
     --tv-size-tabbar-height: 2.5rem;
+    --tv-size-titlebar-height: 2.5rem;
+    --tv-size-titlebar-controls-width: 8.625rem;
     --tv-size-statusbar-height: 1.625rem;
     --tv-size-doc-max-width: 48.75rem;
     --tv-size-doc-wide-max-width: 65rem;

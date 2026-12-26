@@ -64,6 +64,7 @@ describe('shared constants', () => {
         'windowGetContext',
         'windowSyncDocuments',
         'windowClose',
+        'windowEditCommand',
         'configGet',
         'configUpdate',
         'workspaceListProjects',

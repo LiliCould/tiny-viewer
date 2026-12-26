@@ -52,6 +52,8 @@ import type {
   ThemeListResponse,
   ThemeRemoveRequest,
   ThemeRemoveResponse,
+  WindowEditCommandRequest,
+  WindowEditCommandResponse,
   WindowCloseResponse,
   WindowOnCloseRequestEvent,
   WindowOnContextChangedEvent,
@@ -191,6 +193,8 @@ const api: TinyViewerApi = {
     syncDocuments: (request: WindowSyncDocumentsRequest) =>
       invoke<WindowSyncDocumentsResponse>(IPC.windowSyncDocuments, request),
     close: () => invoke<WindowCloseResponse>(IPC.windowClose),
+    editCommand: (request: WindowEditCommandRequest) =>
+      invoke<WindowEditCommandResponse>(IPC.windowEditCommand, request),
     onContextChanged: (listener) =>
       subscribe<WindowOnContextChangedEvent>(IPC_EVENTS.windowOnContextChanged, listener),
     onCloseRequest: (listener) =>
