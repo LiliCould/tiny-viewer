@@ -37,6 +37,7 @@ test('launches a visible window with isolated userData, preload bridge and local
     'dialog',
     'file',
     'getDroppedPath',
+    'plugin',
     'recovery',
     'theme',
     'window',
