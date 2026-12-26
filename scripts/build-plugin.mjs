@@ -20,7 +20,8 @@ if (pluginId === 'mermaid') {
   cpSync(path.join(distDir, 'chunks'), path.join(stage, 'chunks'), { recursive: true });
 }
 const files = {};
-const FIXED_ZIP_MTIME = new Date('1980-01-01T00:00:00Z');
+// ZIP DOS 时间使用本地时区字段，必须用本地时间构造，保证跨时区 CI 产物哈希一致。
+const FIXED_ZIP_MTIME = new Date(1980, 0, 1, 0, 0, 0);
 const { readdirSync, statSync } = await import('node:fs');
 function walk(dir, prefix = '') {
   for (const name of readdirSync(dir).sort()) {
