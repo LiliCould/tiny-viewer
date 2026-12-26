@@ -242,7 +242,7 @@
   .settings-layout {
     display: flex;
     min-height: var(--tv-spacing-0);
-    flex: var(--tv-flex-fill);
+    flex: 1 1 auto;
   }
 
   .settings-nav {

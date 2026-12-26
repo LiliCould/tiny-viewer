@@ -17,11 +17,7 @@ import { APP_NAME, MARKDOWN_EXTENSION } from '../shared/constants/app';
 import { IPC_EVENTS, type IpcEventChannel } from '../shared/constants/ipc';
 import { ASSET_PROTOCOL } from '../shared/constants/markdown';
 import { STORAGE_FILE_NAMES } from '../shared/constants/storage';
-import {
-  WINDOW_DEFAULT_SIZE,
-  WINDOW_STATE_SAVE_DEBOUNCE_MS,
-  WINDOW_TITLEBAR_HEIGHT,
-} from '../shared/constants/window';
+import { WINDOW_DEFAULT_SIZE, WINDOW_STATE_SAVE_DEBOUNCE_MS } from '../shared/constants/window';
 import { AppError, ERROR_MESSAGE_KEYS } from '../shared/errors';
 import type {
   AppInfo,
@@ -60,7 +56,7 @@ import {
 } from './open/service';
 import { normalizePath } from './platform/path';
 import { loadAsset } from './protocol/asset';
-import { applyNativeTheme, resolveTitleBarOverlayColors } from './theme/native';
+import { applyNativeTheme } from './theme/native';
 import { clampWindowBounds, createWindowStateStore } from './window/state';
 import { createSessionStore } from './session/store';
 import { createSessionRecorder } from './session/recorder';
@@ -242,33 +238,6 @@ async function bootstrap(): Promise<void> {
   // 记录工厂同步创建的真实 BrowserWindow，以便绑定 sender、关闭拦截与事件发送。
   const createdQueue: BrowserWindow[] = [];
   const browserWindows = new Map<string, BrowserWindow>();
-  const resolveThemeRuntime = (
-    settings: Settings,
-  ): { appearance?: 'light' | 'dark'; tokens?: Record<string, string> } => {
-    if (!settings.theme.startsWith('custom:')) {
-      return {};
-    }
-    const theme = services.themes.list().find((candidate) => candidate.id === settings.theme);
-    return {
-      ...(theme === undefined ? {} : { appearance: theme.appearance, tokens: theme.tokens }),
-    };
-  };
-  const applyTitleBarOverlay = (settings: Settings): void => {
-    if (process.platform !== 'win32') {
-      return;
-    }
-    const { appearance, tokens } = resolveThemeRuntime(settings);
-    const colors = resolveTitleBarOverlayColors(settings.theme, {
-      systemPrefersDark: nativeTheme.shouldUseDarkColors,
-      ...(appearance === undefined ? {} : { appearance }),
-      ...(tokens === undefined ? {} : { tokens }),
-    });
-    for (const browserWindow of browserWindows.values()) {
-      if (!browserWindow.isDestroyed()) {
-        browserWindow.setTitleBarOverlay({ ...colors, height: WINDOW_TITLEBAR_HEIGHT });
-      }
-    }
-  };
   const windowsAllowClose = new Set<string>();
   const closingPrompts = new Set<string>();
   const loadedWindows = new Set<string>();
@@ -389,7 +358,6 @@ async function bootstrap(): Promise<void> {
     const browserWindow = createdQueue.pop();
     if (browserWindow) {
       browserWindows.set(created.windowId, browserWindow);
-      applyTitleBarOverlay(services.config.get());
       bindIpcSender(created.windowId, browserWindow.webContents.id);
       attachCloseHandler(created.windowId, browserWindow);
 
@@ -592,6 +560,20 @@ async function bootstrap(): Promise<void> {
           return false;
       }
     },
+    minimizeWindow(windowId) {
+      const browserWindow = browserWindows.get(windowId);
+      if (!browserWindow || browserWindow.isDestroyed()) return false;
+      browserWindow.minimize();
+      return true;
+    },
+    toggleMaximizeWindow(windowId) {
+      const browserWindow = browserWindows.get(windowId);
+      if (!browserWindow || browserWindow.isDestroyed())
+        return { applied: false, maximized: false };
+      if (browserWindow.isMaximized()) browserWindow.unmaximize();
+      else browserWindow.maximize();
+      return { applied: true, maximized: browserWindow.isMaximized() };
+    },
     closeWindow(windowId) {
       const browserWindow = browserWindows.get(windowId);
       if (!browserWindow) {
@@ -664,9 +646,10 @@ async function bootstrap(): Promise<void> {
       await shell.openExternal(url);
     },
     onConfigChanged: (settings) => {
-      const { appearance } = resolveThemeRuntime(settings);
-      applyNativeTheme(nativeTheme, settings.theme, appearance);
-      applyTitleBarOverlay(settings);
+      const custom = settings.theme.startsWith('custom:')
+        ? services.themes.list().find((theme) => theme.id === settings.theme)
+        : undefined;
+      applyNativeTheme(nativeTheme, settings.theme, custom?.appearance);
       rebuildMenu();
     },
   });

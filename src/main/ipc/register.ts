@@ -32,6 +32,8 @@ import {
   themeListRequestSchema,
   themeRemoveRequestSchema,
   windowCloseRequestSchema,
+  windowMinimizeRequestSchema,
+  windowToggleMaximizeRequestSchema,
   windowEditCommandRequestSchema,
   windowGetContextRequestSchema,
   windowSyncDocumentsRequestSchema,
@@ -87,6 +89,8 @@ export interface IpcDialogPort {
 /** 窗口关闭拦截端口（由主进程管理真实 BrowserWindow 关闭）。 */
 export interface IpcWindowPort {
   closeWindow(windowId: string): WindowCloseResponse;
+  minimizeWindow?(windowId: string): boolean;
+  toggleMaximizeWindow?(windowId: string): { applied: boolean; maximized: boolean };
   editCommand?(windowId: string, command: EditCommand): boolean;
   confirmCloseWindow(windowId: string, confirmed: boolean): AppConfirmCloseWindowResponse;
 }
@@ -502,6 +506,20 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
   handle(IPC.windowEditCommand, windowEditCommandRequestSchema, async (request, sender) => ({
     applied: deps.windowPort.editCommand?.(sender.windowId, request.command) ?? false,
   }));
+
+  handle(IPC.windowMinimize, windowMinimizeRequestSchema, async (_request, sender) => ({
+    applied: deps.windowPort.minimizeWindow?.(sender.windowId) ?? false,
+  }));
+
+  handle(
+    IPC.windowToggleMaximize,
+    windowToggleMaximizeRequestSchema,
+    async (_request, sender) =>
+      deps.windowPort.toggleMaximizeWindow?.(sender.windowId) ?? {
+        applied: false,
+        maximized: false,
+      },
+  );
 
   handle(
     IPC.workspaceRemoveProject,

@@ -100,7 +100,10 @@
     "reloaded": "Reloaded “{{title}}” from disk."
   },
   "window": {
-    "untitledName": "Untitled"
+    "untitledName": "Untitled",
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore"
   },
   "recovery": {
     "dialogTitle": "Restore Drafts",

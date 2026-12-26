@@ -203,6 +203,18 @@ export type WindowEditCommandRequest = z.infer<typeof windowEditCommandRequestSc
 export const windowEditCommandResponseSchema = z.object({ applied: z.boolean() });
 export type WindowEditCommandResponse = z.infer<typeof windowEditCommandResponseSchema>;
 
+export const windowMinimizeRequestSchema = emptyRequestSchema;
+export type WindowMinimizeRequest = z.infer<typeof windowMinimizeRequestSchema>;
+export const windowMinimizeResponseSchema = z.object({ applied: z.boolean() });
+export type WindowMinimizeResponse = z.infer<typeof windowMinimizeResponseSchema>;
+export const windowToggleMaximizeRequestSchema = emptyRequestSchema;
+export type WindowToggleMaximizeRequest = z.infer<typeof windowToggleMaximizeRequestSchema>;
+export const windowToggleMaximizeResponseSchema = z.object({
+  applied: z.boolean(),
+  maximized: z.boolean(),
+});
+export type WindowToggleMaximizeResponse = z.infer<typeof windowToggleMaximizeResponseSchema>;
+
 export const windowCloseRequestSchema = emptyRequestSchema;
 export type WindowCloseRequest = z.infer<typeof windowCloseRequestSchema>;
 export const windowCloseResponseSchema = z.object({
@@ -511,6 +523,14 @@ export const IPC_SCHEMAS = {
     response: windowSyncDocumentsResponseSchema,
   },
   windowClose: { request: windowCloseRequestSchema, response: windowCloseResponseSchema },
+  windowMinimize: {
+    request: windowMinimizeRequestSchema,
+    response: windowMinimizeResponseSchema,
+  },
+  windowToggleMaximize: {
+    request: windowToggleMaximizeRequestSchema,
+    response: windowToggleMaximizeResponseSchema,
+  },
   windowEditCommand: {
     request: windowEditCommandRequestSchema,
     response: windowEditCommandResponseSchema,

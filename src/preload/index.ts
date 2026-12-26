@@ -54,6 +54,8 @@ import type {
   ThemeRemoveResponse,
   WindowEditCommandRequest,
   WindowEditCommandResponse,
+  WindowMinimizeResponse,
+  WindowToggleMaximizeResponse,
   WindowCloseResponse,
   WindowOnCloseRequestEvent,
   WindowOnContextChangedEvent,
@@ -195,6 +197,8 @@ const api: TinyViewerApi = {
     close: () => invoke<WindowCloseResponse>(IPC.windowClose),
     editCommand: (request: WindowEditCommandRequest) =>
       invoke<WindowEditCommandResponse>(IPC.windowEditCommand, request),
+    minimize: () => invoke<WindowMinimizeResponse>(IPC.windowMinimize),
+    toggleMaximize: () => invoke<WindowToggleMaximizeResponse>(IPC.windowToggleMaximize),
     onContextChanged: (listener) =>
       subscribe<WindowOnContextChangedEvent>(IPC_EVENTS.windowOnContextChanged, listener),
     onCloseRequest: (listener) =>

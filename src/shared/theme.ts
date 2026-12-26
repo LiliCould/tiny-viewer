@@ -78,6 +78,7 @@ export const THEME_TOKEN_NAMES = [
   '--tv-size-tabbar-height',
   '--tv-size-titlebar-height',
   '--tv-size-titlebar-controls-width',
+  '--tv-size-titlebar-control-width',
   '--tv-size-settings-nav-width',
   '--tv-size-switch-width',
   '--tv-size-switch-height',

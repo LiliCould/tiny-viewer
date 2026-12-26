@@ -100,7 +100,10 @@
     "reloaded": "已从磁盘重新加载“{{title}}”。"
   },
   "window": {
-    "untitledName": "未命名文档"
+    "untitledName": "未命名文档",
+    "minimize": "最小化",
+    "maximize": "最大化",
+    "restore": "还原"
   },
   "recovery": {
     "dialogTitle": "恢复草稿",

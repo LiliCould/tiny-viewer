@@ -13,6 +13,8 @@ export const IPC = {
   windowGetContext: 'window:get-context',
   windowSyncDocuments: 'window:sync-documents',
   windowClose: 'window:close',
+  windowMinimize: 'window:minimize',
+  windowToggleMaximize: 'window:toggle-maximize',
   windowEditCommand: 'window:edit-command',
   configGet: 'config:get',
   configUpdate: 'config:update',

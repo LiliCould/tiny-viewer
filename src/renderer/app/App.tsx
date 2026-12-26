@@ -925,6 +925,15 @@ function AppContent() {
             menuModel={menuModel}
             windowTitle={activeDoc ? `${activeDoc.title} — ${t('app.name')}` : t('app.name')}
             onAction={handleMenuAction}
+            onMinimize={() => {
+              void api.window.minimize?.().catch(reportError);
+            }}
+            onToggleMaximize={() => {
+              void api.window.toggleMaximize?.().catch(reportError);
+            }}
+            onClose={() => {
+              executeCommand(COMMANDS.windowClose);
+            }}
           />
         }
         sidebar={sidebar}

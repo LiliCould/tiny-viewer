@@ -41,31 +41,10 @@ describe('buildBrowserWindowOptions', () => {
     expect(options.frame).not.toBe(false);
     if (process.platform === 'win32') {
       expect(options.titleBarStyle).toBe('hidden');
-      expect(options.titleBarOverlay).toMatchObject({
-        color: '#fbfaf7',
-        symbolColor: '#55645c',
-        height: 40,
-      });
+      expect(options.titleBarOverlay).toBeUndefined();
       expect(options.autoHideMenuBar).toBe(true);
     }
     expect(options.icon).toBeUndefined();
-  });
-
-  it('accepts titlebar overlay colors from the active theme', () => {
-    const options = buildBrowserWindowOptions(
-      'file:///C:/app/out/renderer/index.html',
-      'C:\app\out\preload\index.cjs',
-      undefined,
-      undefined,
-      { color: '#171c19', symbolColor: '#b3c0b9' },
-    );
-    if (process.platform === 'win32') {
-      expect(options.titleBarOverlay).toMatchObject({
-        color: '#171c19',
-        symbolColor: '#b3c0b9',
-        height: 40,
-      });
-    }
   });
 
   it('uses the resolved app icon when one is available', () => {

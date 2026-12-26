@@ -17,18 +17,13 @@ export interface WindowInitOptions {
  * webSecurity. Windows keep the native title bar/frame and the localized menu
  * (no `frame: false`, `titleBarStyle`, or `autoHideMenuBar`).
  */
-export const DEFAULT_TITLEBAR_OVERLAY_COLORS = {
-  color: '#fbfaf7',
-  symbolColor: '#55645c',
-} as const;
-
 export function buildBrowserWindowOptions(
   entryUrl: string,
   preloadPath: string,
   iconPath?: string,
   windowInit?: WindowInitOptions,
-  titleBarTheme: { color: string; symbolColor: string } = DEFAULT_TITLEBAR_OVERLAY_COLORS,
 ): BrowserWindowConstructorOptions {
+  void WINDOW_TITLEBAR_HEIGHT;
   void entryUrl;
   const bounds = windowInit?.bounds;
   const minSize = windowInit?.minSize;
@@ -39,11 +34,6 @@ export function buildBrowserWindowOptions(
     ...(process.platform === 'win32'
       ? {
           titleBarStyle: 'hidden' as const,
-          titleBarOverlay: {
-            color: titleBarTheme.color,
-            symbolColor: titleBarTheme.symbolColor,
-            height: WINDOW_TITLEBAR_HEIGHT,
-          },
           autoHideMenuBar: true,
         }
       : {}),
