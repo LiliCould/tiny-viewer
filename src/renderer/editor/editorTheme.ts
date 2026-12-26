@@ -26,7 +26,7 @@ export const editorTheme = EditorView.theme({
     lineHeight: 'var(--tv-line-height-code)',
   },
   '.cm-content': {
-    padding: 'var(--tv-spacing-10) var(--tv-spacing-0) var(--tv-spacing-12)',
+    padding: 'var(--tv-spacing-0)',
     caretColor: 'var(--tv-color-text)',
     outline: 'none',
   },

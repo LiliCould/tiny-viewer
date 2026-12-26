@@ -142,13 +142,16 @@
     line-height: var(--tv-line-height-body);
   }
 
+  .tv-editor-root,
   .tv-document.tv-editor-live {
-    max-width: none;
-    margin: var(--tv-spacing-0);
-    padding: var(--tv-spacing-6) var(--tv-spacing-6) var(--tv-spacing-10);
+    width: var(--tv-size-full);
+    max-width: var(--tv-doc-max-width);
+    margin-inline: var(--tv-spacing-0);
+    padding: var(--tv-size-doc-padding-top) var(--tv-size-doc-padding-inline)
+      var(--tv-size-doc-padding-bottom);
   }
 
-  .tv-document .cm-editor .cm-content {
+  .tv-editor-root .cm-editor .cm-content {
     padding: var(--tv-spacing-0);
     outline: none;
   }
