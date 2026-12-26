@@ -30,6 +30,21 @@ All signing requests are approved manually through SignPath.io before a release 
 - Release artifacts are built from the public source, submitted to SignPath.io for signing,
   and published to GitHub Releases only from the resulting signed artifacts.
 
+## Plugin catalog signature
+
+Official plugin distribution uses a separate integrity mechanism in addition to Windows
+Authenticode code signing:
+
+- `plugins/index.json` is signed with an Ed25519 private key; only the corresponding public
+  key is embedded in the application (`src/shared/constants/pluginPublicKey.ts`).
+- The signing private key is kept in the GitHub Actions repository secret
+  `PLUGIN_CATALOG_SIGNING_KEY` and is never committed to the repository. Local development can
+  use an ignored key file under `.superpowers/private/`.
+- Release packages (`.tvplugin`) are built from source and published as GitHub Release assets
+  by `.github/workflows/plugin-release.yml` for `plugin-*-v*` tags; the catalog records their
+  SHA-256 digest and size, and the app verifies the catalog signature plus the package digest
+  before installing or loading a plugin.
+
 ## Privacy
 
 See [PRIVACY.md](./PRIVACY.md).

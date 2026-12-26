@@ -127,6 +127,7 @@ function addMathPlugin(md: MarkdownItInstance): void {
 function addTaskListPlugin(md: MarkdownItInstance): void {
   md.core.ruler.after('inline', 'tv_task_list', (state) => {
     const tokens = state.tokens;
+    const lineOffset = Number((state.env as { lineOffset?: number } | undefined)?.lineOffset ?? 0);
     for (let index = 0; index < tokens.length; index += 1) {
       const inline = tokens[index];
       if (!inline || inline.type !== 'inline') continue;
@@ -136,7 +137,7 @@ function addTaskListPlugin(md: MarkdownItInstance): void {
       const match = /^\[([ xX])\]\s+/u.exec(inline.content);
       if (!match) continue;
       const checked = match[1]?.toLowerCase() === 'x';
-      const line = item.map?.[0] ?? 0;
+      const line = (item.map?.[0] ?? 0) + lineOffset;
       item.attrJoin('class', 'tv-task-item');
       item.attrSet('data-task-line', String(line));
       inline.content = inline.content.replace(/^\[([ xX])\]\s+/u, '');
@@ -261,11 +262,6 @@ export function renderDocument(
   for (const token of tokens) {
     if (token.map !== null && SOURCE_LINE_TOKEN_TYPES.has(token.type)) {
       token.attrSet(SOURCE_LINE_ATTRIBUTE, String(frontMatter.lineCount + token.map[0]));
-    }
-    if (token.map !== null && token.type === 'list_item_open') {
-      const taskLine = token.attrGet('data-task-line');
-      if (taskLine !== null)
-        token.attrSet('data-task-line', String(frontMatter.lineCount + Number(taskLine)));
     }
     if (token.type === 'heading_open') {
       const item = outline[headingIndex];

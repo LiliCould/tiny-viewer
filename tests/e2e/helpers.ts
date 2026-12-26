@@ -58,6 +58,28 @@ interface LocaleCommon {
     appSettings: string;
     appAbout: string;
     appOpenRepository: string;
+    fileExportHtml: string;
+    fileExportPdf: string;
+    editFind: string;
+    editReplace: string;
+    workspaceSearch: string;
+  };
+  search: {
+    barLabel: string;
+    findLabel: string;
+    replaceLabel: string;
+    replaceAll: string;
+    paletteLabel: string;
+    regex: string;
+    invalidRegex: string;
+    noResults: string;
+  };
+  export: {
+    dialogTitle: string;
+    formatPdf: string;
+    exportHtml: string;
+    exportPdf: string;
+    previewAria: string;
   };
   open: {
     folderRequiresMultiTab: string;
@@ -162,6 +184,7 @@ interface LocaleCommon {
   reader: {
     label: string;
     imageUnavailable: string;
+    mermaidUnavailable: string;
   };
   outline: {
     title: string;
@@ -213,6 +236,17 @@ interface LocaleCommon {
     docWidthComfortable: string;
     docWidthWide: string;
     docWidthFull: string;
+    settingsNavPlugins: string;
+    settingsPluginsNameMermaid: string;
+    settingsPluginsInstall: string;
+    settingsPluginsInstallTitle: string;
+    settingsPluginsInstallFromDirect: string;
+    settingsPluginsStartDownload: string;
+    settingsPluginsUninstall: string;
+    settingsPluginsEnable: string;
+    settingsPluginsVersion: string;
+    settingsPluginsNameInlineHtml: string;
+    settingsPluginsInlineHtmlRiskTitle: string;
   };
 }
 

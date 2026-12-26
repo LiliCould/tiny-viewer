@@ -101,7 +101,7 @@ protocol.registerSchemesAsPrivileged([
   },
   {
     scheme: PLUGIN_ASSET_PROTOCOL,
-    privileges: { standard: true, secure: true },
+    privileges: { standard: true, secure: true, corsEnabled: true, supportFetchAPI: true },
   },
 ]);
 

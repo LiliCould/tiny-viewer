@@ -44,7 +44,11 @@ export async function handlePluginRequest(
     const data = await readFile(target);
     return new Response(new Uint8Array(data), {
       status: 200,
-      headers: { 'content-type': mime, 'cache-control': 'no-cache' },
+      headers: {
+        'content-type': mime,
+        'cache-control': 'no-cache',
+        'access-control-allow-origin': '*',
+      },
     });
   } catch {
     return notFound();

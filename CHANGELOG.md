@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Iteration 2 shell and settings: custom-drawn Windows title bar with native frame/rounded
+  corners and in-app window controls, top menu (File / Edit / View / Theme / Language / Help),
+  language and theme submenus, settings menu entry at the bottom of File, and a unified settings
+  dialog with Appearance, Language, Page mode & session, Plugins and Download sources pages.
+- Custom CSS themes: import and manage exported `:root { --tv-* }` theme files, reject unsafe
+  selectors/scripts/imports/urls, persist in `userData/themes/`, apply and remove immediately.
+- Session restore (enabled by default, toggleable in Settings): restores previous windows,
+  workspaces, tabs, active tab and page mode for saved files, skipping missing paths.
+- Extended Markdown: task lists clickable in reading and live preview with source write-back,
+  Front Matter document info property bar, footnotes, KaTeX inline/block math, safe inline HTML
+  subset (disabled by default with in-app risk confirmation), and live-preview task checkboxes
+  and math widgets.
+- Official plugin platform: built-in plugin switches, signed (`Ed25519`) catalog verification,
+  multi-proxy download fallback, SHA-256/size verification, safe zip extraction, install
+  confirmation/progress dialog, enable/disable/uninstall, restricted `tv-plugin:` protocol and
+  Mermaid official plugin package/build/sign/release workflow; plugin download sources settings.
+- Find and replace for the current document across reading, live-preview and source modes with
+  case-sensitive, whole-word and regex options, match navigation, replace current/all, invalid
+  regex feedback and CM6/DOM highlighting.
+- Workspace-wide search (`workspace:search`) for Markdown file names and contents with grouped
+  results, previews, match options, limits, cancellation and a search palette opened by
+  `Ctrl+Shift+F` or double `Shift`; clicking a result opens the file and locates the match.
+- Export preview and save for HTML and A4 PDF in a unified dialog with independent theme
+  selection (built-in + custom), self-contained HTML with embedded local images and strict CSP,
+  hidden-window `printToPDF` generation, and localized failure handling.
+- New E2E suites for document width, Markdown/plugin flows, and search/export flows; plugin
+  protocol/host, workspace search, export HTML/PDF, and settings UI tests.
+
+### Fixed
+
+- Comfortable and wide document widths now cap relative to the main content area
+  (`min(780px, 70%)` / `min(1040px, 88%)` / `100%`) so all three tiers remain distinct in the
+  default compact window while preserving 780/1040/full on wide screens.
+- CodeMirror line-number gutter now follows dark/custom theme tokens with a hairline separator
+  and no white background; editor top padding and document width now apply in edit/source modes.
+- Inline HTML risk confirmation now uses an in-app dialog consistent with the design system.
+- Task checkbox source line offsets now include Front Matter line counts in reading mode.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added

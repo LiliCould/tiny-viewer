@@ -398,6 +398,7 @@
   .plugin-switch input {
     position: absolute;
     inset: var(--tv-spacing-0);
+    z-index: 1;
     width: var(--tv-size-full);
     height: var(--tv-size-full);
     margin: var(--tv-spacing-0);
@@ -411,6 +412,7 @@
     height: var(--tv-size-full);
     border-radius: var(--tv-radius-pill);
     background-color: var(--tv-color-border-strong);
+    pointer-events: none;
     transition: background-color var(--tv-duration-fast) var(--tv-ease-standard);
   }
 
