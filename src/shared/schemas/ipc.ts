@@ -20,6 +20,7 @@ import {
   RecoveryListItemSchema,
   RecoveryStateSchema,
 } from './recovery';
+import { ThemeDefinitionSchema } from './theme';
 
 const nonBlankString = z
   .string()
@@ -358,6 +359,26 @@ export const themeExportCssResponseSchema = z.discriminatedUnion('canceled', [
 ]);
 export type ThemeExportCssResponse = z.infer<typeof themeExportCssResponseSchema>;
 
+export const themeListRequestSchema = emptyRequestSchema;
+export type ThemeListRequest = z.infer<typeof themeListRequestSchema>;
+export const themeListResponseSchema = z.array(ThemeDefinitionSchema);
+export type ThemeListResponse = z.infer<typeof themeListResponseSchema>;
+
+export const themeImportRequestSchema = emptyRequestSchema;
+export type ThemeImportRequest = z.infer<typeof themeImportRequestSchema>;
+export const themeImportResponseSchema = z.discriminatedUnion('canceled', [
+  z.object({ canceled: z.literal(true) }),
+  z.object({ canceled: z.literal(false), theme: ThemeDefinitionSchema }),
+]);
+export type ThemeImportResponse = z.infer<typeof themeImportResponseSchema>;
+
+export const themeRemoveRequestSchema = z.object({
+  id: z.string().regex(/^custom:[a-z0-9][a-z0-9-]*$/),
+});
+export type ThemeRemoveRequest = z.infer<typeof themeRemoveRequestSchema>;
+export const themeRemoveResponseSchema = z.object({ removed: z.boolean() });
+export type ThemeRemoveResponse = z.infer<typeof themeRemoveResponseSchema>;
+
 /* -------------------------------------------------------------------------- */
 /* recovery                                                                   */
 /* -------------------------------------------------------------------------- */
@@ -536,6 +557,9 @@ export const IPC_SCHEMAS = {
     request: themeExportCssRequestSchema,
     response: themeExportCssResponseSchema,
   },
+  themeList: { request: themeListRequestSchema, response: themeListResponseSchema },
+  themeImport: { request: themeImportRequestSchema, response: themeImportResponseSchema },
+  themeRemove: { request: themeRemoveRequestSchema, response: themeRemoveResponseSchema },
   recoveryList: { request: recoveryListRequestSchema, response: recoveryListResponseSchema },
   recoveryLoad: { request: recoveryLoadRequestSchema, response: recoveryLoadResponseSchema },
   recoveryDiscard: {

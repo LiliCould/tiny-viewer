@@ -86,6 +86,9 @@ function createFakeApi(settings: Settings) {
     },
     theme: {
       exportCss,
+      list: vi.fn(async () => []),
+      importCss: vi.fn(async () => ({ canceled: true as const })),
+      remove: vi.fn(async () => ({ removed: true as const })),
     },
     getDroppedPath: vi.fn(() => ''),
   };

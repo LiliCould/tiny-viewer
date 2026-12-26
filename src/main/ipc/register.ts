@@ -28,6 +28,9 @@ import {
   recoveryLoadRequestSchema,
   recoveryWriteDraftRequestSchema,
   themeExportCssRequestSchema,
+  themeImportRequestSchema,
+  themeListRequestSchema,
+  themeRemoveRequestSchema,
   windowCloseRequestSchema,
   windowGetContextRequestSchema,
   windowSyncDocumentsRequestSchema,
@@ -76,6 +79,7 @@ export interface IpcDialogPort {
   saveFile(request: DialogSaveFileRequest): Promise<DialogSaveFileResponse>;
   message(request: DialogMessageRequest): Promise<DialogMessageResponse>;
   exportCss(request: ThemeExportCssRequest): Promise<ThemeExportCssResponse>;
+  pickThemeFile?(): Promise<{ canceled: boolean; path?: string }>;
 }
 
 /** 窗口关闭拦截端口（由主进程管理真实 BrowserWindow 关闭）。 */
@@ -776,6 +780,27 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
   handle(IPC.themeExportCss, themeExportCssRequestSchema, async (request) =>
     deps.dialogs.exportCss(request),
   );
+
+  handle(IPC.themeList, themeListRequestSchema, async () => services.themes.list());
+
+  handle(IPC.themeImport, themeImportRequestSchema, async () => {
+    if (!deps.dialogs.pickThemeFile) {
+      throw new AppError('UNKNOWN_ERROR');
+    }
+    const picked = await deps.dialogs.pickThemeFile();
+    if (picked.canceled || picked.path === undefined) {
+      return { canceled: true as const };
+    }
+    return { canceled: false as const, theme: services.themes.importFromPath(picked.path) };
+  });
+
+  handle(IPC.themeRemove, themeRemoveRequestSchema, async (request) => {
+    services.themes.remove(request.id);
+    if (services.config.get().theme === request.id) {
+      services.config.update({ theme: 'light' });
+    }
+    return { removed: true };
+  });
 
   /* ---------------------------- recovery --------------------------- */
 

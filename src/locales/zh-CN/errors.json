@@ -14,5 +14,7 @@
   "PROJECT_NOT_FOUND": "项目不存在：{{path}}",
   "WORKSPACE_OPEN_FAILED": "打开工作区失败：{{path}}",
   "RECOVERY_INVALID": "恢复草稿无效",
-  "UNKNOWN_ERROR": "发生未知错误"
+  "UNKNOWN_ERROR": "发生未知错误",
+  "INVALID_THEME_CSS": "无效的自定义主题 CSS：仅支持 --tv-* 令牌声明",
+  "THEME_NOT_FOUND": "自定义主题不存在"
 }

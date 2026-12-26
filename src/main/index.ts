@@ -167,6 +167,17 @@ function createDialogPort(): IpcDialogPort {
       return { confirmed: result.response === 0 };
     },
 
+    async pickThemeFile(): Promise<{ canceled: boolean; path?: string }> {
+      const result = await dialog.showOpenDialog({
+        properties: ['openFile'],
+        filters: [{ name: getMainT('dialog.cssFilter'), extensions: ['css'] }],
+      });
+      if (result.canceled || result.filePaths[0] === undefined) {
+        return { canceled: true };
+      }
+      return { canceled: false, path: result.filePaths[0] };
+    },
+
     async exportCss(request: ThemeExportCssRequest): Promise<ThemeExportCssResponse> {
       const defaultPath = request.defaultPath ?? request.suggestedName;
       const options: SaveDialogOptions = {

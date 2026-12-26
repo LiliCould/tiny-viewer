@@ -12,6 +12,7 @@ import { createLogger, type AppLogger } from './logging/logger';
 import { createOpenFileRegistry, type OpenFileRegistry } from './open/file-registry';
 import { createProjectStore, type ProjectStore } from './projects/store';
 import { createRecoveryStore, type RecoveryStore } from './recovery/store';
+import { createThemeService, type ThemeService } from './theme/service';
 import { createWindowRegistry, type WindowRegistry } from './window/registry';
 import { createWorkspaceService, type WorkspaceService } from './workspace/service';
 
@@ -37,6 +38,7 @@ export interface AppServices {
   workspace: WorkspaceService;
   fileWatcher: FileChangeWatcher;
   onFileChange(listener: FileChangeListener): () => void;
+  themes: ThemeService;
   logger: AppLogger;
 }
 
@@ -61,6 +63,10 @@ export function createAppServices(deps: AppServicesDeps): AppServices {
     path.join(deps.userDataPath, RECOVERY_DIRECTORY_NAME),
     reportError('Failed to read recovery draft'),
   );
+  const themes = createThemeService({
+    rootDir: path.join(deps.userDataPath, 'themes'),
+    onError: reportError('Failed to read custom themes'),
+  });
   const windows = createWindowRegistry();
   const openFiles = createOpenFileRegistry();
   const workspace = createWorkspaceService();
@@ -87,6 +93,7 @@ export function createAppServices(deps: AppServicesDeps): AppServices {
     projects,
     files,
     recovery,
+    themes,
     windows,
     openFiles,
     workspace,

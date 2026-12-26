@@ -80,6 +80,10 @@ import type {
   SaveOutcome,
   ThemeExportCssRequest,
   ThemeExportCssResponse,
+  ThemeImportResponse,
+  ThemeListResponse,
+  ThemeRemoveRequest,
+  ThemeRemoveResponse,
   VersionCheck,
   WindowCloseResponse,
   WindowOnCloseRequestEvent,
@@ -103,9 +107,11 @@ import type {
   WorkspaceSwitchResponse,
 } from './schemas/ipc';
 import type { CommandId } from './constants/commands';
+import type { ThemeDefinition } from './schemas/theme';
 import type { ErrorCode, ErrorMessageKey, ErrorParams, ErrorPayload } from './errors';
 
 export type {
+  ThemeDefinition,
   DocumentWidthSetting,
   LanguageSetting,
   PageMode,
@@ -239,6 +245,9 @@ export interface TinyViewerApi {
   };
   theme: {
     exportCss(request: ThemeExportCssRequest): Promise<ThemeExportCssResponse>;
+    list(): Promise<ThemeListResponse>;
+    importCss(): Promise<ThemeImportResponse>;
+    remove(request: ThemeRemoveRequest): Promise<ThemeRemoveResponse>;
   };
   /** Resolve the real path of a dropped file inside the sandboxed preload. */
   getDroppedPath(file: File): string;
