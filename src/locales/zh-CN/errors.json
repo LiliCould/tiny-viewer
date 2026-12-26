@@ -21,5 +21,6 @@
   "PLUGIN_DOWNLOAD_FAILED": "插件下载失败",
   "PLUGIN_INSTALL_FAILED": "插件安装失败",
   "PLUGIN_CATALOG_INVALID": "插件索引无效或签名校验失败",
-  "PLUGIN_INCOMPATIBLE": "插件需要更高版本的应用"
+  "PLUGIN_INCOMPATIBLE": "插件需要更高版本的应用",
+  "EXPORT_FAILED": "导出失败"
 }

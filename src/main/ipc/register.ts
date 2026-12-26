@@ -17,6 +17,8 @@ import {
   dialogOpenFileRequestSchema,
   dialogOpenFolderRequestSchema,
   dialogSaveFileRequestSchema,
+  exportReadAssetRequestSchema,
+  exportSaveRequestSchema,
   fileCheckVersionRequestSchema,
   fileReadRequestSchema,
   fileSaveAsRequestSchema,
@@ -63,12 +65,16 @@ import {
   type DialogSaveFileResponse,
   type ThemeExportCssRequest,
   type ThemeExportCssResponse,
+  type ExportSaveRequest,
+  type ExportSaveResponse,
   type WindowCloseResponse,
 } from '../../shared/schemas/ipc';
 import type { EditCommand } from '../../shared/schemas/ipc';
 import type { RecoveryDraft } from '../../shared/schemas/recovery';
 import type { VersionCheck } from '../../shared/schemas/ipc';
 import type { AppInfo, ProjectWithExists, Settings, WindowContext } from '../../shared/types';
+import { EXPORT_ASSET_MAX_BYTES } from '../../shared/constants/limits';
+import { loadAsset } from '../protocol/asset';
 import type { AppServices } from '../app-services';
 import { parentFolder, pickInitialWindowKind } from '../open/coordinator';
 import { fileTabId, type OpenService, type OpenUiPort } from '../open/service';
@@ -87,6 +93,10 @@ export interface IpcRegistrar {
 }
 
 /** 系统对话框适配端口（由主进程注入 Electron dialog 实现）。 */
+export interface IpcExportPort {
+  save(request: ExportSaveRequest): Promise<ExportSaveResponse>;
+}
+
 export interface IpcDialogPort {
   openFolder(request: DialogOpenFolderRequest): Promise<DialogOpenFolderResponse>;
   openFile(request: DialogOpenFileRequest): Promise<DialogOpenFileResponse>;
@@ -118,6 +128,7 @@ export interface RegisterIpcDeps {
   openExternal?(url: string): Promise<void>;
   /** 配置变更后重建应用菜单。 */
   onConfigChanged?: (settings: Settings) => void;
+  exportPort?: IpcExportPort;
 }
 
 export interface IpcRegistration {
@@ -874,6 +885,23 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
   handle(IPC.pluginUninstall, pluginUninstallRequestSchema, async (request) =>
     services.pluginService.uninstall(request.id),
   );
+
+  handle(IPC.exportSave, exportSaveRequestSchema, async (request) => {
+    if (!deps.exportPort) {
+      throw new AppError('UNKNOWN_ERROR');
+    }
+    return deps.exportPort.save(request);
+  });
+
+  handle(IPC.exportReadAsset, exportReadAssetRequestSchema, async (request, sender) => {
+    const asset = await loadAsset(request.url, sender.allowedRoots);
+    if (!asset || asset.body.byteLength > EXPORT_ASSET_MAX_BYTES) {
+      return { dataUrl: null };
+    }
+    return {
+      dataUrl: `data:${asset.mimeType};base64,${Buffer.from(asset.body).toString('base64')}`,
+    };
+  });
 
   handle(IPC.themeRemove, themeRemoveRequestSchema, async (request) => {
     services.themes.remove(request.id);

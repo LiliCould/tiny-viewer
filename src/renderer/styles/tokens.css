@@ -70,6 +70,8 @@
     --tv-size-dialog-max-width: calc(100vw - var(--tv-spacing-8));
     --tv-size-dialog-max-height: 80vh;
     --tv-size-sidebar-width: 15.5rem;
+    --tv-size-export-a4-width: 210mm;
+    --tv-size-export-a4-height: 297mm;
     --tv-size-tree-row-height: 1.75rem;
     --tv-size-tab-max-width: 14rem;
     --tv-size-visually-hidden: 1px;

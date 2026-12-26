@@ -21,5 +21,6 @@
   "PLUGIN_DOWNLOAD_FAILED": "Failed to download plugin",
   "PLUGIN_INSTALL_FAILED": "Failed to install plugin",
   "PLUGIN_CATALOG_INVALID": "Invalid plugin index or signature verification failed",
-  "PLUGIN_INCOMPATIBLE": "Plugin requires a newer app version"
+  "PLUGIN_INCOMPATIBLE": "Plugin requires a newer app version",
+  "EXPORT_FAILED": "Failed to export"
 }

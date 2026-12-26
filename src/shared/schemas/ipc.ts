@@ -28,6 +28,12 @@ import {
   PluginStateSchema,
 } from './plugin';
 import { WorkspaceSearchResponseSchema } from './workspaceSearch';
+import {
+  ExportReadAssetRequestSchema,
+  ExportReadAssetResponseSchema,
+  ExportSaveRequestSchema,
+  ExportSaveResponseSchema,
+} from './export';
 
 const nonBlankString = z
   .string()
@@ -303,6 +309,15 @@ export const workspaceSearchRequestSchema = z.object({
 export type WorkspaceSearchRequest = z.infer<typeof workspaceSearchRequestSchema>;
 export const workspaceSearchResponseSchema = WorkspaceSearchResponseSchema;
 export type WorkspaceSearchResponse = z.infer<typeof workspaceSearchResponseSchema>;
+
+export const exportSaveRequestSchema = ExportSaveRequestSchema;
+export type ExportSaveRequest = z.infer<typeof exportSaveRequestSchema>;
+export const exportSaveResponseSchema = ExportSaveResponseSchema;
+export type ExportSaveResponse = z.infer<typeof exportSaveResponseSchema>;
+export const exportReadAssetRequestSchema = ExportReadAssetRequestSchema;
+export type ExportReadAssetRequest = z.infer<typeof exportReadAssetRequestSchema>;
+export const exportReadAssetResponseSchema = ExportReadAssetResponseSchema;
+export type ExportReadAssetResponse = z.infer<typeof exportReadAssetResponseSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* file                                                                       */
@@ -647,6 +662,14 @@ export const IPC_SCHEMAS = {
   workspaceSearch: {
     request: workspaceSearchRequestSchema,
     response: workspaceSearchResponseSchema,
+  },
+  exportSave: {
+    request: exportSaveRequestSchema,
+    response: exportSaveResponseSchema,
+  },
+  exportReadAsset: {
+    request: exportReadAssetRequestSchema,
+    response: exportReadAssetResponseSchema,
   },
   fileRead: { request: fileReadRequestSchema, response: fileReadResponseSchema },
   fileSave: { request: fileSaveRequestSchema, response: fileSaveResponseSchema },

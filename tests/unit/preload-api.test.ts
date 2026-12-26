@@ -66,6 +66,7 @@ describe('preload tinyViewer bridge', () => {
         'app',
         'config',
         'dialog',
+        'export',
         'file',
         'getDroppedPath',
         'plugin',

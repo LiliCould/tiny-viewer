@@ -50,6 +50,8 @@ import { OutlinePanel } from '../features/outline/OutlinePanel';
 import { useDocumentOutline } from '../features/outline/useDocumentOutline';
 import { RecoveryDialog } from '../features/recovery/RecoveryDialog';
 import { useRecoveryRestore } from '../features/recovery/useRecoveryRestore';
+import { ExportDialog } from '../features/export/ExportDialog';
+import type { ExportFormat, ExportSaveRequest } from '../features/export/ExportDialog';
 import { FindReplaceBar } from '../features/search/FindReplaceBar';
 import { SearchPalette, type WorkspaceSearchOpenResult } from '../features/search/SearchPalette';
 import { findMatches } from '../features/search/documentSearch';
@@ -110,6 +112,8 @@ function AppContent() {
       }),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('html');
   const [workspaceSearchOpen, setWorkspaceSearchOpen] = useState(false);
   const [pendingSearchResult, setPendingSearchResult] = useState<WorkspaceSearchOpenResult | null>(
     null,
@@ -222,6 +226,30 @@ function AppContent() {
   });
   const openDocumentFind = documentSearch.openFind;
   const openDocumentReplace = documentSearch.openReplace;
+  const exportPlugins = useMemo(
+    () => ({
+      taskList: pluginState.builtins['task-list'] ?? true,
+      footnote: pluginState.builtins.footnote ?? true,
+      math: pluginState.builtins.math ?? true,
+      inlineHtml: pluginState.builtins['inline-html'] ?? false,
+      mermaid: pluginState.installed.mermaid?.enabled ?? false,
+    }),
+    [pluginState],
+  );
+  const resolveExportAsset = useCallback(
+    async (url: string): Promise<string | null> => {
+      const response = await api.export?.readAsset({ url });
+      return response?.dataUrl ?? null;
+    },
+    [api],
+  );
+  const handleExportSave = useCallback(
+    async (request: ExportSaveRequest): Promise<boolean> => {
+      const response = await api.export?.save(request);
+      return response !== undefined && !response.canceled;
+    },
+    [api],
+  );
   const searchHighlight = useMemo(
     () =>
       documentSearch.open
@@ -868,6 +896,14 @@ function AppContent() {
     commandHandlers.set(COMMANDS.workspaceSearch, () => {
       setWorkspaceSearchOpen(true);
     });
+    commandHandlers.set(COMMANDS.fileExportHtml, () => {
+      setExportFormat('html');
+      setExportOpen(true);
+    });
+    commandHandlers.set(COMMANDS.fileExportPdf, () => {
+      setExportFormat('pdf');
+      setExportOpen(true);
+    });
     commandDispatchRef.current = (commandId) => {
       commandHandlers.get(commandId)?.();
     };
@@ -1330,6 +1366,21 @@ function AppContent() {
         }}
         onOpenResult={handleOpenWorkspaceSearchResult}
         search={searchWorkspace}
+      />
+      <ExportDialog
+        open={exportOpen && activeDoc !== null}
+        initialFormat={exportFormat}
+        title={activeDoc?.title ?? ''}
+        text={activeText}
+        filePath={activeDoc?.filePath ?? null}
+        customThemes={customThemes}
+        plugins={exportPlugins}
+        imageFallbackText={t('reader.imageUnavailable')}
+        resolveAsset={resolveExportAsset}
+        onExport={handleExportSave}
+        onClose={() => {
+          setExportOpen(false);
+        }}
       />
       {settings ? (
         <SettingsDialog

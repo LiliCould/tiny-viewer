@@ -35,6 +35,7 @@ test('launches a visible window with isolated userData, preload bridge and local
     'app',
     'config',
     'dialog',
+    'export',
     'file',
     'getDroppedPath',
     'plugin',

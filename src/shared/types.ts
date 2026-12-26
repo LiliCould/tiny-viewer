@@ -49,6 +49,10 @@ import type {
   AppRestoreDraftRequest,
   AppRestoreDraftResponse,
   ConfigOnChangedEvent,
+  ExportReadAssetRequest,
+  ExportReadAssetResponse,
+  ExportSaveRequest,
+  ExportSaveResponse,
   DialogMessageRequest,
   DialogMessageResponse,
   DialogOpenFileRequest,
@@ -280,6 +284,10 @@ export interface TinyViewerApi {
     install(request: PluginInstallRequest): Promise<PluginInstallResponse>;
     uninstall(request: PluginUninstallRequest): Promise<PluginUninstallResponse>;
     getModules(): Promise<PluginGetModulesResponse>;
+  };
+  export?: {
+    save(request: ExportSaveRequest): Promise<ExportSaveResponse>;
+    readAsset(request: ExportReadAssetRequest): Promise<ExportReadAssetResponse>;
   };
   /** Resolve the real path of a dropped file inside the sandboxed preload. */
   getDroppedPath(file: File): string;

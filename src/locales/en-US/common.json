@@ -128,7 +128,9 @@
   },
   "dialog": {
     "markdownFilter": "Markdown Files",
-    "cssFilter": "CSS Files"
+    "cssFilter": "CSS Files",
+    "htmlFilter": "HTML file",
+    "pdfFilter": "PDF file"
   },
   "welcome": {
     "title": "tiny-viewer",
@@ -338,5 +340,24 @@
     "openHint": "Ctrl+Shift+F or double Shift · Enter opens the first result",
     "workspaceLabel": "Current workspace",
     "workspaceFooter": "Workspace: {{path}}"
+  },
+  "export": {
+    "dialogTitle": "Export document",
+    "dialogDescription": "Choose a format and theme; preview updates on the right.",
+    "formatLabel": "Export format",
+    "formatHtml": "HTML",
+    "formatPdf": "PDF",
+    "themeLabel": "Export theme",
+    "htmlHint": "HTML preview matches the real exported styles; the exported file includes the selected theme CSS tokens.",
+    "pdfHint": "PDF preview uses A4 paper width and margins with approximate pagination; the final PDF may differ slightly.",
+    "exportHtml": "Export HTML…",
+    "exportPdf": "Export PDF…",
+    "exporting": "Exporting…",
+    "previewLabel": "Preview",
+    "previewHtml": "HTML output",
+    "previewPdf": "A4 paper (approximate pages)",
+    "themeName": "Theme: {{name}}",
+    "previewAria": "Export preview",
+    "previewFormat": "Preview · {{format}}"
   }
 }

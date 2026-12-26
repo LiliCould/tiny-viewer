@@ -43,9 +43,12 @@ import { bindIpcSender, configureIpcGuards, unbindIpcSender } from './ipc/guards
 import {
   registerIpcHandlers,
   type IpcDialogPort,
+  type IpcExportPort,
   type IpcRegistrar,
   type IpcWindowPort,
 } from './ipc/register';
+import { buildPdfWindowOptions, generatePdfFromHtml } from './export/pdf';
+import { createExportService } from './export/service';
 import { buildMenuTemplate } from './menu/template';
 import { extractOpenPath } from './open/argv';
 import { pickInitialWindowKind } from './open/coordinator';
@@ -640,6 +643,30 @@ async function bootstrap(): Promise<void> {
     logError: (message, error) => services.logger.error(message, error),
   });
 
+  const exportPort: IpcExportPort = createExportService({
+    showSaveDialog: async (options) => {
+      const result = await dialog.showSaveDialog({
+        defaultPath: options.defaultPath,
+        filters: options.filters,
+      });
+      if (result.canceled || result.filePath === undefined) {
+        return { canceled: true };
+      }
+      return { canceled: false, filePath: result.filePath };
+    },
+    writeFile: async (filePath, bytes) => {
+      await atomicWriteFile(filePath, bytes);
+    },
+    generatePdf: async (html) =>
+      generatePdfFromHtml(html, {
+        createWindow: () => new BrowserWindow(buildPdfWindowOptions()),
+      }),
+    filters: {
+      html: { name: getMainT('dialog.htmlFilter'), extensions: ['html'] },
+      pdf: { name: getMainT('dialog.pdfFilter'), extensions: ['pdf'] },
+    },
+  });
+
   registerIpcHandlers({
     ipcMain: registrar,
     services,
@@ -647,6 +674,7 @@ async function bootstrap(): Promise<void> {
     ui: uiPort,
     openService,
     dialogs: createDialogPort(),
+    exportPort,
     windowPort,
     getAppInfo: (): AppInfo => ({
       name: APP_NAME,

@@ -27,6 +27,10 @@ import type {
   DialogOpenFolderResponse,
   DialogSaveFileRequest,
   DialogSaveFileResponse,
+  ExportReadAssetRequest,
+  ExportReadAssetResponse,
+  ExportSaveRequest,
+  ExportSaveResponse,
   FileCheckVersionRequest,
   FileCheckVersionResponse,
   FileOnExternalChangeEvent,
@@ -296,6 +300,11 @@ const api: TinyViewerApi = {
     uninstall: (request: PluginUninstallRequest) =>
       invoke<PluginUninstallResponse>(IPC.pluginUninstall, request),
     getModules: () => invoke<PluginGetModulesResponse>(IPC.pluginGetModules),
+  },
+  export: {
+    save: (request: ExportSaveRequest) => invoke<ExportSaveResponse>(IPC.exportSave, request),
+    readAsset: (request: ExportReadAssetRequest) =>
+      invoke<ExportReadAssetResponse>(IPC.exportReadAsset, request),
   },
   getDroppedPath: (file: File): string => webUtils.getPathForFile(file),
 };

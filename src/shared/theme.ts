@@ -100,6 +100,8 @@ export const THEME_TOKEN_NAMES = [
   '--tv-size-dialog-max-width',
   '--tv-size-dialog-max-height',
   '--tv-size-sidebar-width',
+  '--tv-size-export-a4-width',
+  '--tv-size-export-a4-height',
   '--tv-size-tree-row-height',
   '--tv-size-tab-max-width',
   '--tv-size-visually-hidden',

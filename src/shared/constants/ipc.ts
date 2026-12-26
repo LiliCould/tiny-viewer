@@ -25,6 +25,8 @@ export const IPC = {
   workspaceFindBinding: 'workspace:find-binding',
   workspaceGetTree: 'workspace:get-tree',
   workspaceSearch: 'workspace:search',
+  exportSave: 'export:save',
+  exportReadAsset: 'export:read-asset',
   fileRead: 'file:read',
   fileSave: 'file:save',
   fileSaveAs: 'file:save-as',
