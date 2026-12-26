@@ -15,6 +15,7 @@
     flex-direction: column;
     width: var(--tv-dialog-wide);
     max-width: var(--tv-dialog-max-width);
+    height: var(--tv-size-settings-dialog-height);
     max-height: var(--tv-dialog-max-height);
     overflow: hidden;
     border: var(--tv-border-width) solid var(--tv-color-border);
@@ -26,7 +27,7 @@
 
   .dialog-scroll {
     display: flex;
-    flex: 0 1 auto;
+    flex: 1 1 auto;
     flex-direction: column;
     gap: var(--tv-spacing-5);
     min-height: var(--tv-spacing-0);

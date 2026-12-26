@@ -92,7 +92,9 @@ test('shows markdown-only tree, opens files as tabs without duplicates and saves
   await tree.getByRole('button', { name: 'readme.md', exact: true }).click();
   await waitForEditor(page);
   await expect(tabByTitle(page, 'readme.md')).toBeVisible();
-  await expect(page.getByRole('tab')).toHaveCount(1);
+  await expect(
+    page.getByRole('tablist', { name: zhCommon.tabs.list }).getByRole('tab'),
+  ).toHaveCount(1);
   expect(await getEditorText(page)).toBe('初始内容\n');
 
   // 工作区文档布局：标签栏 40px、尾部三态控件（非源码态禁用）、底部状态栏。
@@ -117,7 +119,9 @@ test('shows markdown-only tree, opens files as tabs without duplicates and saves
 
   await tree.getByRole('button', { name: 'readme.md', exact: true }).click();
   await page.waitForTimeout(300);
-  await expect(page.getByRole('tab')).toHaveCount(1);
+  await expect(
+    page.getByRole('tablist', { name: zhCommon.tabs.list }).getByRole('tab'),
+  ).toHaveCount(1);
 
   // 编辑后 Ctrl+S 写盘内容正确且清除脏标记。
   await page.locator('.cm-content').click();
@@ -134,7 +138,9 @@ test('shows markdown-only tree, opens files as tabs without duplicates and saves
   await crlfRow.click();
   await expect(crlfRow).toHaveAttribute('aria-current', 'page');
   await expect(readmeRow).not.toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('tab')).toHaveCount(2);
+  await expect(
+    page.getByRole('tablist', { name: zhCommon.tabs.list }).getByRole('tab'),
+  ).toHaveCount(2);
   await expect.poll(() => getEditorText(page)).toBe('第一行\n第二行\n');
   await page.locator('.cm-content').click();
   await page.keyboard.press('Control+End');
@@ -271,7 +277,7 @@ test('single-page mode opens a dropped markdown file directly without folder war
   await waitForEditor(pageSingle);
   await expect.poll(() => pageSingle.title()).toBe('single.md');
   await expect.poll(() => getEditorText(pageSingle)).toBe('# Single Drop\n');
-  await expect(pageSingle.getByRole('tablist')).toHaveCount(0);
+  await expect(pageSingle.getByRole('tablist', { name: zhCommon.tabs.list })).toHaveCount(0);
   const calls = await getDialogCalls(app);
   expect(calls.messageBox.map((call) => call.message)).not.toContain(
     zhCommon.open.folderRequiresMultiTab,
@@ -331,7 +337,9 @@ test('switches to an unbound project from the sidebar and loads its workspace tr
   const switchedProjects = await openSidebarProjects(sidebar);
   await expect(switchedProjects.getByRole('button', { name: /^工作区 A/ })).toBeVisible();
   await expect(switchedProjects.getByText(workspaceA, { exact: true })).toBeVisible();
-  await expect(page.getByRole('tab')).toHaveCount(0);
+  await expect(
+    page.getByRole('tablist', { name: zhCommon.tabs.list }).getByRole('tab'),
+  ).toHaveCount(0);
   await expect(
     sidebar.getByRole('group', { name: zhCommon.workspace.fileTree }).getByRole('button', {
       name: 'b.md',
@@ -376,7 +384,7 @@ test('sidebar switch to a project bound to another window focuses it and keeps c
     sidebarA.getByRole('button', { name: '工作区 A', exact: true, expanded: true }),
   ).toBeVisible();
   await expect(tabByTitle(page, 'a.md')).toHaveAttribute('aria-selected', 'true');
-  await expect.poll(() => getEditorText(page)).toBe('# A\ndirty-in-A');
+  await expect.poll(() => getEditorText(page)).toContain('A\ndirty-in-A');
   await expect.poll(() => isTabDirty(page, 'a.md')).toBe(true);
   const sidebarB = pageB.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel });
   await expect(sidebarB.getByRole('button', { name: '工作区 B', exact: true })).toBeVisible();

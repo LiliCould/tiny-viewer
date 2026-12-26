@@ -208,6 +208,7 @@ interface LocaleCommon {
     pageModeMultiTab: string;
     pageModeSinglePage: string;
     pageModeNote: string;
+    settingsNavPage: string;
   };
 }
 
@@ -283,6 +284,7 @@ export interface LaunchAppOptions {
   userDataDir: string;
   args?: string[];
   locale?: string;
+  restoreSession?: boolean;
 }
 
 /**
@@ -294,6 +296,23 @@ export async function launchApp(options: LaunchAppOptions): Promise<{
   page: Page;
 }> {
   mkdirSync(options.userDataDir, { recursive: true });
+  if (options.restoreSession !== true) {
+    const settingsPath = path.join(options.userDataDir, 'settings.json');
+    if (!existsSync(settingsPath)) {
+      writeFileSync(
+        settingsPath,
+        JSON.stringify({
+          settings: {
+            language: 'system',
+            pageMode: 'multi-tab',
+            theme: 'system',
+            restoreSession: false,
+          },
+        }),
+        'utf8',
+      );
+    }
+  }
   const app = await electron.launch({
     executablePath: getElectronExecutablePath(),
     args: [APP_DIR, ...(options.args ?? [])],
@@ -676,8 +695,12 @@ export async function getDialogCalls(app: ElectronApplication): Promise<{
 /* -------------------------- 菜单 / 窗口辅助 -------------------------- */
 
 /** 通过自绘标题栏菜单点击菜单项（用于无加速键的菜单命令，如“恢复草稿”）。 */
-export async function clickMenuItem(app: ElectronApplication, label: string): Promise<void> {
-  const page = await app.firstWindow();
+export async function clickMenuItem(
+  app: ElectronApplication,
+  label: string,
+  targetPage?: Page,
+): Promise<void> {
+  const page = targetPage ?? (await app.firstWindow());
   const topMenus = page.getByRole('menubar').getByRole('menuitem');
   const topCount = await topMenus.count();
   for (let index = 0; index < topCount; index += 1) {
@@ -975,9 +998,19 @@ export async function dropPathsOnPage(page: Page, filePaths: string[]): Promise<
   }
 }
 
+/** 文档标签栏（区分于侧栏的文件/大纲 tablist）。 */
+export function documentTablist(page: Page): ReturnType<Page['getByRole']> {
+  return page.getByRole('tablist', { name: zhCommon.tabs.list });
+}
+
+/** 文档标签栏内的标签数量断言辅助。 */
+export function documentTabs(page: Page): ReturnType<Page['getByRole']> {
+  return documentTablist(page).getByRole('tab');
+}
+
 /** 按标题文本定位标签（脏标签的无障碍名称会额外包含隐藏的“未保存”文本）。 */
 export function tabByTitle(page: Page, title: string): ReturnType<Page['getByRole']> {
-  return page.getByRole('tab').filter({ hasText: title });
+  return documentTablist(page).getByRole('tab').filter({ hasText: title });
 }
 
 /** 读取指定标签页是否显示未保存圆点。 */

@@ -32,13 +32,6 @@ export function matchMenuCommand(event: ShortcutEventLike): CommandId | undefine
   return undefined;
 }
 
-function isShortcutBlocked(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    target.closest('input, textarea, select, [contenteditable="true"]') !== null
-  );
-}
-
 export function useMenuKeybindings(onCommand: (command: CommandId) => void, enabled = true): void {
   useEffect(() => {
     if (!enabled) {
@@ -53,16 +46,6 @@ export function useMenuKeybindings(onCommand: (command: CommandId) => void, enab
       }
       const command = matchMenuCommand(event);
       if (command === undefined) {
-        return;
-      }
-      if (
-        isShortcutBlocked(event.target) &&
-        command !== COMMANDS.fileSave &&
-        command !== COMMANDS.fileSaveAs &&
-        command !== COMMANDS.workspaceSearch &&
-        command !== COMMANDS.editFind &&
-        command !== COMMANDS.editReplace
-      ) {
         return;
       }
       event.preventDefault();

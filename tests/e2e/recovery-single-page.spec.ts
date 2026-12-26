@@ -215,7 +215,9 @@ test('multi-tab crash recovery covers four draft states, save clears draft and d
   await expect(tabByTitle(page2, '未命名文档')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => isTabDirty(page2, '未命名文档')).toBe(true);
   await expect.poll(() => getEditorText(page2)).toBe('未命名草稿U');
-  await expect(page2.getByRole('tab')).toHaveCount(4);
+  await expect(
+    page2.getByRole('tablist', { name: zhCommon.tabs.list }).getByRole('tab'),
+  ).toHaveCount(4);
 
   // 保存恢复后的 normal.md 成功：写入本地草稿内容并删除对应草稿文件。
   await tabByTitle(page2, 'normal.md').click();
@@ -301,6 +303,9 @@ test('single-page recovery restores one draft per single-file window, reopens fr
   const settingsDialog = page.getByRole('dialog', { name: zhCommon.settings.title });
   await expect(settingsDialog).toBeVisible();
   await settingsDialog
+    .getByRole('button', { name: zhCommon.settings.settingsNavPage, exact: true })
+    .click();
+  await settingsDialog
     .getByRole('radio', { name: zhCommon.settings.pageModeSinglePage, exact: true })
     .check();
   await expect
@@ -337,7 +342,7 @@ test('single-page recovery restores one draft per single-file window, reopens fr
   await waitForEditor(pageSingle);
   await expect.poll(() => pageSingle.title()).toBe('one.md');
   await expect.poll(() => getEditorText(pageSingle)).toBe('ONE OLD 单页草稿1');
-  await expect(pageSingle.getByRole('tablist')).toHaveCount(0);
+  await expect(pageSingle.getByRole('tablist', { name: zhCommon.tabs.list })).toHaveCount(0);
   await expect(
     pageSingle.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel }),
   ).toHaveCount(0);
@@ -369,7 +374,7 @@ test('single-page recovery restores one draft per single-file window, reopens fr
   await waitForWindowCount(second.app, 2);
   await expect.poll(() => pageTwo.title()).toBe('two.md');
   await expect.poll(() => getEditorText(pageTwo)).toBe('TWO OLD 单页草稿2');
-  await expect(pageTwo.getByRole('tablist')).toHaveCount(0);
+  await expect(pageTwo.getByRole('tablist', { name: zhCommon.tabs.list })).toHaveCount(0);
   await expect(
     pageTwo.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel }),
   ).toHaveCount(0);
@@ -380,7 +385,7 @@ test('single-page recovery restores one draft per single-file window, reopens fr
   expect(readFileSync(twoPath, 'utf8')).toBe('TWO OLD');
 
   // 丢弃草稿确认后文件删除、恢复列表更新。
-  await clickMenuItem(second.app, zhCommon.menu.appRecovery);
+  await clickMenuItem(second.app, zhCommon.menu.appRecovery, pageTwo);
   const dialog3 = recoveryDialog(pageTwo);
   await expect(dialog3).toBeVisible();
   await expect(dialog3.getByRole('listitem')).toHaveCount(2);

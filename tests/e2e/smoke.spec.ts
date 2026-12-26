@@ -54,7 +54,8 @@ test('launches a visible window with isolated userData, preload bridge and local
       }
     ).tinyViewer.config.get(),
   );
-  expect(settings).toEqual({ language: 'system', pageMode: 'multi-tab', theme: 'system' });
+  expect(settings).toMatchObject({ language: 'system', pageMode: 'multi-tab', theme: 'system' });
+  expect(settings.restoreSession).toBe(false);
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
   await expect(page.locator('html')).toHaveAttribute('data-theme', /^(light|dark)$/);
 
@@ -69,5 +70,5 @@ test('launches a visible window with isolated userData, preload bridge and local
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: zhCommon.projects.title })).toBeVisible();
   await expect(page.getByText(zhCommon.projects.empty)).toBeVisible();
-  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(page.getByRole('tablist', { name: zhCommon.tabs.list })).toHaveCount(0);
 });

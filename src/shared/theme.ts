@@ -80,6 +80,7 @@ export const THEME_TOKEN_NAMES = [
   '--tv-size-titlebar-controls-width',
   '--tv-size-titlebar-control-width',
   '--tv-size-settings-nav-width',
+  '--tv-size-settings-dialog-height',
   '--tv-size-switch-width',
   '--tv-size-switch-height',
   '--tv-size-switch-thumb',
