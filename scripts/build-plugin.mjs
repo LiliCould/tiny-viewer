@@ -20,9 +20,10 @@ if (pluginId === 'mermaid') {
   cpSync(path.join(distDir, 'chunks'), path.join(stage, 'chunks'), { recursive: true });
 }
 const files = {};
+const FIXED_ZIP_MTIME = new Date('1980-01-01T00:00:00Z');
 const { readdirSync, statSync } = await import('node:fs');
 function walk(dir, prefix = '') {
-  for (const name of readdirSync(dir)) {
+  for (const name of readdirSync(dir).sort()) {
     const full = path.join(dir, name);
     const rel = prefix ? `${prefix}/${name}` : name;
     if (statSync(full).isDirectory()) walk(full, rel);
@@ -30,7 +31,7 @@ function walk(dir, prefix = '') {
   }
 }
 walk(stage);
-const zip = zipSync(files, { level: 6 });
+const zip = zipSync(files, { level: 6, mtime: FIXED_ZIP_MTIME });
 const outFile = path.join(outDir, `tiny-viewer-plugin-${pluginId}-${manifest.version}.tvplugin`);
 writeFileSync(outFile, zip);
 rmSync(stage, { recursive: true, force: true });
