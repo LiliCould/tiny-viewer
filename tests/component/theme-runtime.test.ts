@@ -3,7 +3,9 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useAppTheme } from '../../src/renderer/hooks/useAppTheme';
 import {
+  applyCustomThemeTokens,
   applyTheme,
+  clearCustomThemeTokens,
   readPrefersDark,
   subscribeSystemTheme,
 } from '../../src/renderer/theme/runtime';
@@ -44,6 +46,7 @@ function mockMatchMedia(initialMatches: boolean) {
 }
 
 afterEach(() => {
+  clearCustomThemeTokens(document.documentElement);
   document.documentElement.removeAttribute('data-theme');
   document.documentElement.style.removeProperty('color-scheme');
 });
@@ -61,6 +64,19 @@ describe('theme runtime', () => {
     expect(applyTheme('system', root, true)).toBe('dark');
     expect(root.dataset.theme).toBe('dark');
     expect(applyTheme('system', root, false)).toBe('light');
+  });
+
+  it('applies and clears custom theme tokens on the root element', () => {
+    const root = document.createElement('div');
+    applyCustomThemeTokens(
+      { '--tv-color-bg-canvas': '#101410', '--tv-color-accent': '#6faf9b' },
+      root,
+    );
+    expect(root.style.getPropertyValue('--tv-color-bg-canvas')).toBe('#101410');
+    expect(root.style.getPropertyValue('--tv-color-accent')).toBe('#6faf9b');
+    clearCustomThemeTokens(root);
+    expect(root.style.getPropertyValue('--tv-color-bg-canvas')).toBe('');
+    expect(root.style.getPropertyValue('--tv-color-accent')).toBe('');
   });
 
   it('reads the system preference and falls back to false without matchMedia', () => {

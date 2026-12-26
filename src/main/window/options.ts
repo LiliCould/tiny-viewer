@@ -1,5 +1,6 @@
 import type { BrowserWindowConstructorOptions } from 'electron';
 import { APP_NAME } from '../../shared/constants/app';
+import { WINDOW_TITLEBAR_HEIGHT } from '../../shared/constants/window';
 import type { Rect } from './state';
 
 export interface WindowInitOptions {
@@ -16,11 +17,17 @@ export interface WindowInitOptions {
  * webSecurity. Windows keep the native title bar/frame and the localized menu
  * (no `frame: false`, `titleBarStyle`, or `autoHideMenuBar`).
  */
+export const DEFAULT_TITLEBAR_OVERLAY_COLORS = {
+  color: '#fbfaf7',
+  symbolColor: '#55645c',
+} as const;
+
 export function buildBrowserWindowOptions(
   entryUrl: string,
   preloadPath: string,
   iconPath?: string,
   windowInit?: WindowInitOptions,
+  titleBarTheme: { color: string; symbolColor: string } = DEFAULT_TITLEBAR_OVERLAY_COLORS,
 ): BrowserWindowConstructorOptions {
   void entryUrl;
   const bounds = windowInit?.bounds;
@@ -29,6 +36,17 @@ export function buildBrowserWindowOptions(
     title: APP_NAME,
     show: false,
     frame: true,
+    ...(process.platform === 'win32'
+      ? {
+          titleBarStyle: 'hidden' as const,
+          titleBarOverlay: {
+            color: titleBarTheme.color,
+            symbolColor: titleBarTheme.symbolColor,
+            height: WINDOW_TITLEBAR_HEIGHT,
+          },
+          autoHideMenuBar: true,
+        }
+      : {}),
     ...(iconPath === undefined ? {} : { icon: iconPath }),
     ...(bounds === undefined
       ? {}
