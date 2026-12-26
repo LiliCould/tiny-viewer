@@ -88,7 +88,25 @@ function cloneRecord(record: WindowRecord): WindowRecord {
  */
 export class WindowRegistry {
   private readonly records = new Map<string, WindowRecord>();
+  private readonly listeners = new Set<() => void>();
   private focused: string | null = null;
+
+  private notify(): void {
+    for (const listener of [...this.listeners]) {
+      try {
+        listener();
+      } catch {
+        // 监听器错误不得破坏窗口注册表
+      }
+    }
+  }
+
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
 
   add(record: WindowRecord): WindowRecord {
     const validated = parseRecord(record);
@@ -96,6 +114,7 @@ export class WindowRegistry {
       throw new AppError('INVALID_PAYLOAD');
     }
     this.records.set(validated.id, validated);
+    this.notify();
     return cloneRecord(validated);
   }
 
@@ -111,6 +130,7 @@ export class WindowRegistry {
     };
     const validated = parseRecord(merged);
     this.records.set(id, validated);
+    this.notify();
     return cloneRecord(validated);
   }
 
@@ -121,6 +141,7 @@ export class WindowRegistry {
     if (this.focused === id) {
       this.focused = null;
     }
+    this.notify();
   }
 
   get(id: string): WindowRecord | undefined {

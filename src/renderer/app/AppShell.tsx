@@ -80,36 +80,36 @@ export function AppShell({
   }
 
   return (
-    <div className={styles.frame}>
-      {chrome}
-      <div
-        className={styles.shell}
-        onDragEnter={(event) => {
-          if (!hasFileDrag(event)) {
-            return;
-          }
+    <div
+      className={styles.frame}
+      onDragEnter={(event) => {
+        if (!hasFileDrag(event)) {
+          return;
+        }
+        event.preventDefault();
+        dragDepthRef.current += 1;
+        setIsDraggingFiles(true);
+      }}
+      onDragOver={(event) => {
+        if (hasFileDrag(event)) {
           event.preventDefault();
-          dragDepthRef.current += 1;
-          setIsDraggingFiles(true);
-        }}
-        onDragOver={(event) => {
-          if (hasFileDrag(event)) {
-            event.preventDefault();
-          }
-        }}
-        onDragLeave={(event) => {
-          if (!hasFileDrag(event)) {
-            return;
-          }
-          dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-          if (dragDepthRef.current === 0) {
-            setIsDraggingFiles(false);
-          }
-        }}
-        onDrop={(event) => {
-          void handleDrop(event);
-        }}
-      >
+        }
+      }}
+      onDragLeave={(event) => {
+        if (!hasFileDrag(event)) {
+          return;
+        }
+        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+        if (dragDepthRef.current === 0) {
+          setIsDraggingFiles(false);
+        }
+      }}
+      onDrop={(event) => {
+        void handleDrop(event);
+      }}
+    >
+      {chrome}
+      <div className={styles.shell}>
         {sidebar ? <div className={styles.sidebar}>{sidebar}</div> : null}
         <div className={styles.content}>
           {topBar ? <div className={styles['top-bar']}>{topBar}</div> : null}

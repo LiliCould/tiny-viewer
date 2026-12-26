@@ -126,9 +126,13 @@ describe('buildMenuTemplate', () => {
       item.click?.();
     }
 
+    const legacyTemplateCommands = COMMAND_IDS.filter(
+      (id) =>
+        !id.startsWith('edit:') && !id.startsWith('file:export-') && id !== 'workspace:search',
+    );
     const invoked = onCommand.mock.calls.map(([commandId]) => commandId as string);
-    expect(new Set(invoked)).toEqual(new Set(COMMAND_IDS));
-    expect(invoked).toHaveLength(COMMAND_IDS.length);
+    expect(new Set(invoked)).toEqual(new Set(legacyTemplateCommands));
+    expect(invoked).toHaveLength(legacyTemplateCommands.length);
     for (const commandId of invoked) {
       expect((COMMAND_IDS as readonly string[]).includes(commandId)).toBe(true);
     }

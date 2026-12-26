@@ -62,6 +62,9 @@ import { normalizePath } from './platform/path';
 import { loadAsset } from './protocol/asset';
 import { applyNativeTheme, resolveTitleBarOverlayColors } from './theme/native';
 import { clampWindowBounds, createWindowStateStore } from './window/state';
+import { createSessionStore } from './session/store';
+import { createSessionRecorder } from './session/recorder';
+import { restoreSessionWindows } from './session/restore';
 import { resolveUserDataDir } from './user-data';
 import { resolveAppIconPath } from './window/icon';
 import {
@@ -217,6 +220,10 @@ async function bootstrap(): Promise<void> {
   const initialCustomTheme = initialSettings.theme.startsWith('custom:')
     ? services.themes.list().find((theme) => theme.id === initialSettings.theme)
     : undefined;
+  const sessionStore = createSessionStore({
+    directory: app.getPath('userData'),
+    onError: (error: unknown) => services.logger.warn('Failed to read session state', error),
+  });
   applyNativeTheme(nativeTheme, initialSettings.theme, initialCustomTheme?.appearance);
 
   protocol.handle(ASSET_PROTOCOL, async (request) => {
@@ -323,6 +330,10 @@ async function bootstrap(): Promise<void> {
     },
   };
   const windowManager: WindowManager = createWindowManager(windowManagerDeps);
+  const sessionRecorder = createSessionRecorder({
+    store: sessionStore,
+    registry: services.windows,
+  });
 
   function flushPendingEvents(windowId: string): void {
     const queued = pendingEvents.get(windowId);
@@ -558,12 +569,28 @@ async function bootstrap(): Promise<void> {
         return false;
       }
       const contents = browserWindow.webContents;
-      const method = contents[command];
-      if (typeof method !== 'function') {
-        return false;
+      switch (command) {
+        case 'undo':
+          contents.undo();
+          return true;
+        case 'redo':
+          contents.redo();
+          return true;
+        case 'cut':
+          contents.cut();
+          return true;
+        case 'copy':
+          contents.copy();
+          return true;
+        case 'paste':
+          contents.paste();
+          return true;
+        case 'selectAll':
+          contents.selectAll();
+          return true;
+        default:
+          return false;
       }
-      method.call(contents);
-      return true;
     },
     closeWindow(windowId) {
       const browserWindow = browserWindows.get(windowId);
@@ -731,8 +758,23 @@ async function bootstrap(): Promise<void> {
       createWelcomeWindow();
     }
   } else {
-    createWelcomeWindow();
+    const settings = services.config.get();
+    const restored = await restoreSessionWindows({
+      store: sessionStore,
+      restoreEnabled: settings.restoreSession !== false,
+      createWindow: () => undefined,
+      openFile: async (filePath: string) => {
+        await openPath(filePath);
+      },
+    });
+    if (restored.skipped.length > 0) {
+      services.logger.warn('Skipped missing session files', restored.skipped.join(', '));
+    }
+    if (restored.restored === 0) {
+      createWelcomeWindow();
+    }
   }
+  sessionRecorder.flush();
   for (const queuedPath of pendingOpenPaths.splice(0)) {
     await openPath(queuedPath);
   }
