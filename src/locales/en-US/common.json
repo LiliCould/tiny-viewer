@@ -171,7 +171,8 @@
     "modeSource": "Source",
     "modeEdit": "Live preview",
     "modeRead": "Reading",
-    "modeUnavailable": "Available in the three-mode editing milestone"
+    "modeUnavailable": "Available in the three-mode editing milestone",
+    "taskToggle": "Toggle task completion"
   },
   "reader": {
     "label": "Reader",

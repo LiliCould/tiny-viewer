@@ -171,7 +171,8 @@
     "modeSource": "源码",
     "modeEdit": "即时渲染",
     "modeRead": "阅读",
-    "modeUnavailable": "将在三态编辑阶段提供"
+    "modeUnavailable": "将在三态编辑阶段提供",
+    "taskToggle": "切换任务完成状态"
   },
   "reader": {
     "label": "阅读区",

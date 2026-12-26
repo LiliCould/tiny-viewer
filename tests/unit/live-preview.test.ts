@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { undo } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +7,7 @@ import { EditorController } from '../../src/renderer/editor/EditorController';
 import { livePreviewExtension } from '../../src/renderer/editor/livePreview';
 import { editModeExtensions } from '../../src/renderer/editor/markdownLanguage';
 import type { ImageResolution } from '../../src/renderer/markdown/images';
+import type { MarkdownPluginOptions } from '../../src/renderer/markdown/markdownIt';
 
 const views: EditorView[] = [];
 const parents: HTMLElement[] = [];
@@ -29,7 +31,7 @@ function resolveImage(src: string): ImageResolution {
   return { kind: 'blocked' };
 }
 
-function createEditor(doc: string, selectionAnchor = doc.length) {
+function createEditor(doc: string, selectionAnchor = doc.length, plugins?: MarkdownPluginOptions) {
   const parent = document.createElement('div');
   document.body.append(parent);
   parents.push(parent);
@@ -45,6 +47,8 @@ function createEditor(doc: string, selectionAnchor = doc.length) {
           onOpenLink,
           resolveImage,
           imageFallbackText: () => '图片不可用',
+          taskToggleLabel: () => '切换任务完成状态',
+          ...(plugins === undefined ? {} : { plugins }),
         }),
       ],
     }),
@@ -118,6 +122,7 @@ describe('live preview decorations', () => {
             onOpenLink: vi.fn(),
             resolveImage,
             imageFallbackText: () => '图片不可用',
+            taskToggleLabel: () => '切换任务完成状态',
           }),
         ],
       }),
@@ -146,7 +151,82 @@ describe('live preview decorations', () => {
     expect(codeText).toContain('const a = 1');
     expect(view.dom.querySelector('.cm-content')?.textContent).not.toContain('```');
     expect(view.dom.querySelector('.tv-hr')).not.toBeNull();
+    expect(view.dom.querySelectorAll('.tv-task-checkbox')).toHaveLength(1);
+  });
+
+  it('renders clickable task checkboxes in live preview and toggles only the marker with undo support', () => {
+    const onDirty = vi.fn<(docId: string) => void>();
+    const controller = new EditorController({
+      onDirty,
+      taskToggleLabel: () => '切换任务完成状态',
+    });
+    const view = new EditorView();
+    views.push(view);
+    controller.attach(view);
+    const doc = '- [ ] task one\n- [x] done\n';
+    controller.createDocument('a', doc, 'edit');
+    controller.activate('a');
+    view.dispatch({ selection: { anchor: doc.length } });
+
+    const checkboxes = view.dom.querySelectorAll<HTMLInputElement>('.tv-task-checkbox');
+    expect(checkboxes).toHaveLength(2);
+    expect(checkboxes[0]?.checked).toBe(false);
+    expect(checkboxes[1]?.checked).toBe(true);
+    expect(checkboxes[0]?.getAttribute('aria-label')).toBe('切换任务完成状态');
+    expect(view.dom.querySelector('.cm-content')?.textContent).not.toContain('[ ]');
+    expect(view.dom.querySelectorAll('.tv-list-bullet')).toHaveLength(0);
+
+    checkboxes[0]?.click();
+    expect(controller.getText('a')).toBe('- [x] task one\n- [x] done\n');
+    expect(onDirty).toHaveBeenLastCalledWith('a');
+    expect(view.state.selection.main.head).toBe(doc.length);
+
+    expect(undo(view)).toBe(true);
+    expect(controller.getText('a')).toBe(doc);
+  });
+
+  it('renders inline and block KaTeX math widgets and reveals source when selected', () => {
+    const doc = 'Inline $E=mc^2$ math\n\n$$\na+b\n$$\n\ntail';
+    const { view } = createEditor(doc, doc.length);
+    expect(view.dom.querySelector('.tv-math-inline .katex')).not.toBeNull();
+    expect(view.dom.querySelector('.tv-math-block .katex')).not.toBeNull();
+    expect(view.dom.querySelector('.tv-math-inline')).not.toBeNull();
+    expect(view.dom.querySelector('.tv-math-block')).not.toBeNull();
+
+    const inlineStart = doc.indexOf('$E=mc^2$');
+    view.dispatch({ selection: { anchor: inlineStart + 1 } });
+    expect(view.dom.querySelector('.tv-math-inline')).toBeNull();
+    expect(view.dom.querySelector('.cm-content')?.textContent).toContain('$E=mc^2$');
+    expect(view.dom.querySelector('.tv-math-block')).not.toBeNull();
+
+    const blockStart = doc.indexOf('$$');
+    view.dispatch({ selection: { anchor: blockStart + 1 } });
+    expect(view.dom.querySelector('.tv-math-block')).toBeNull();
+    expect(view.dom.querySelector('.cm-content')?.textContent).toContain('$$');
+    expect(view.dom.querySelector('.tv-math-inline')).not.toBeNull();
+  });
+
+  it('respects plugin switches and updates live preview when plugins change', () => {
+    const controller = new EditorController();
+    const view = new EditorView();
+    views.push(view);
+    controller.attach(view);
+    const doc = '- [ ] task\n\ninline $x^2$\n';
+    controller.createDocument('a', doc, 'edit');
+    controller.activate('a');
+    view.dispatch({ selection: { anchor: doc.length } });
+    expect(view.dom.querySelector('.tv-task-checkbox')).not.toBeNull();
+    expect(view.dom.querySelector('.tv-math-inline')).not.toBeNull();
+
+    controller.setPlugins({ taskList: false, math: false });
+    expect(view.dom.querySelector('.tv-task-checkbox')).toBeNull();
+    expect(view.dom.querySelector('.tv-math-inline')).toBeNull();
     expect(view.dom.querySelector('.cm-content')?.textContent).toContain('[ ] task');
+    expect(view.dom.querySelector('.cm-content')?.textContent).toContain('$x^2$');
+
+    controller.setPlugins({ taskList: true, math: true });
+    expect(view.dom.querySelector('.tv-task-checkbox')).not.toBeNull();
+    expect(view.dom.querySelector('.tv-math-inline')).not.toBeNull();
   });
 });
 

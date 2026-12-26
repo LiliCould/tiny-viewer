@@ -8,6 +8,7 @@ import {
 import { EditorView } from '@codemirror/view';
 import { DEFAULT_EDITOR_MODE, type EditorMode } from '../../shared/constants/editor';
 import type { ImageResolution } from '../markdown/images';
+import type { MarkdownPluginOptions } from '../markdown/markdownIt';
 import { sourceLineToCmLine } from '../markdown/scrollMapping';
 import { sourceEditorBaseExtensions } from './editorTheme';
 import {
@@ -37,6 +38,10 @@ export interface EditorControllerOptions {
   resolveImage?(docId: string, src: string): ImageResolution;
   /** 图片占位文案（由渲染层 i18n 提供）。 */
   imageFallbackText?(): string;
+  /** 即时渲染任务复选框无障碍文案（由渲染层 i18n 提供）。 */
+  taskToggleLabel?(): string;
+  /** 即时渲染启用的 Markdown 扩展插件。 */
+  plugins?: MarkdownPluginOptions;
   /** 活动文档光标所在 1 基行号变化。 */
   onCursorLineChange?(docId: string, line: number): void;
   /** 即时渲染态点击表格时激活编辑会话。 */
@@ -73,6 +78,8 @@ export class EditorController {
   private readonly onOpenLink: ((docId: string, href: string) => void) | undefined;
   private readonly resolveImage: ((docId: string, src: string) => ImageResolution) | undefined;
   private readonly imageFallbackText: (() => string) | undefined;
+  private readonly taskToggleLabel: (() => string) | undefined;
+  private plugins: MarkdownPluginOptions;
   private readonly onCursorLineChange: ((docId: string, line: number) => void) | undefined;
   private readonly onTableActivate: ((docId: string, range: TableRange) => void) | undefined;
   private readonly onTableSessionChange: ((session: TableSession | null) => void) | undefined;
@@ -88,6 +95,8 @@ export class EditorController {
     this.onOpenLink = options.onOpenLink;
     this.resolveImage = options.resolveImage;
     this.imageFallbackText = options.imageFallbackText;
+    this.taskToggleLabel = options.taskToggleLabel;
+    this.plugins = { ...options.plugins };
     this.onCursorLineChange = options.onCursorLineChange;
     this.onTableActivate = options.onTableActivate;
     this.onTableSessionChange = options.onTableSessionChange;
@@ -100,6 +109,8 @@ export class EditorController {
       },
       resolveImage: (src) => this.resolveImage?.(docId, src) ?? { kind: 'blocked' },
       imageFallbackText: () => this.imageFallbackText?.() ?? '',
+      taskToggleLabel: () => this.taskToggleLabel?.() ?? '',
+      plugins: this.plugins,
     };
   }
 
@@ -229,6 +240,32 @@ export class EditorController {
       effects: this.modeCompartment.reconfigure(this.modeExtensions(docId, mode)),
     });
     this.states.set(docId, transaction.state);
+  }
+
+  /** 更新即时渲染使用的 Markdown 插件开关，并刷新所有编辑态文档的装饰。 */
+  setPlugins(plugins: MarkdownPluginOptions): void {
+    const same =
+      (plugins.taskList ?? true) === (this.plugins.taskList ?? true) &&
+      (plugins.footnote ?? true) === (this.plugins.footnote ?? true) &&
+      (plugins.math ?? true) === (this.plugins.math ?? true) &&
+      (plugins.inlineHtml ?? false) === (this.plugins.inlineHtml ?? false) &&
+      (plugins.mermaid ?? false) === (this.plugins.mermaid ?? false);
+    if (same) {
+      return;
+    }
+    this.plugins = { ...plugins };
+    for (const [docId, storedState] of [...this.states.entries()]) {
+      if (this.getMode(docId) !== 'edit') {
+        continue;
+      }
+      const reconfigure = this.modeCompartment.reconfigure(this.modeExtensions(docId, 'edit'));
+      if (this.activeId === docId && this.view !== null) {
+        this.view.dispatch({ effects: reconfigure });
+        this.states.set(docId, this.view.state);
+      } else {
+        this.states.set(docId, storedState.update({ effects: reconfigure }).state);
+      }
+    }
   }
 
   /** 请求重建活动文档的即时渲染装饰（例如另存为改变文档路径后刷新图片 URL）。 */

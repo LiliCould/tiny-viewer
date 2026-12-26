@@ -95,6 +95,7 @@ function AppContent() {
         resolveImage: (docId, src) =>
           resolveImageSource(src, documentStore.getState().docs[docId]?.filePath ?? null),
         imageFallbackText: () => rendererI18n.t('reader.imageUnavailable'),
+        taskToggleLabel: () => rendererI18n.t('editor.taskToggle'),
         onCursorLineChange: (_docId, line) => {
           setActiveCursorLine(line);
         },
@@ -108,6 +109,15 @@ function AppContent() {
     builtins: { ...DEFAULT_BUILTIN_PLUGIN_STATE },
     installed: {},
   });
+  useEffect(() => {
+    controller.setPlugins({
+      taskList: pluginState.builtins['task-list'] ?? true,
+      footnote: pluginState.builtins.footnote ?? true,
+      math: pluginState.builtins.math ?? true,
+      inlineHtml: pluginState.builtins['inline-html'] ?? false,
+      mermaid: pluginState.installed.mermaid?.enabled ?? false,
+    });
+  }, [controller, pluginState]);
   const commandDispatchRef = useRef<(commandId: CommandId) => void>(() => undefined);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);

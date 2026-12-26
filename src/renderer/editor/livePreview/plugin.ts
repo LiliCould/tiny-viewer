@@ -9,12 +9,25 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import type { ImageResolution } from '../../markdown/images';
-import { BulletWidget, HrWidget, ImageWidget } from './widgets';
+import type { MarkdownPluginOptions } from '../../markdown/markdownIt';
+import {
+  collectCodeRanges,
+  collectMathSyntax,
+  findTaskCheckbox,
+  isSelectionActive,
+  overlapsAny,
+  type MathSyntax,
+  type TaskCheckboxMatch,
+} from './extendedMarkdown';
+import { mathPreviewExtension } from './mathPreview';
+import { BulletWidget, HrWidget, ImageWidget, TaskCheckboxWidget } from './widgets';
 
 export interface LivePreviewOptions {
   onOpenLink(href: string): void;
   resolveImage(src: string): ImageResolution;
   imageFallbackText(): string;
+  taskToggleLabel?(): string;
+  plugins?: MarkdownPluginOptions;
 }
 
 export const refreshLivePreviewEffect = StateEffect.define<null>();
@@ -30,14 +43,6 @@ const HIDDEN_MARK_TYPES = new Set([
   'QuoteMark',
   'ListMark',
 ]);
-
-function isSelectionActive(state: EditorState, from: number, to: number): boolean {
-  const selection = state.selection.main;
-  if (selection.empty) {
-    return from <= selection.head && selection.head < to;
-  }
-  return selection.from <= to && selection.to >= from;
-}
 
 function findDescendant(node: SyntaxNode | null, name: string): SyntaxNode | null {
   let child: SyntaxNode | null = node?.firstChild ?? null;
@@ -72,12 +77,54 @@ function addLineDecorations(
 function buildDecorations(view: EditorView, options: LivePreviewOptions): DecorationSet {
   const { state } = view;
   const decorations: Range<Decoration>[] = [];
-  const ranges =
+  const visibleRanges =
     view.visibleRanges.length > 0 ? view.visibleRanges : [{ from: 0, to: state.doc.length }];
-  const parseTo = ranges[ranges.length - 1]?.to ?? state.doc.length;
+  const parseTo = visibleRanges[visibleRanges.length - 1]?.to ?? state.doc.length;
   const tree = ensureSyntaxTree(state, parseTo, 1000) ?? syntaxTree(state);
+  const codeRanges = collectCodeRanges(tree, parseTo);
+  const plugins = {
+    taskList: options.plugins?.taskList ?? true,
+    math: options.plugins?.math ?? true,
+  };
 
-  for (const visible of ranges) {
+  const visibleLines = new Set<number>();
+  for (const visible of visibleRanges) {
+    const startLine = state.doc.lineAt(visible.from).number;
+    const endPos = Math.min(visible.to, state.doc.length);
+    const lineAt = endPos > visible.from ? endPos - 1 : visible.from;
+    const endLine = state.doc.lineAt(Math.min(Math.max(0, lineAt), state.doc.length)).number;
+    for (let lineNumber = startLine; lineNumber <= endLine; lineNumber += 1) {
+      visibleLines.add(lineNumber);
+    }
+  }
+
+  const taskLines = new Map<number, TaskCheckboxMatch>();
+  if (plugins.taskList) {
+    for (const lineNumber of [...visibleLines].sort((a, b) => a - b)) {
+      const line = state.doc.line(lineNumber);
+      if (overlapsAny(codeRanges, line.from, line.to)) {
+        continue;
+      }
+      const match = findTaskCheckbox(state.doc, lineNumber);
+      if (match === null) {
+        continue;
+      }
+      taskLines.set(lineNumber, match);
+      decorations.push(
+        Decoration.replace({
+          widget: new TaskCheckboxWidget(
+            match.from,
+            match.checked,
+            options.taskToggleLabel?.() ?? '',
+          ),
+        }).range(match.from, match.to),
+      );
+    }
+  }
+
+  const mathSyntax: MathSyntax[] = plugins.math ? collectMathSyntax(state.doc, codeRanges) : [];
+
+  for (const visible of visibleRanges) {
     tree.iterate({
       from: visible.from,
       to: visible.to,
@@ -86,6 +133,9 @@ function buildDecorations(view: EditorView, options: LivePreviewOptions): Decora
         const name = node.type.name;
         const nodeFrom = node.from;
         const nodeTo = node.to;
+        if (mathSyntax.some((syntax) => nodeFrom >= syntax.from && nodeTo <= syntax.to)) {
+          return false;
+        }
 
         const headingMatch = HEADING_PATTERN.exec(name);
         if (headingMatch) {
@@ -165,6 +215,17 @@ function buildDecorations(view: EditorView, options: LivePreviewOptions): Decora
             return true;
           }
           if (name === 'ListMark') {
+            const lineNumber = state.doc.lineAt(nodeFrom).number;
+            if (taskLines.has(lineNumber)) {
+              let hideTo = nodeTo;
+              if (hideTo < state.doc.length && state.doc.sliceString(hideTo, hideTo + 1) === ' ') {
+                hideTo += 1;
+              }
+              if (hideTo > nodeFrom) {
+                decorations.push(Decoration.replace({}).range(nodeFrom, hideTo));
+              }
+              return true;
+            }
             const grandParentName = parent.parent?.type.name;
             if (grandParentName === 'BulletList') {
               decorations.push(
@@ -225,6 +286,7 @@ export function livePreviewExtension(options: LivePreviewOptions): Extension {
 
   return [
     plugin,
+    mathPreviewExtension({ enabled: options.plugins?.math ?? true }),
     EditorView.domEventHandlers({
       mousedown(event) {
         if ((!event.ctrlKey && !event.metaKey) || event.button !== 0) {
