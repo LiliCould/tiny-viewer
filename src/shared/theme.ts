@@ -16,6 +16,26 @@ export function resolveTheme(setting: ThemeSetting, systemPrefersDark: boolean):
   return 'light';
 }
 
+export interface CustomThemeAppearanceEntry {
+  appearance: ResolvedTheme;
+}
+
+/**
+ * Resolve the effective light/dark appearance for built-in or custom themes.
+ * Custom theme ids are looked up in the supplied registry; unknown custom ids
+ * fall back to the light palette.
+ */
+export function resolveThemeAppearance(
+  setting: ThemeSetting,
+  systemPrefersDark: boolean,
+  customThemes: Readonly<Record<string, CustomThemeAppearanceEntry>> = {},
+): ResolvedTheme {
+  if (setting.startsWith('custom:')) {
+    return customThemes[setting]?.appearance ?? 'light';
+  }
+  return resolveTheme(setting, systemPrefersDark);
+}
+
 /**
  * Stable token order used when exporting the current theme as standalone CSS.
  * 与 `src/renderer/styles/tokens.css` 中的 `--tv-*` 令牌清单保持同步（由单元测试校验）。
