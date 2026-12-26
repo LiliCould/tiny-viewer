@@ -830,19 +830,6 @@ function AppContent() {
 
   const handleSetBuiltinPlugin = useCallback(
     async (id: BuiltinPluginId, enabled: boolean): Promise<void> => {
-      if (id === 'inline-html' && enabled) {
-        const confirmed = await api.dialog
-          .message({
-            type: 'warning',
-            messageKey: 'settings.settingsPluginsInlineHtmlRiskConfirm',
-            confirm: true,
-          })
-          .then((result) => result.confirmed)
-          .catch(() => false);
-        if (!confirmed) {
-          return;
-        }
-      }
       try {
         const next = await api.plugin?.setBuiltinEnabled({ id, enabled });
         if (next) {

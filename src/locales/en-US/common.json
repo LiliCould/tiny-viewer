@@ -283,6 +283,7 @@
     "settingsPluginsOfficialBadge": "Official",
     "settingsPluginsInstall": "Install online",
     "settingsPluginsInstalled": "Installed and enabled",
-    "settingsPluginsUninstall": "Uninstall"
+    "settingsPluginsUninstall": "Uninstall",
+    "settingsPluginsInlineHtmlRiskTitle": "Enable inline HTML?"
   }
 }

@@ -107,6 +107,7 @@ export function SettingsDialog({
   const { t } = useTranslation();
   const groupPrefix = useId();
   const [activePage, setActivePage] = useState<SettingsPage>('appearance');
+  const [htmlRiskOpen, setHtmlRiskOpen] = useState(false);
   const [error, setError] = useState<ErrorPayload | null>(null);
   const [exportStatus, setExportStatus] = useState<'idle' | 'exporting' | 'success'>('idle');
   const requestGenerationRef = useRef(0);
@@ -163,315 +164,373 @@ export function SettingsDialog({
   const showExportSuccess = exportStatus === 'success';
   const restoreSession = settings.restoreSession ?? true;
 
+  async function handleSetBuiltinPlugin(id: BuiltinPluginId, enabled: boolean): Promise<void> {
+    if (id === 'inline-html' && enabled) {
+      setHtmlRiskOpen(true);
+      return;
+    }
+    await onSetBuiltinPlugin?.(id, enabled);
+  }
+
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className={styles.overlay} />
-        <Dialog.Content className={styles.dialog}>
-          <div className={styles['settings-layout']}>
-            <nav className={styles['settings-nav']} aria-label={t('settings.settingsNavAria')}>
-              <div className={styles['settings-nav-title']}>{t('settings.title')}</div>
-              {NAV_ITEMS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`${styles['nav-item']} ${activePage === item.id ? styles['nav-item-active'] : ''}`}
-                  aria-current={activePage === item.id ? 'page' : undefined}
-                  onClick={() => setActivePage(item.id)}
-                >
-                  {t(item.labelKey)}
-                </button>
-              ))}
-            </nav>
-            <div className={styles['settings-main']}>
-              <div className={styles.header}>
-                <div className={styles.heading}>
-                  <Dialog.Title className={styles.title}>{t('settings.title')}</Dialog.Title>
-                  <Dialog.Description className={styles.description}>
-                    {t('settings.description')}
-                  </Dialog.Description>
+    <>
+      <Dialog.Root open={open} onOpenChange={onOpenChange}>
+        <Dialog.Portal>
+          <Dialog.Overlay className={styles.overlay} />
+          <Dialog.Content className={styles.dialog}>
+            <div className={styles['settings-layout']}>
+              <nav className={styles['settings-nav']} aria-label={t('settings.settingsNavAria')}>
+                <div className={styles['settings-nav-title']}>{t('settings.title')}</div>
+                {NAV_ITEMS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`${styles['nav-item']} ${activePage === item.id ? styles['nav-item-active'] : ''}`}
+                    aria-current={activePage === item.id ? 'page' : undefined}
+                    onClick={() => setActivePage(item.id)}
+                  >
+                    {t(item.labelKey)}
+                  </button>
+                ))}
+              </nav>
+              <div className={styles['settings-main']}>
+                <div className={styles.header}>
+                  <div className={styles.heading}>
+                    <Dialog.Title className={styles.title}>{t('settings.title')}</Dialog.Title>
+                    <Dialog.Description className={styles.description}>
+                      {t('settings.description')}
+                    </Dialog.Description>
+                  </div>
+                  <button
+                    type="button"
+                    className={styles['close-button']}
+                    aria-label={t('common.close')}
+                    onClick={() => onOpenChange(false)}
+                  >
+                    <X className={styles.icon} aria-hidden="true" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className={styles['close-button']}
-                  aria-label={t('common.close')}
-                  onClick={() => onOpenChange(false)}
-                >
-                  <X className={styles.icon} aria-hidden="true" />
-                </button>
-              </div>
-              <div className={styles['dialog-scroll']}>
-                <div
-                  className={`${styles.page} ${activePage === 'appearance' ? styles['page-active'] : ''}`}
-                >
-                  <div className={styles.fields}>
-                    <fieldset className={styles.fieldset}>
-                      <legend className={styles.legend}>{t('settings.appearanceLegend')}</legend>
-                      <div
-                        className={styles.options}
-                        role="group"
-                        aria-label={t('settings.themeLegend')}
-                      >
-                        <RadioOption
-                          name={themeGroupName}
-                          checked={settings.theme === 'system'}
-                          onChange={() => {
-                            void handleUpdate({ theme: 'system' });
-                          }}
+                <div className={styles['dialog-scroll']}>
+                  <div
+                    className={`${styles.page} ${activePage === 'appearance' ? styles['page-active'] : ''}`}
+                  >
+                    <div className={styles.fields}>
+                      <fieldset className={styles.fieldset}>
+                        <legend className={styles.legend}>{t('settings.appearanceLegend')}</legend>
+                        <div
+                          className={styles.options}
+                          role="group"
+                          aria-label={t('settings.themeLegend')}
                         >
-                          <span className={styles['option-text']}>
-                            <span className={styles['option-label']}>
-                              {t('settings.themeSystem')}
-                            </span>
-                            <span className={styles['option-description']}>
-                              {t('settings.themeSystemDescription')}
-                            </span>
-                          </span>
-                        </RadioOption>
-                        <RadioOption
-                          name={themeGroupName}
-                          checked={settings.theme === 'light'}
-                          onChange={() => {
-                            void handleUpdate({ theme: 'light' });
-                          }}
-                        >
-                          <span className={styles['option-text']}>
-                            <span className={styles['option-label']}>
-                              {t('settings.themeLight')}
-                            </span>
-                            <span className={styles['option-description']}>
-                              {t('settings.themeLightDescription')}
-                            </span>
-                          </span>
-                        </RadioOption>
-                        <RadioOption
-                          name={themeGroupName}
-                          checked={settings.theme === 'dark'}
-                          onChange={() => {
-                            void handleUpdate({ theme: 'dark' });
-                          }}
-                        >
-                          <span className={styles['option-text']}>
-                            <span className={styles['option-label']}>
-                              {t('settings.themeDark')}
-                            </span>
-                            <span className={styles['option-description']}>
-                              {t('settings.themeDarkDescription')}
-                            </span>
-                          </span>
-                        </RadioOption>
-                        {customThemes.map((theme) => (
-                          <div key={theme.id} className={styles['custom-theme-row']}>
-                            <ThemeRadioOption
-                              name={themeGroupName}
-                              checked={settings.theme === theme.id}
-                              onChange={() => {
-                                void handleUpdate({ theme: theme.id });
-                              }}
-                            >
-                              <span className={styles['option-text']}>
-                                <span className={styles['option-label']}>{theme.name}</span>
-                                <span className={styles['option-description']}>
-                                  {t('settings.customThemesHint')}
-                                </span>
+                          <RadioOption
+                            name={themeGroupName}
+                            checked={settings.theme === 'system'}
+                            onChange={() => {
+                              void handleUpdate({ theme: 'system' });
+                            }}
+                          >
+                            <span className={styles['option-text']}>
+                              <span className={styles['option-label']}>
+                                {t('settings.themeSystem')}
                               </span>
-                            </ThemeRadioOption>
-                            {onRemoveTheme ? (
-                              <button
-                                type="button"
-                                className={styles['secondary-button']}
-                                onClick={() => {
-                                  void onRemoveTheme(theme.id);
+                              <span className={styles['option-description']}>
+                                {t('settings.themeSystemDescription')}
+                              </span>
+                            </span>
+                          </RadioOption>
+                          <RadioOption
+                            name={themeGroupName}
+                            checked={settings.theme === 'light'}
+                            onChange={() => {
+                              void handleUpdate({ theme: 'light' });
+                            }}
+                          >
+                            <span className={styles['option-text']}>
+                              <span className={styles['option-label']}>
+                                {t('settings.themeLight')}
+                              </span>
+                              <span className={styles['option-description']}>
+                                {t('settings.themeLightDescription')}
+                              </span>
+                            </span>
+                          </RadioOption>
+                          <RadioOption
+                            name={themeGroupName}
+                            checked={settings.theme === 'dark'}
+                            onChange={() => {
+                              void handleUpdate({ theme: 'dark' });
+                            }}
+                          >
+                            <span className={styles['option-text']}>
+                              <span className={styles['option-label']}>
+                                {t('settings.themeDark')}
+                              </span>
+                              <span className={styles['option-description']}>
+                                {t('settings.themeDarkDescription')}
+                              </span>
+                            </span>
+                          </RadioOption>
+                          {customThemes.map((theme) => (
+                            <div key={theme.id} className={styles['custom-theme-row']}>
+                              <ThemeRadioOption
+                                name={themeGroupName}
+                                checked={settings.theme === theme.id}
+                                onChange={() => {
+                                  void handleUpdate({ theme: theme.id });
                                 }}
                               >
-                                {t('settings.removeCustomTheme')}
-                              </button>
-                            ) : null}
-                          </div>
-                        ))}
-                      </div>
-                      <legend className={styles.legend}>{t('settings.customThemesLegend')}</legend>
-                      {customThemes.length === 0 ? (
-                        <p className={styles.note}>{t('settings.customThemesEmpty')}</p>
-                      ) : null}
-                      <div className={styles['export-row']}>
-                        <button
-                          type="button"
-                          className={styles['secondary-button']}
-                          onClick={() => {
-                            void onImportTheme?.();
-                          }}
-                        >
-                          {t('settings.importCustomTheme')}
-                        </button>
-                        <span className={styles.note}>{t('settings.customThemeImportHint')}</span>
-                      </div>
-                      <span className={styles['field-label']}>{t('settings.docWidthLegend')}</span>
-                      <div
-                        className={styles['width-options']}
-                        role="group"
-                        aria-label={t('settings.docWidthLegend')}
-                      >
-                        {DOC_WIDTH_OPTIONS.map(({ value, labelKey }) => (
-                          <label key={value} className={styles['width-option']}>
-                            <input
-                              type="radio"
-                              className={styles['radio-input']}
-                              name={docWidthGroupName}
-                              checked={activeDocWidth === value}
-                              onChange={() => {
-                                void handleUpdate({ docWidth: value });
-                              }}
-                            />
-                            <span>{t(labelKey)}</span>
-                          </label>
-                        ))}
-                      </div>
-                      <p className={styles.note}>{t('settings.docWidthNote')}</p>
-                      <div className={styles['export-row']}>
-                        <button
-                          type="button"
-                          className={styles['secondary-button']}
-                          disabled={exportStatus === 'exporting'}
-                          onClick={() => {
-                            void handleExportTheme();
-                          }}
-                        >
-                          {t('settings.exportThemeCss')}
-                        </button>
-                        <span className={styles.note}>{t('settings.exportThemeHint')}</span>
-                      </div>
-                      {showExportSuccess ? (
-                        <p role="status" className={styles.success}>
-                          {t('settings.exportThemeSuccess')}
-                        </p>
-                      ) : null}
-                    </fieldset>
-                  </div>
-                </div>
-
-                <div
-                  className={`${styles.page} ${activePage === 'language' ? styles['page-active'] : ''}`}
-                >
-                  <div className={styles.fields}>
-                    <fieldset className={styles.fieldset}>
-                      <legend className={styles.legend}>{t('settings.languageLegend')}</legend>
-                      <div className={styles.options}>
-                        <RadioOption
-                          name={languageGroupName}
-                          checked={settings.language === 'system'}
-                          onChange={() => {
-                            void handleUpdate({ language: 'system' });
-                          }}
-                        >
-                          {t('settings.languageSystem')}
-                        </RadioOption>
-                        <RadioOption
-                          name={languageGroupName}
-                          checked={settings.language === 'zh-CN'}
-                          onChange={() => {
-                            void handleUpdate({ language: 'zh-CN' });
-                          }}
-                        >
-                          {t('settings.languageZhCn')}
-                        </RadioOption>
-                        <RadioOption
-                          name={languageGroupName}
-                          checked={settings.language === 'en-US'}
-                          onChange={() => {
-                            void handleUpdate({ language: 'en-US' });
-                          }}
-                        >
-                          {t('settings.languageEnUs')}
-                        </RadioOption>
-                      </div>
-                    </fieldset>
-                  </div>
-                </div>
-
-                <div
-                  className={`${styles.page} ${activePage === 'page' ? styles['page-active'] : ''}`}
-                >
-                  <div className={styles.fields}>
-                    <fieldset className={styles.fieldset}>
-                      <legend className={styles.legend}>{t('settings.pageModeLegend')}</legend>
-                      <div className={styles.options}>
-                        <RadioOption
-                          name={pageModeGroupName}
-                          checked={settings.pageMode === 'multi-tab'}
-                          onChange={() => {
-                            void handleUpdate({ pageMode: 'multi-tab' });
-                          }}
-                        >
-                          {t('settings.pageModeMultiTab')}
-                        </RadioOption>
-                        <RadioOption
-                          name={pageModeGroupName}
-                          checked={settings.pageMode === 'single-page'}
-                          onChange={() => {
-                            void handleUpdate({ pageMode: 'single-page' });
-                          }}
-                        >
-                          {t('settings.pageModeSinglePage')}
-                        </RadioOption>
-                      </div>
-                      <p className={styles.note}>{t('settings.pageModeNote')}</p>
-                    </fieldset>
-                    <fieldset className={styles.fieldset}>
-                      <legend className={styles.legend}>
-                        {t('settings.restoreSessionLegend')}
-                      </legend>
-                      <label className={styles['toggle-row']}>
-                        <span className={styles['option-text']}>
-                          <span className={styles['option-label']}>
-                            {t('settings.restoreSessionLabel')}
-                          </span>
-                          <span className={styles['option-description']}>
-                            {t('settings.restoreSessionDescription')}
-                          </span>
+                                <span className={styles['option-text']}>
+                                  <span className={styles['option-label']}>{theme.name}</span>
+                                  <span className={styles['option-description']}>
+                                    {t('settings.customThemesHint')}
+                                  </span>
+                                </span>
+                              </ThemeRadioOption>
+                              {onRemoveTheme ? (
+                                <button
+                                  type="button"
+                                  className={styles['secondary-button']}
+                                  onClick={() => {
+                                    void onRemoveTheme(theme.id);
+                                  }}
+                                >
+                                  {t('settings.removeCustomTheme')}
+                                </button>
+                              ) : null}
+                            </div>
+                          ))}
+                        </div>
+                        <legend className={styles.legend}>
+                          {t('settings.customThemesLegend')}
+                        </legend>
+                        {customThemes.length === 0 ? (
+                          <p className={styles.note}>{t('settings.customThemesEmpty')}</p>
+                        ) : null}
+                        <div className={styles['export-row']}>
+                          <button
+                            type="button"
+                            className={styles['secondary-button']}
+                            onClick={() => {
+                              void onImportTheme?.();
+                            }}
+                          >
+                            {t('settings.importCustomTheme')}
+                          </button>
+                          <span className={styles.note}>{t('settings.customThemeImportHint')}</span>
+                        </div>
+                        <span className={styles['field-label']}>
+                          {t('settings.docWidthLegend')}
                         </span>
-                        <input
-                          type="checkbox"
-                          className={styles['session-checkbox']}
-                          checked={restoreSession}
-                          onChange={(event) => {
-                            void handleUpdate({ restoreSession: event.target.checked });
-                          }}
-                        />
-                      </label>
-                    </fieldset>
+                        <div
+                          className={styles['width-options']}
+                          role="group"
+                          aria-label={t('settings.docWidthLegend')}
+                        >
+                          {DOC_WIDTH_OPTIONS.map(({ value, labelKey }) => (
+                            <label key={value} className={styles['width-option']}>
+                              <input
+                                type="radio"
+                                className={styles['radio-input']}
+                                name={docWidthGroupName}
+                                checked={activeDocWidth === value}
+                                onChange={() => {
+                                  void handleUpdate({ docWidth: value });
+                                }}
+                              />
+                              <span>{t(labelKey)}</span>
+                            </label>
+                          ))}
+                        </div>
+                        <p className={styles.note}>{t('settings.docWidthNote')}</p>
+                        <div className={styles['export-row']}>
+                          <button
+                            type="button"
+                            className={styles['secondary-button']}
+                            disabled={exportStatus === 'exporting'}
+                            onClick={() => {
+                              void handleExportTheme();
+                            }}
+                          >
+                            {t('settings.exportThemeCss')}
+                          </button>
+                          <span className={styles.note}>{t('settings.exportThemeHint')}</span>
+                        </div>
+                        {showExportSuccess ? (
+                          <p role="status" className={styles.success}>
+                            {t('settings.exportThemeSuccess')}
+                          </p>
+                        ) : null}
+                      </fieldset>
+                    </div>
                   </div>
-                </div>
 
-                <div
-                  className={`${styles.page} ${activePage === 'plugins' ? styles['page-active'] : ''}`}
-                >
-                  <PluginsSettings
-                    pluginState={pluginState}
-                    onSetBuiltinPlugin={onSetBuiltinPlugin}
-                    onInstallOfficialPlugin={onInstallOfficialPlugin}
-                    onUninstallOfficialPlugin={onUninstallOfficialPlugin}
-                  />
-                </div>
-                <div
-                  className={`${styles.page} ${activePage === 'sources' ? styles['page-active'] : ''}`}
-                >
-                  <SourcesSettings
-                    downloadSource={downloadSource}
-                    onSetDownloadSource={onSetDownloadSource}
-                  />
-                </div>
+                  <div
+                    className={`${styles.page} ${activePage === 'language' ? styles['page-active'] : ''}`}
+                  >
+                    <div className={styles.fields}>
+                      <fieldset className={styles.fieldset}>
+                        <legend className={styles.legend}>{t('settings.languageLegend')}</legend>
+                        <div className={styles.options}>
+                          <RadioOption
+                            name={languageGroupName}
+                            checked={settings.language === 'system'}
+                            onChange={() => {
+                              void handleUpdate({ language: 'system' });
+                            }}
+                          >
+                            {t('settings.languageSystem')}
+                          </RadioOption>
+                          <RadioOption
+                            name={languageGroupName}
+                            checked={settings.language === 'zh-CN'}
+                            onChange={() => {
+                              void handleUpdate({ language: 'zh-CN' });
+                            }}
+                          >
+                            {t('settings.languageZhCn')}
+                          </RadioOption>
+                          <RadioOption
+                            name={languageGroupName}
+                            checked={settings.language === 'en-US'}
+                            onChange={() => {
+                              void handleUpdate({ language: 'en-US' });
+                            }}
+                          >
+                            {t('settings.languageEnUs')}
+                          </RadioOption>
+                        </div>
+                      </fieldset>
+                    </div>
+                  </div>
 
-                {errorMessage ? (
-                  <p role="alert" className={styles.error}>
-                    {errorMessage}
-                  </p>
-                ) : null}
+                  <div
+                    className={`${styles.page} ${activePage === 'page' ? styles['page-active'] : ''}`}
+                  >
+                    <div className={styles.fields}>
+                      <fieldset className={styles.fieldset}>
+                        <legend className={styles.legend}>{t('settings.pageModeLegend')}</legend>
+                        <div className={styles.options}>
+                          <RadioOption
+                            name={pageModeGroupName}
+                            checked={settings.pageMode === 'multi-tab'}
+                            onChange={() => {
+                              void handleUpdate({ pageMode: 'multi-tab' });
+                            }}
+                          >
+                            {t('settings.pageModeMultiTab')}
+                          </RadioOption>
+                          <RadioOption
+                            name={pageModeGroupName}
+                            checked={settings.pageMode === 'single-page'}
+                            onChange={() => {
+                              void handleUpdate({ pageMode: 'single-page' });
+                            }}
+                          >
+                            {t('settings.pageModeSinglePage')}
+                          </RadioOption>
+                        </div>
+                        <p className={styles.note}>{t('settings.pageModeNote')}</p>
+                      </fieldset>
+                      <fieldset className={styles.fieldset}>
+                        <legend className={styles.legend}>
+                          {t('settings.restoreSessionLegend')}
+                        </legend>
+                        <label className={styles['toggle-row']}>
+                          <span className={styles['option-text']}>
+                            <span className={styles['option-label']}>
+                              {t('settings.restoreSessionLabel')}
+                            </span>
+                            <span className={styles['option-description']}>
+                              {t('settings.restoreSessionDescription')}
+                            </span>
+                          </span>
+                          <input
+                            type="checkbox"
+                            className={styles['session-checkbox']}
+                            checked={restoreSession}
+                            onChange={(event) => {
+                              void handleUpdate({ restoreSession: event.target.checked });
+                            }}
+                          />
+                        </label>
+                      </fieldset>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`${styles.page} ${activePage === 'plugins' ? styles['page-active'] : ''}`}
+                  >
+                    <PluginsSettings
+                      pluginState={pluginState}
+                      onSetBuiltinPlugin={handleSetBuiltinPlugin}
+                      onInstallOfficialPlugin={onInstallOfficialPlugin}
+                      onUninstallOfficialPlugin={onUninstallOfficialPlugin}
+                    />
+                  </div>
+                  <div
+                    className={`${styles.page} ${activePage === 'sources' ? styles['page-active'] : ''}`}
+                  >
+                    <SourcesSettings
+                      downloadSource={downloadSource}
+                      onSetDownloadSource={onSetDownloadSource}
+                    />
+                  </div>
+
+                  {errorMessage ? (
+                    <p role="alert" className={styles.error}>
+                      {errorMessage}
+                    </p>
+                  ) : null}
+                </div>
               </div>
             </div>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+      <Dialog.Root open={htmlRiskOpen} onOpenChange={setHtmlRiskOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className={styles.overlay} />
+          <Dialog.Content className={styles['confirm-dialog']}>
+            <div className={styles.header}>
+              <div className={styles.heading}>
+                <Dialog.Title className={styles.title}>
+                  {t('settings.settingsPluginsInlineHtmlRiskTitle')}
+                </Dialog.Title>
+                <Dialog.Description className={styles.description}>
+                  {t('settings.settingsPluginsInlineHtmlRiskConfirm')}
+                </Dialog.Description>
+              </div>
+              <button
+                type="button"
+                className={styles['close-button']}
+                aria-label={t('common.close')}
+                onClick={() => setHtmlRiskOpen(false)}
+              >
+                <X className={styles.icon} aria-hidden="true" />
+              </button>
+            </div>
+            <div className={styles['confirm-actions']}>
+              <button
+                type="button"
+                className={styles['secondary-button']}
+                onClick={() => setHtmlRiskOpen(false)}
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                className={styles['primary-button']}
+                onClick={() => {
+                  setHtmlRiskOpen(false);
+                  void onSetBuiltinPlugin?.('inline-html', true);
+                }}
+              >
+                {t('common.confirm')}
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </>
   );
 }

@@ -283,6 +283,7 @@
     "settingsPluginsOfficialBadge": "官方",
     "settingsPluginsInstall": "在线安装",
     "settingsPluginsInstalled": "已安装并启用",
-    "settingsPluginsUninstall": "卸载"
+    "settingsPluginsUninstall": "卸载",
+    "settingsPluginsInlineHtmlRiskTitle": "启用内嵌 HTML？"
   }
 }
