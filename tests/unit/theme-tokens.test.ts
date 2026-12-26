@@ -158,6 +158,8 @@ describe('light and dark theme tokens', () => {
       '--tv-size-doc-max-width: 48.75rem;',
       '--tv-size-doc-wide-max-width: 65rem;',
       '--tv-size-doc-full-max-width: 100%;',
+      '--tv-size-doc-max-width-cap: 70%;',
+      '--tv-size-doc-wide-max-width-cap: 88%;',
       '--tv-size-welcome-max-width: 40rem;',
       '--tv-size-control-height: 2rem;',
       '--tv-size-control-small: 1.75rem;',
@@ -192,6 +194,19 @@ describe('light and dark theme tokens', () => {
     expect(tokens).toContain('--tv-size-doc-padding-top: 1.25rem;');
     expect(tokens).toContain('--tv-size-doc-padding-inline: 1.875rem;');
     expect(tokens).toContain('--tv-size-doc-padding-bottom: 1.75rem;');
+  });
+
+  it('caps comfortable and wide document widths relative to the content area', () => {
+    const css = readFileSync(tokensPath, 'utf8');
+    expect(css).toContain(
+      '--tv-doc-max-width: min(var(--tv-size-doc-max-width), var(--tv-size-doc-max-width-cap));',
+    );
+    expect(css).toMatch(
+      /:root\[data-doc-width=['"]wide['"]\]\s*\{\s*--tv-doc-max-width: min\(\s*var\(--tv-size-doc-wide-max-width\),\s*var\(--tv-size-doc-wide-max-width-cap\)\s*\);\s*\}/u,
+    );
+    expect(css).toMatch(
+      /:root\[data-doc-width=['"]full['"]\]\s*\{\s*--tv-doc-max-width: var\(--tv-size-doc-full-max-width\);\s*\}/u,
+    );
   });
 
   it('keeps the settings dialog width tied to an existing design token', () => {

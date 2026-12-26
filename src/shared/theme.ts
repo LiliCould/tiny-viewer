@@ -88,6 +88,8 @@ export const THEME_TOKEN_NAMES = [
   '--tv-size-doc-max-width',
   '--tv-size-doc-wide-max-width',
   '--tv-size-doc-full-max-width',
+  '--tv-size-doc-max-width-cap',
+  '--tv-size-doc-wide-max-width-cap',
   '--tv-size-doc-padding-top',
   '--tv-size-doc-padding-inline',
   '--tv-size-doc-padding-bottom',

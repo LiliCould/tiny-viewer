@@ -209,6 +209,10 @@ interface LocaleCommon {
     pageModeSinglePage: string;
     pageModeNote: string;
     settingsNavPage: string;
+    docWidthLegend: string;
+    docWidthComfortable: string;
+    docWidthWide: string;
+    docWidthFull: string;
   };
 }
 
