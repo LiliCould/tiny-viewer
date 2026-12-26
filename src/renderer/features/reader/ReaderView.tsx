@@ -15,6 +15,13 @@ export interface ReaderViewProps {
   onActiveAnchorChange(anchor: string | null): void;
   onLinkClick(href: string): void;
   onToggleTaskLine?(line: number): void;
+  plugins?: {
+    taskList?: boolean;
+    footnote?: boolean;
+    math?: boolean;
+    inlineHtml?: boolean;
+    mermaid?: boolean;
+  };
 }
 
 const HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6';
@@ -29,6 +36,7 @@ export function ReaderView({
   onActiveAnchorChange,
   onLinkClick,
   onToggleTaskLine,
+  plugins,
 }: ReaderViewProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLElement>(null);
@@ -39,8 +47,9 @@ export function ReaderView({
         imageFallbackText,
         docInfoLabel: (count) => t('reader.docInfo', { count }),
         docInfoErrorLabel: t('reader.docInfoError'),
+        ...(plugins === undefined ? {} : { plugins }),
       }),
-    [docFilePath, imageFallbackText, t, text],
+    [docFilePath, imageFallbackText, plugins, t, text],
   );
 
   useEffect(() => {

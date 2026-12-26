@@ -21,6 +21,7 @@ import {
   RecoveryStateSchema,
 } from './recovery';
 import { ThemeDefinitionSchema } from './theme';
+import { BuiltinPluginIdSchema, PluginSourceIdSchema, PluginStateSchema } from './plugin';
 
 const nonBlankString = z
   .string()
@@ -398,6 +399,39 @@ export type ThemeRemoveRequest = z.infer<typeof themeRemoveRequestSchema>;
 export const themeRemoveResponseSchema = z.object({ removed: z.boolean() });
 export type ThemeRemoveResponse = z.infer<typeof themeRemoveResponseSchema>;
 
+export const pluginGetStateRequestSchema = emptyRequestSchema;
+export type PluginGetStateRequest = z.infer<typeof pluginGetStateRequestSchema>;
+export const pluginGetStateResponseSchema = PluginStateSchema;
+export type PluginGetStateResponse = z.infer<typeof pluginGetStateResponseSchema>;
+
+export const pluginSetBuiltinEnabledRequestSchema = z.object({
+  id: BuiltinPluginIdSchema,
+  enabled: z.boolean(),
+});
+export type PluginSetBuiltinEnabledRequest = z.infer<typeof pluginSetBuiltinEnabledRequestSchema>;
+export const pluginSetBuiltinEnabledResponseSchema = PluginStateSchema;
+export type PluginSetBuiltinEnabledResponse = z.infer<typeof pluginSetBuiltinEnabledResponseSchema>;
+
+export const pluginSetInstalledEnabledRequestSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  enabled: z.boolean(),
+});
+export type PluginSetInstalledEnabledRequest = z.infer<
+  typeof pluginSetInstalledEnabledRequestSchema
+>;
+export const pluginSetInstalledEnabledResponseSchema = PluginStateSchema;
+export type PluginSetInstalledEnabledResponse = z.infer<
+  typeof pluginSetInstalledEnabledResponseSchema
+>;
+
+export const pluginSetSourceRequestSchema = z.object({
+  sourceId: PluginSourceIdSchema,
+  remember: z.boolean().optional(),
+});
+export type PluginSetSourceRequest = z.infer<typeof pluginSetSourceRequestSchema>;
+export const pluginSetSourceResponseSchema = z.object({ sourceId: PluginSourceIdSchema });
+export type PluginSetSourceResponse = z.infer<typeof pluginSetSourceResponseSchema>;
+
 /* -------------------------------------------------------------------------- */
 /* recovery                                                                   */
 /* -------------------------------------------------------------------------- */
@@ -591,6 +625,19 @@ export const IPC_SCHEMAS = {
   themeList: { request: themeListRequestSchema, response: themeListResponseSchema },
   themeImport: { request: themeImportRequestSchema, response: themeImportResponseSchema },
   themeRemove: { request: themeRemoveRequestSchema, response: themeRemoveResponseSchema },
+  pluginGetState: { request: pluginGetStateRequestSchema, response: pluginGetStateResponseSchema },
+  pluginSetBuiltinEnabled: {
+    request: pluginSetBuiltinEnabledRequestSchema,
+    response: pluginSetBuiltinEnabledResponseSchema,
+  },
+  pluginSetInstalledEnabled: {
+    request: pluginSetInstalledEnabledRequestSchema,
+    response: pluginSetInstalledEnabledResponseSchema,
+  },
+  pluginSetSource: {
+    request: pluginSetSourceRequestSchema,
+    response: pluginSetSourceResponseSchema,
+  },
   recoveryList: { request: recoveryListRequestSchema, response: recoveryListResponseSchema },
   recoveryLoad: { request: recoveryLoadRequestSchema, response: recoveryLoadResponseSchema },
   recoveryDiscard: {

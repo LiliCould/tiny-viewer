@@ -55,6 +55,11 @@ import type {
   WindowEditCommandRequest,
   WindowEditCommandResponse,
   WindowMinimizeResponse,
+  PluginGetStateResponse,
+  PluginSetBuiltinEnabledRequest,
+  PluginSetInstalledEnabledRequest,
+  PluginSetSourceRequest,
+  PluginSetSourceResponse,
   WindowToggleMaximizeResponse,
   WindowCloseResponse,
   WindowOnCloseRequestEvent,
@@ -264,6 +269,15 @@ const api: TinyViewerApi = {
     list: () => invoke<ThemeListResponse>(IPC.themeList),
     importCss: () => invoke<ThemeImportResponse>(IPC.themeImport),
     remove: (request: ThemeRemoveRequest) => invoke<ThemeRemoveResponse>(IPC.themeRemove, request),
+  },
+  plugin: {
+    getState: () => invoke<PluginGetStateResponse>(IPC.pluginGetState),
+    setBuiltinEnabled: (request: PluginSetBuiltinEnabledRequest) =>
+      invoke<PluginGetStateResponse>(IPC.pluginSetBuiltinEnabled, request),
+    setInstalledEnabled: (request: PluginSetInstalledEnabledRequest) =>
+      invoke<PluginGetStateResponse>(IPC.pluginSetInstalledEnabled, request),
+    setSource: (request: PluginSetSourceRequest) =>
+      invoke<PluginSetSourceResponse>(IPC.pluginSetSource, request),
   },
   getDroppedPath: (file: File): string => webUtils.getPathForFile(file),
 };

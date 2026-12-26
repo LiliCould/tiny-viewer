@@ -29,6 +29,10 @@ import {
   recoveryWriteDraftRequestSchema,
   themeExportCssRequestSchema,
   themeImportRequestSchema,
+  pluginGetStateRequestSchema,
+  pluginSetBuiltinEnabledRequestSchema,
+  pluginSetInstalledEnabledRequestSchema,
+  pluginSetSourceRequestSchema,
   themeListRequestSchema,
   themeRemoveRequestSchema,
   windowCloseRequestSchema,
@@ -817,6 +821,20 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
       return { canceled: true as const };
     }
     return { canceled: false as const, theme: services.themes.importFromPath(picked.path) };
+  });
+
+  handle(IPC.pluginGetState, pluginGetStateRequestSchema, async () => services.plugins.get());
+  handle(IPC.pluginSetBuiltinEnabled, pluginSetBuiltinEnabledRequestSchema, async (request) =>
+    services.plugins.setBuiltinEnabled(request.id, request.enabled),
+  );
+  handle(IPC.pluginSetInstalledEnabled, pluginSetInstalledEnabledRequestSchema, async (request) =>
+    services.plugins.setInstalledEnabled(request.id, request.enabled),
+  );
+  handle(IPC.pluginSetSource, pluginSetSourceRequestSchema, async (request) => {
+    if (request.remember === true) {
+      services.config.update({ pluginDownloadSource: request.sourceId });
+    }
+    return { sourceId: request.sourceId };
   });
 
   handle(IPC.themeRemove, themeRemoveRequestSchema, async (request) => {

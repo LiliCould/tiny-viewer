@@ -7,6 +7,12 @@ import { COMMANDS, type CommandId } from '../../shared/constants/commands';
 import { DEFAULT_EDITOR_MODE, type EditorMode } from '../../shared/constants/editor';
 import { decodeTinyViewerError } from '../../shared/errors';
 import { buildThemeCss } from '../../shared/theme';
+import {
+  DEFAULT_BUILTIN_PLUGIN_STATE,
+  type BuiltinPluginId,
+  type PluginSourceId,
+} from '../../shared/constants/plugin';
+import type { PluginState } from '../../shared/schemas/plugin';
 import type {
   LanguageSetting,
   OpenChoice,
@@ -95,6 +101,11 @@ function AppContent() {
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [customThemes, setCustomThemes] = useState<ThemeDefinition[]>([]);
+  const [pluginState, setPluginState] = useState<PluginState>({
+    schemaVersion: 1,
+    builtins: { ...DEFAULT_BUILTIN_PLUGIN_STATE },
+    installed: {},
+  });
   const commandDispatchRef = useRef<(commandId: CommandId) => void>(() => undefined);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -106,6 +117,24 @@ function AppContent() {
   const settings = useStore(store, (state) => state.settings);
   useAppTheme(settings?.theme, customThemes);
   useDocumentWidth(settings?.docWidth);
+
+  useEffect(() => {
+    if (!ready) {
+      return undefined;
+    }
+    let cancelled = false;
+    void api.plugin
+      ?.getState()
+      .then((next) => {
+        if (!cancelled) {
+          setPluginState(next);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [api, ready]);
 
   useEffect(() => {
     if (!ready) {
@@ -779,6 +808,50 @@ function AppContent() {
     }
   }, [api, reportError]);
 
+  const handleSetBuiltinPlugin = useCallback(
+    async (id: BuiltinPluginId, enabled: boolean): Promise<void> => {
+      if (id === 'inline-html' && enabled) {
+        const confirmed = await api.dialog
+          .message({
+            type: 'warning',
+            messageKey: 'settings.settingsPluginsInlineHtmlRiskConfirm',
+            confirm: true,
+          })
+          .then((result) => result.confirmed)
+          .catch(() => false);
+        if (!confirmed) {
+          return;
+        }
+      }
+      try {
+        const next = await api.plugin?.setBuiltinEnabled({ id, enabled });
+        if (next) {
+          setPluginState(next);
+        } else {
+          setPluginState((current) => ({
+            ...current,
+            builtins: { ...current.builtins, [id]: enabled },
+          }));
+        }
+      } catch (caught) {
+        reportError(caught);
+      }
+    },
+    [api, reportError],
+  );
+
+  const handleSetDownloadSource = useCallback(
+    async (sourceId: PluginSourceId): Promise<void> => {
+      try {
+        await api.plugin?.setSource({ sourceId, remember: true });
+        await handleSettingsUpdate({ pluginDownloadSource: sourceId });
+      } catch (caught) {
+        reportError(caught);
+      }
+    },
+    [api, handleSettingsUpdate, reportError],
+  );
+
   const handleImportTheme = useCallback(async (): Promise<void> => {
     try {
       const result = await api.theme.importCss();
@@ -1005,6 +1078,13 @@ function AppContent() {
                 void handleDocumentLink(href);
               }}
               onToggleTaskLine={handleToggleTaskLine}
+              plugins={{
+                taskList: pluginState.builtins['task-list'] ?? true,
+                footnote: pluginState.builtins.footnote ?? true,
+                math: pluginState.builtins.math ?? true,
+                inlineHtml: pluginState.builtins['inline-html'] ?? false,
+                mermaid: pluginState.installed.mermaid?.enabled ?? false,
+              }}
             />
           ) : (
             <SourceEditor
@@ -1048,6 +1128,10 @@ function AppContent() {
           customThemes={customThemes}
           onImportTheme={handleImportTheme}
           onRemoveTheme={handleRemoveTheme}
+          pluginState={pluginState}
+          downloadSource={(settings.pluginDownloadSource ?? 'gh-proxy.com') as PluginSourceId}
+          onSetBuiltinPlugin={handleSetBuiltinPlugin}
+          onSetDownloadSource={handleSetDownloadSource}
         />
       ) : null}
       <AboutDialog

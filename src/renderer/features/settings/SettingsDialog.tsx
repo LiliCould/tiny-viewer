@@ -8,6 +8,10 @@ import {
   type ErrorPayload,
 } from '../../../shared/errors';
 import type { DocumentWidthSetting, Settings, ThemeDefinition } from '../../../shared/types';
+import type { BuiltinPluginId, PluginSourceId } from '../../../shared/constants/plugin';
+import type { PluginState } from '../../../shared/schemas/plugin';
+import { PluginsSettings } from './PluginsSettings';
+import { SourcesSettings } from './SourcesSettings';
 import styles from './SettingsDialog.module.css';
 
 const DOC_WIDTH_OPTIONS: readonly { value: DocumentWidthSetting; labelKey: string }[] = [
@@ -35,6 +39,10 @@ export interface SettingsDialogProps {
   customThemes?: readonly ThemeDefinition[];
   onImportTheme?(): Promise<void>;
   onRemoveTheme?(id: string): Promise<void>;
+  pluginState?: PluginState;
+  downloadSource?: PluginSourceId;
+  onSetBuiltinPlugin?(id: BuiltinPluginId, enabled: boolean): Promise<void>;
+  onSetDownloadSource?(sourceId: PluginSourceId): Promise<void>;
 }
 
 interface RadioOptionProps {
@@ -87,6 +95,10 @@ export function SettingsDialog({
   customThemes = [],
   onImportTheme,
   onRemoveTheme,
+  pluginState,
+  downloadSource = 'gh-proxy.com',
+  onSetBuiltinPlugin,
+  onSetDownloadSource,
 }: SettingsDialogProps) {
   const { t } = useTranslation();
   const groupPrefix = useId();
@@ -430,16 +442,18 @@ export function SettingsDialog({
                 <div
                   className={`${styles.page} ${activePage === 'plugins' ? styles['page-active'] : ''}`}
                 >
-                  <div className={styles.fields}>
-                    <p className={styles.note}>{t('settings.settingsNavPlugins')}</p>
-                  </div>
+                  <PluginsSettings
+                    pluginState={pluginState}
+                    onSetBuiltinPlugin={onSetBuiltinPlugin}
+                  />
                 </div>
                 <div
                   className={`${styles.page} ${activePage === 'sources' ? styles['page-active'] : ''}`}
                 >
-                  <div className={styles.fields}>
-                    <p className={styles.note}>{t('settings.settingsNavSources')}</p>
-                  </div>
+                  <SourcesSettings
+                    downloadSource={downloadSource}
+                    onSetDownloadSource={onSetDownloadSource}
+                  />
                 </div>
 
                 {errorMessage ? (

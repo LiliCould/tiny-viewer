@@ -13,6 +13,7 @@ import { createOpenFileRegistry, type OpenFileRegistry } from './open/file-regis
 import { createProjectStore, type ProjectStore } from './projects/store';
 import { createRecoveryStore, type RecoveryStore } from './recovery/store';
 import { createThemeService, type ThemeService } from './theme/service';
+import { createPluginStateStore, type PluginStateStore } from './plugins/stateStore';
 import { createWindowRegistry, type WindowRegistry } from './window/registry';
 import { createWorkspaceService, type WorkspaceService } from './workspace/service';
 
@@ -39,6 +40,7 @@ export interface AppServices {
   fileWatcher: FileChangeWatcher;
   onFileChange(listener: FileChangeListener): () => void;
   themes: ThemeService;
+  plugins: PluginStateStore;
   logger: AppLogger;
 }
 
@@ -67,6 +69,10 @@ export function createAppServices(deps: AppServicesDeps): AppServices {
     rootDir: path.join(deps.userDataPath, 'themes'),
     onError: reportError('Failed to read custom themes'),
   });
+  const plugins = createPluginStateStore({
+    directory: deps.userDataPath,
+    onError: reportError('Failed to read plugin state'),
+  });
   const windows = createWindowRegistry();
   const openFiles = createOpenFileRegistry();
   const workspace = createWorkspaceService();
@@ -94,6 +100,7 @@ export function createAppServices(deps: AppServicesDeps): AppServices {
     files,
     recovery,
     themes,
+    plugins,
     windows,
     openFiles,
     workspace,

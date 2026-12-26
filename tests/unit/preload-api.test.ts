@@ -68,6 +68,7 @@ describe('preload tinyViewer bridge', () => {
         'dialog',
         'file',
         'getDroppedPath',
+        'plugin',
         'recovery',
         'theme',
         'window',
