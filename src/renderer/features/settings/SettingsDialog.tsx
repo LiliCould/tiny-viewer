@@ -10,6 +10,7 @@ import {
 import type { DocumentWidthSetting, Settings, ThemeDefinition } from '../../../shared/types';
 import type { BuiltinPluginId, PluginSourceId } from '../../../shared/constants/plugin';
 import type { PluginState } from '../../../shared/schemas/plugin';
+import { PluginInstallDialog, type PluginInstallRequest } from '../plugins/PluginInstallDialog';
 import { PluginsSettings } from './PluginsSettings';
 import { SourcesSettings } from './SourcesSettings';
 import styles from './SettingsDialog.module.css';
@@ -43,8 +44,9 @@ export interface SettingsDialogProps {
   downloadSource?: PluginSourceId;
   onSetBuiltinPlugin?(id: BuiltinPluginId, enabled: boolean): Promise<void>;
   onSetDownloadSource?(sourceId: PluginSourceId): Promise<void>;
-  onInstallOfficialPlugin?(id: string): Promise<void>;
+  onInstallOfficialPlugin?(request: PluginInstallRequest): Promise<void>;
   onUninstallOfficialPlugin?(id: string): Promise<void>;
+  onSetInstalledEnabled?(id: string, enabled: boolean): Promise<void>;
 }
 
 interface RadioOptionProps {
@@ -103,11 +105,13 @@ export function SettingsDialog({
   onSetDownloadSource,
   onInstallOfficialPlugin,
   onUninstallOfficialPlugin,
+  onSetInstalledEnabled,
 }: SettingsDialogProps) {
   const { t } = useTranslation();
   const groupPrefix = useId();
   const [activePage, setActivePage] = useState<SettingsPage>('appearance');
   const [htmlRiskOpen, setHtmlRiskOpen] = useState(false);
+  const [installPluginId, setInstallPluginId] = useState<string | null>(null);
   const [error, setError] = useState<ErrorPayload | null>(null);
   const [exportStatus, setExportStatus] = useState<'idle' | 'exporting' | 'success'>('idle');
   const requestGenerationRef = useRef(0);
@@ -121,6 +125,8 @@ export function SettingsDialog({
     requestGenerationRef.current += 1;
     setError(null);
     setExportStatus('idle');
+    setHtmlRiskOpen(false);
+    setInstallPluginId(null);
   }, [open]);
 
   async function handleUpdate(patch: Partial<Settings>): Promise<void> {
@@ -463,8 +469,9 @@ export function SettingsDialog({
                     <PluginsSettings
                       pluginState={pluginState}
                       onSetBuiltinPlugin={handleSetBuiltinPlugin}
-                      onInstallOfficialPlugin={onInstallOfficialPlugin}
+                      onRequestInstallOfficialPlugin={setInstallPluginId}
                       onUninstallOfficialPlugin={onUninstallOfficialPlugin}
+                      onSetInstalledEnabled={onSetInstalledEnabled}
                     />
                   </div>
                   <div
@@ -531,6 +538,21 @@ export function SettingsDialog({
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+      <PluginInstallDialog
+        open={installPluginId !== null}
+        pluginId={installPluginId}
+        pluginName={t('settings.settingsPluginsNameMermaid')}
+        pluginDescription={t('settings.settingsPluginsMermaidDesc')}
+        downloadSource={downloadSource}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setInstallPluginId(null);
+          }
+        }}
+        onInstall={async (request) => {
+          await onInstallOfficialPlugin?.(request);
+        }}
+      />
     </>
   );
 }

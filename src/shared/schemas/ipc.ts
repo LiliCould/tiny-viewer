@@ -462,6 +462,8 @@ export type PluginGetModulesRequest = z.infer<typeof pluginGetModulesRequestSche
 export const pluginModuleDescriptorSchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
   version: z.string().min(1),
+  apiVersion: z.number().int().positive(),
+  minAppVersion: z.string().min(1),
   entryUrl: z.string().min(1),
 });
 export const pluginGetModulesResponseSchema = z.array(pluginModuleDescriptorSchema);

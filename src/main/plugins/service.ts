@@ -1,26 +1,28 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { AppError } from '../../shared/errors';
-import type { PluginSourceId } from '../../shared/constants/plugin';
-import type { PluginCatalog } from '../../shared/schemas/plugin';
+import {
+  PLUGIN_API_VERSION,
+  PLUGIN_ASSET_PROTOCOL,
+  type PluginSourceId,
+} from '../../shared/constants/plugin';
+import { comparePluginVersions, isSafePluginEntry } from '../../shared/pluginVersion';
+import {
+  PluginManifestSchema,
+  type PluginCatalog,
+  type PluginState,
+} from '../../shared/schemas/plugin';
 import { loadCatalog, sha256Hex } from './catalog';
 import { downloadBytes, type PluginFetch } from './downloader';
 import type { PluginStateStore } from './stateStore';
 import { extractPluginZip } from './zip';
 
-function compareVersions(a: string, b: string): number {
-  const parse = (v: string) =>
-    v
-      .split('-')[0]!
-      .split('.')
-      .map((n) => Number.parseInt(n, 10));
-  const pa = parse(a);
-  const pb = parse(b);
-  for (let i = 0; i < 3; i += 1) {
-    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
-    if (diff !== 0) return diff;
-  }
-  return 0;
+export interface PluginModuleDescriptor {
+  id: string;
+  version: string;
+  apiVersion: number;
+  minAppVersion: string;
+  entryUrl: string;
 }
 
 export interface PluginServiceOptions {
@@ -40,6 +42,7 @@ export interface PluginService {
   }): Promise<ReturnType<PluginStateStore['get']>>;
   uninstall(id: string): Promise<ReturnType<PluginStateStore['get']>>;
   setEnabled(id: string, enabled: boolean): ReturnType<PluginStateStore['get']>;
+  listModules(): PluginModuleDescriptor[];
 }
 
 export function createPluginService(options: PluginServiceOptions): PluginService {
@@ -67,7 +70,7 @@ export function createPluginService(options: PluginServiceOptions): PluginServic
       const version = request.version ?? plugin.latest;
       const target = plugin.versions.find((entry) => entry.version === version);
       if (!target) throw new AppError('PLUGIN_INSTALL_FAILED', { reason: 'version' });
-      if (compareVersions(options.appVersion, target.minAppVersion) < 0) {
+      if (comparePluginVersions(options.appVersion, target.minAppVersion) < 0) {
         throw new AppError('PLUGIN_INCOMPATIBLE');
       }
       const { bytes } = await downloadBytes(target.downloadUrl, {
@@ -78,8 +81,36 @@ export function createPluginService(options: PluginServiceOptions): PluginServic
         throw new AppError('PLUGIN_INSTALL_FAILED', { reason: 'integrity' });
       }
       const files = extractPluginZip(bytes);
-      if (!files['manifest.json'] || !files['index.js']) {
+      const manifestBytes = files['manifest.json'];
+      if (!manifestBytes) {
         throw new AppError('PLUGIN_INSTALL_FAILED', { reason: 'manifest' });
+      }
+      let manifest;
+      try {
+        const parsed = PluginManifestSchema.safeParse(
+          JSON.parse(new TextDecoder().decode(manifestBytes)),
+        );
+        if (!parsed.success) {
+          throw new AppError('PLUGIN_INSTALL_FAILED', { reason: 'manifest' });
+        }
+        manifest = parsed.data;
+      } catch (error) {
+        if (error instanceof AppError) {
+          throw error;
+        }
+        throw new AppError('PLUGIN_INSTALL_FAILED', { reason: 'manifest' });
+      }
+      if (
+        manifest.id !== request.id ||
+        manifest.version !== version ||
+        manifest.apiVersion !== PLUGIN_API_VERSION ||
+        !isSafePluginEntry(manifest.entry) ||
+        files[manifest.entry] === undefined
+      ) {
+        throw new AppError('PLUGIN_INSTALL_FAILED', { reason: 'manifest' });
+      }
+      if (comparePluginVersions(options.appVersion, manifest.minAppVersion) < 0) {
+        throw new AppError('PLUGIN_INCOMPATIBLE');
       }
       const targetDir = path.join(options.pluginsRoot, request.id, version);
       try {
@@ -104,6 +135,46 @@ export function createPluginService(options: PluginServiceOptions): PluginServic
 
     setEnabled(id: string, enabled: boolean) {
       return options.stateStore.setInstalledEnabled(id, enabled);
+    },
+
+    listModules() {
+      const state: PluginState = options.stateStore.get();
+      const modules: PluginModuleDescriptor[] = [];
+      for (const [id, installed] of Object.entries(state.installed)) {
+        if (!installed.enabled) {
+          continue;
+        }
+        const pluginDir = path.join(options.pluginsRoot, id, installed.version);
+        try {
+          const parsed = PluginManifestSchema.safeParse(
+            JSON.parse(readFileSync(path.join(pluginDir, 'manifest.json'), 'utf8')),
+          );
+          if (!parsed.success) {
+            continue;
+          }
+          const manifest = parsed.data;
+          if (
+            manifest.id !== id ||
+            manifest.version !== installed.version ||
+            manifest.apiVersion !== PLUGIN_API_VERSION ||
+            comparePluginVersions(options.appVersion, manifest.minAppVersion) < 0 ||
+            !isSafePluginEntry(manifest.entry) ||
+            !existsSync(path.join(pluginDir, ...manifest.entry.split('/')))
+          ) {
+            continue;
+          }
+          modules.push({
+            id,
+            version: installed.version,
+            apiVersion: manifest.apiVersion,
+            minAppVersion: manifest.minAppVersion,
+            entryUrl: `${PLUGIN_ASSET_PROTOCOL}://plugin/${id}/${installed.version}/${manifest.entry}`,
+          });
+        } catch {
+          // 缺失或损坏的插件清单元数据不暴露给渲染进程。
+        }
+      }
+      return modules;
     },
   };
 }

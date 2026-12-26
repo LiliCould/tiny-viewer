@@ -68,6 +68,7 @@ import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
 import { rendererI18n, resolveLocale } from '../i18n';
 import { extractOutline } from '../markdown/markdownIt';
 import { toggleTaskLine } from '../markdown/taskList';
+import type { PluginInstallRequest } from '../features/plugins/PluginInstallDialog';
 import { loadOfficialPlugins } from '../plugins/host';
 import type { OutlineItem } from '../markdown/outline';
 import { createAppStore } from '../stores/appStore';
@@ -858,22 +859,38 @@ function AppContent() {
   );
 
   const handleInstallOfficialPlugin = useCallback(
-    async (id: string): Promise<void> => {
-      try {
-        const sourceId = (settings?.pluginDownloadSource ?? 'gh-proxy.com') as PluginSourceId;
-        const next = await api.plugin?.install({ id, sourceId });
-        if (next) setPluginState(next);
-      } catch (caught) {
-        reportError(caught);
+    async (request: PluginInstallRequest): Promise<void> => {
+      const next = await api.plugin?.install({
+        id: request.id,
+        sourceId: request.sourceId,
+      });
+      if (next) {
+        setPluginState(next);
+      }
+      if (request.remember) {
+        await api.plugin?.setSource({ sourceId: request.sourceId, remember: true });
+        await handleSettingsUpdate({ pluginDownloadSource: request.sourceId });
       }
     },
-    [api, reportError, settings?.pluginDownloadSource],
+    [api, handleSettingsUpdate],
   );
 
   const handleUninstallOfficialPlugin = useCallback(
     async (id: string): Promise<void> => {
       try {
         const next = await api.plugin?.uninstall({ id });
+        if (next) setPluginState(next);
+      } catch (caught) {
+        reportError(caught);
+      }
+    },
+    [api, reportError],
+  );
+
+  const handleSetInstalledEnabled = useCallback(
+    async (id: string, enabled: boolean): Promise<void> => {
+      try {
+        const next = await api.plugin?.setInstalledEnabled({ id, enabled });
         if (next) setPluginState(next);
       } catch (caught) {
         reportError(caught);
@@ -1177,6 +1194,7 @@ function AppContent() {
           onSetDownloadSource={handleSetDownloadSource}
           onInstallOfficialPlugin={handleInstallOfficialPlugin}
           onUninstallOfficialPlugin={handleUninstallOfficialPlugin}
+          onSetInstalledEnabled={handleSetInstalledEnabled}
         />
       ) : null}
       <AboutDialog
