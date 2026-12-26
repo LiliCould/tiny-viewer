@@ -54,6 +54,7 @@ import {
   type ThemeExportCssResponse,
   type WindowCloseResponse,
 } from '../../shared/schemas/ipc';
+import type { EditCommand } from '../../shared/schemas/ipc';
 import type { RecoveryDraft } from '../../shared/schemas/recovery';
 import type { VersionCheck } from '../../shared/schemas/ipc';
 import type { AppInfo, ProjectWithExists, Settings, WindowContext } from '../../shared/types';
