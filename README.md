@@ -4,17 +4,27 @@
 
 Free, open-source, local-first Markdown reader and editor for Windows.
 
-> 当前处于迭代一开发阶段，接口与功能仍在快速演进。 / Under active iteration-1 development.
+[![CI](https://github.com/LiliCould/tiny-viewer/actions/workflows/ci.yml/badge.svg)](https://github.com/LiliCould/tiny-viewer/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/LiliCould/tiny-viewer)](https://github.com/LiliCould/tiny-viewer/releases/latest)
 
-## 特性规划（迭代一）
+> 当前版本 **v0.1.0**，已完成迭代一核心功能，处于早期 `0.x` 阶段，后续迭代会持续完善体验与能力。
 
-- 阅读 / 即时渲染编辑 / 源码三态编辑（CodeMirror 6 + Lezer Markdown）
-- 文件夹即工作区：项目记忆、文件树、单页 / 多标签窗口
-- 标准 Markdown 相对链接、大纲导航与 GFM 表格结构化编辑
-- 安全保存：编码 / BOM / 换行符保留、外部修改冲突提示、崩溃恢复草稿
-- 外观主题：浅色 / 深色 / 跟随系统，支持在当前主题下导出独立 CSS 令牌文件
-- 多语言底座：默认与回退语言 `zh-CN`，首版提供完整的 `en-US`
-- 零硬编码质量门禁：用户文案走 i18n、样式走设计令牌、外部标识集中常量化
+## 下载与安装
+
+- 前往 [Releases](https://github.com/LiliCould/tiny-viewer/releases/latest) 下载 Windows x64 安装包（例如 `tiny-viewer-0.1.0-x64-setup.exe`）。
+- 安装器支持简体中文 / English、修改安装目录，以及当前用户或所有用户安装，默认创建桌面与开始菜单快捷方式。
+- 安装器注册 `.md` 文件关联与右键「用 tiny-viewer 打开」；Windows 11 的右键入口位于「显示更多选项」。首次以 `.md` 打开时，Windows 可能要求选择默认应用，选择 tiny-viewer 并点击「始终」即可。
+- 当前版本未启用代码签名，Windows SmartScreen 可能显示「未知发布者」提示；后续将接入开源代码签名服务。
+
+## 主要特性
+
+- **三态编辑**：阅读 / 即时渲染编辑 / 源码三种模式（CodeMirror 6 + Lezer Markdown），支持 CommonMark 与 GFM 表格渲染、代码高亮、表格结构化编辑与 `Ctrl+1/2/3` 快速切换。
+- **工作区与文档**：文件夹即工作区，支持项目记忆、Markdown 文件树、文件 / 大纲双页签、单页与多标签窗口。
+- **链接与导航**：工作区内 Markdown 相对链接跳转、大纲导航、外部双击 `.md` 打开与单实例窗口复用。
+- **安全保存**：保留编码、BOM 与换行符，外部修改冲突提示，支持崩溃恢复草稿与保存 / 恢复流程。
+- **外观与主题**：浅色 / 深色 / 跟随系统，支持在当前主题下导出完整的 `--tv-*` CSS 令牌文件。
+- **本地优先与多语言**：桌面端本地运行，默认与回退语言 `zh-CN`，提供完整 `en-US`；用户文案走 i18n、错误走错误码本地化、样式走设计令牌。
+- **Windows 桌面集成**：安装 / 卸载器、`.md` 文件关联与右键入口，以及按窗口类型记忆的窗口位置、大小与最大化状态。
 
 ## 技术栈
 
@@ -59,11 +69,12 @@ yarn dev
 
 ## 打包与安装
 
-- Windows 安装包由 `electron-builder` 生成：运行 `yarn run dist` 后产物位于 `dist/`，例如 `dist/tiny-viewer-0.1.0-x64-setup.exe`。
-- 安装器提供简体中文 / English 语言选择、安装目录选择，并可选择当前用户或所有用户安装；默认创建桌面与开始菜单快捷方式。
-- 安装时注册 `.md` 文件关联与右键「用 tiny-viewer 打开」并在卸载时恢复原有关联；卸载器提供默认勾选的「同时删除用户数据（设置、项目记忆、恢复草稿）」选项。
-- 当前版本未启用代码签名，Windows SmartScreen 可能显示未知发布者提示；签名配置待证书/签名服务确定后接入。
-- 安装版人工验收步骤见发布说明与仓库 `build/` 相关资源；开发模式不要求文件关联行为。
+- 已发布版本可直接从 [Releases](https://github.com/LiliCould/tiny-viewer/releases/latest) 下载；本地构建 Windows 安装包时运行 `yarn run dist`，产物位于 `dist/`（例如 `dist/tiny-viewer-0.1.0-x64-setup.exe`）。
+- 安装包基于 `electron-builder` NSIS 生成，支持简体中文 / English 引导安装、安装目录选择，以及当前用户或所有用户安装；默认创建桌面与开始菜单快捷方式。
+- 安装时注册 `.md` 文件关联与右键「用 tiny-viewer 打开」，并在卸载时备份 / 恢复原有关联；卸载器提供默认勾选的「同时删除用户数据（设置、项目记忆、恢复草稿）」选项，取消勾选可保留数据。
+- 推送到 `v*` tag 会触发 Release 工作流自动构建并发布安装包；CI 同时校验类型、Lint、语言包、测试与安装包编译。
+- 当前版本未启用代码签名，Windows SmartScreen 可能显示未知发布者提示；签名配置待开源代码签名服务确定后接入。
+- 开发模式不要求文件关联行为；安装版的文件关联、右键菜单、卸载器和窗口状态需在真实 Windows 安装环境下验收。
 
 ## 测试说明
 
