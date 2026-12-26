@@ -80,15 +80,21 @@ test('routes menu shortcuts and prompts to the naturally focused window after fo
 
   // 在 A 打开第二个标签，再次聚焦 A 后 Ctrl+W 只关闭 A 的活动标签。
   await treeA.getByRole('button', { name: 'a2.md', exact: true }).click();
-  await expect(page.getByRole('tab')).toHaveCount(2);
+  await expect(
+    page.getByRole('tablist', { name: zhCommon.tabs.list }).getByRole('tab'),
+  ).toHaveCount(2);
   await expect(tabByTitle(page, 'a2.md')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => page.title()).toBe('a2.md');
   await focusPageWindow(app, page);
   await expect.poll(() => isPageWindowFocused(app, page)).toBe(true);
   await pressMenuShortcut(app, page, 'W', ['control']);
-  await expect(page.getByRole('tab')).toHaveCount(1);
+  await expect(
+    page.getByRole('tablist', { name: zhCommon.tabs.list }).getByRole('tab'),
+  ).toHaveCount(1);
   await expect(tabByTitle(page, 'a2.md')).toHaveCount(0);
-  await expect(pageB.getByRole('tab')).toHaveCount(1);
+  await expect(
+    pageB.getByRole('tablist', { name: zhCommon.tabs.list }).getByRole('tab'),
+  ).toHaveCount(1);
   await expect(tabByTitle(pageB, 'b.md')).toHaveAttribute('aria-selected', 'true');
 
   // 菜单“打开文件”只在聚焦窗口 A 弹出三选提示，而不是后台的 B。

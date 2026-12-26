@@ -88,7 +88,9 @@ test('prompts on second-instance open, cancels without changes, opens new window
 
   await waitForWindowCount(app, 1);
   expect(await page.title()).toBe('a.md');
-  await expect(page.getByRole('tab')).toHaveCount(1);
+  await expect(
+    page.getByRole('tablist', { name: zhCommon.tabs.list }).getByRole('tab'),
+  ).toHaveCount(1);
   await expect(tabByTitle(page, 'a.md')).toHaveAttribute('aria-selected', 'true');
   await expect(
     sidebarA.getByRole('button', { name: '工作区 A', exact: true, expanded: false }),
@@ -121,7 +123,9 @@ test('prompts on second-instance open, cancels without changes, opens new window
     .getByRole('group', { name: zhCommon.workspace.fileTree })
     .getByRole('button', { name: 'c.md', exact: true })
     .click();
-  await expect(pageB.getByRole('tab')).toHaveCount(2);
+  await expect(
+    pageB.getByRole('tablist', { name: zhCommon.tabs.list }).getByRole('tab'),
+  ).toHaveCount(2);
   await expect(tabByTitle(pageB, 'c.md')).toHaveAttribute('aria-selected', 'true');
 
   await secondInstanceOpen(getElectronExecutablePath(), getAppDir(), path.join(workspaceB, 'b.md'));
@@ -151,7 +155,9 @@ test('opening in current window guards dirty tabs: cancel aborts, discard replac
 
   // 打开第二个干净的背景标签并保持其为活动标签，验证未保存守护检查所有标签。
   await tree.getByRole('button', { name: 'a2.md', exact: true }).click();
-  await expect(page.getByRole('tab')).toHaveCount(2);
+  await expect(
+    page.getByRole('tablist', { name: zhCommon.tabs.list }).getByRole('tab'),
+  ).toHaveCount(2);
   await expect(tabByTitle(page, 'a2.md')).toHaveAttribute('aria-selected', 'true');
 
   const targetB = path.join(workspaceB, 'b.md');
@@ -169,7 +175,9 @@ test('opening in current window guards dirty tabs: cancel aborts, discard replac
   await expect(openChoiceDialog(page)).toHaveCount(0);
 
   await waitForWindowCount(app, 1);
-  await expect(page.getByRole('tab')).toHaveCount(2);
+  await expect(
+    page.getByRole('tablist', { name: zhCommon.tabs.list }).getByRole('tab'),
+  ).toHaveCount(2);
   await expect(tabByTitle(page, 'a.md')).toHaveAttribute('aria-selected', 'false');
   await expect.poll(() => isTabDirty(page, 'a.md')).toBe(true);
   await expect(tabByTitle(page, 'a2.md')).toHaveAttribute('aria-selected', 'true');
@@ -189,7 +197,9 @@ test('opening in current window guards dirty tabs: cancel aborts, discard replac
 
   await expect(sidebar.getByRole('button', { name: '工作区 B', exact: true })).toBeVisible();
   await expect.poll(() => page.title()).toBe('b.md');
-  await expect(page.getByRole('tab')).toHaveCount(1);
+  await expect(
+    page.getByRole('tablist', { name: zhCommon.tabs.list }).getByRole('tab'),
+  ).toHaveCount(1);
   await expect(tabByTitle(page, 'b.md')).toHaveAttribute('aria-selected', 'true');
   await expect(tabByTitle(page, 'a.md')).toHaveCount(0);
   await expect.poll(() => getEditorText(page)).toBe('# B\n');
@@ -270,7 +280,7 @@ test('removing the current project with dirty tabs respects cancel and discard h
   await expect(
     page.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel }),
   ).toHaveCount(0);
-  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(page.getByRole('tablist', { name: zhCommon.tabs.list })).toHaveCount(0);
   await expect(page.getByText('工作区 A', { exact: true })).toHaveCount(0);
   await expect(page.getByText(zhCommon.projects.empty)).toBeVisible();
   const projectsAfterRemove = await page.evaluate(() =>
@@ -310,7 +320,7 @@ test('closing a window with dirty tabs cancels or discards before closing', asyn
     .getByRole('button', { name: zhCommon.unsaved.cancel, exact: true })
     .click();
   await expect(unsavedDialog(page)).toHaveCount(0);
-  await expect(page.getByRole('tablist')).toBeVisible();
+  await expect(page.getByRole('tablist', { name: zhCommon.tabs.list })).toBeVisible();
   await expect(tabByTitle(page, 'a.md')).toHaveAttribute('aria-selected', 'true');
   await expect.poll(() => isTabDirty(page, 'a.md')).toBe(true);
   expect(await getEditorText(page)).toContain('关闭前未保存');
@@ -350,7 +360,9 @@ test('failed initial open releases the provisioned claim so the same file can be
 
   const expectedError = zhErrors.UNSUPPORTED_ENCODING.replace('{{path}}', badPath);
   await expect(pageBad.getByRole('alert')).toContainText(expectedError);
-  await expect(pageBad.getByRole('tab')).toHaveCount(0);
+  await expect(
+    pageBad.getByRole('tablist', { name: zhCommon.tabs.list }).getByRole('tab'),
+  ).toHaveCount(0);
 
   // 文件修复后再次打开同一路径：若首次失败的空状态已释放预占，应在该窗口直接重新读取并打开标签。
   writeFileSync(badPath, '# Recovered\n', 'utf8');
@@ -377,6 +389,9 @@ test('single-page mode opens single-file windows, rejects folder open, guards re
   await page.getByRole('button', { name: zhCommon.common.settings, exact: true }).click();
   const settingsDialog = page.getByRole('dialog', { name: zhCommon.settings.title });
   await expect(settingsDialog).toBeVisible();
+  await settingsDialog
+    .getByRole('button', { name: zhCommon.settings.settingsNavPage, exact: true })
+    .click();
   await settingsDialog
     .getByRole('radio', { name: zhCommon.settings.pageModeSinglePage, exact: true })
     .check();
@@ -410,7 +425,7 @@ test('single-page mode opens single-file windows, rejects folder open, guards re
     pageSingle.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel }),
   ).toHaveCount(0);
   await expect(pageSingle.getByRole('heading', { name: zhCommon.projects.title })).toHaveCount(0);
-  await expect(pageSingle.getByRole('tablist')).toHaveCount(0);
+  await expect(pageSingle.getByRole('tablist', { name: zhCommon.tabs.list })).toHaveCount(0);
 
   // 拖入文件夹入口在单页模式提示需切换到多标签，不添加项目/不改变窗口。
   await mockMessageBox(app, [0]);
@@ -419,18 +434,18 @@ test('single-page mode opens single-file windows, rejects folder open, guards re
     .poll(async () => (await getDialogCalls(app)).messageBox.at(-1)?.message)
     .toBe(zhCommon.open.folderRequiresMultiTab);
   await expect(pageSingle.getByRole('heading', { name: zhCommon.welcome.title })).toBeVisible();
-  await expect(pageSingle.getByRole('tablist')).toHaveCount(0);
+  await expect(pageSingle.getByRole('tablist', { name: zhCommon.tabs.list })).toHaveCount(0);
 
   // 打开第一个文件直接进入单文件窗口。
   await secondInstanceOpen(getElectronExecutablePath(), getAppDir(), path.join(workspaceA, 'a.md'));
   await waitForEditor(pageSingle);
   await expect.poll(() => pageSingle.title()).toBe('a.md');
   await expect.poll(() => getEditorText(pageSingle)).toBe('# A\n');
-  await expect(pageSingle.getByRole('tablist')).toHaveCount(0);
+  await expect(pageSingle.getByRole('tablist', { name: zhCommon.tabs.list })).toHaveCount(0);
   await expect(
     pageSingle.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel }),
   ).toHaveCount(0);
-  const singleHeader = pageSingle.getByRole('banner');
+  const singleHeader = pageSingle.getByRole('banner').filter({ hasText: /^a\.md$/ });
   await expect(singleHeader).toContainText('a.md');
   const singleModes = singleHeader.getByRole('radiogroup', {
     name: zhCommon.editor.modeLegend,
@@ -488,7 +503,7 @@ test('single-page mode opens single-file windows, rejects folder open, guards re
     .click();
   await expect.poll(() => pageSingle.title()).toBe('b.md');
   await expect.poll(() => getEditorText(pageSingle)).toBe('# B\n');
-  await expect(pageSingle.getByRole('tablist')).toHaveCount(0);
+  await expect(pageSingle.getByRole('tablist', { name: zhCommon.tabs.list })).toHaveCount(0);
   await expect(
     pageSingle.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel }),
   ).toHaveCount(0);
@@ -510,7 +525,7 @@ test('single-page mode opens single-file windows, rejects folder open, guards re
   await waitForEditor(pageThird);
   await expect.poll(() => pageThird.title()).toBe('a2.md');
   await expect.poll(() => getEditorText(pageThird)).toBe('# A2\n');
-  await expect(pageThird.getByRole('tablist')).toHaveCount(0);
+  await expect(pageThird.getByRole('tablist', { name: zhCommon.tabs.list })).toHaveCount(0);
   await expect(
     pageThird.getByRole('complementary', { name: zhCommon.workspace.sidebarLabel }),
   ).toHaveCount(0);

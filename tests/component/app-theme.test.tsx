@@ -61,6 +61,7 @@ function createFakeApi(settings: Settings) {
       switch: vi.fn(),
       findBinding: vi.fn(async () => ({ windowId: null })),
       getTree: vi.fn(),
+      search: vi.fn(),
       onChanged: vi.fn(() => () => {}),
       onRemoveRequest: vi.fn(() => () => {}),
     },
@@ -86,6 +87,9 @@ function createFakeApi(settings: Settings) {
     },
     theme: {
       exportCss,
+      list: vi.fn(async () => []),
+      importCss: vi.fn(async () => ({ canceled: true as const })),
+      remove: vi.fn(async () => ({ removed: true as const })),
     },
     getDroppedPath: vi.fn(() => ''),
   };

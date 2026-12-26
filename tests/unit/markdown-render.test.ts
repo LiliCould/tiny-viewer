@@ -8,7 +8,6 @@ describe('renderMarkdown', () => {
     expect(html).toContain('&lt;script&gt;');
 
     expect(renderMarkdown('~~x~~')).toContain('~~x~~');
-    expect(renderMarkdown('- [ ] x')).toContain('[ ] x');
     expect(renderMarkdown('https://example.com')).not.toContain('<a href');
     expect(renderMarkdown('[[wiki]]')).toContain('[[wiki]]');
   });

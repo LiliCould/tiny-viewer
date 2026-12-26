@@ -26,7 +26,7 @@ export const editorTheme = EditorView.theme({
     lineHeight: 'var(--tv-line-height-code)',
   },
   '.cm-content': {
-    padding: 'var(--tv-spacing-10) var(--tv-spacing-0) var(--tv-spacing-12)',
+    padding: 'var(--tv-spacing-0)',
     caretColor: 'var(--tv-color-text)',
     outline: 'none',
   },
@@ -38,6 +38,23 @@ export const editorTheme = EditorView.theme({
   },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
     backgroundColor: 'var(--tv-color-accent-subtle)',
+  },
+  '.cm-gutters': {
+    backgroundColor: 'var(--tv-color-bg)',
+    color: 'var(--tv-color-text-muted)',
+    borderRight: 'var(--tv-border-width) solid var(--tv-color-border)',
+  },
+  '.cm-lineNumbers .cm-gutterElement': {
+    minWidth: 'var(--tv-size-control-height)',
+    padding: 'var(--tv-spacing-0) var(--tv-spacing-2) var(--tv-spacing-0) var(--tv-spacing-1)',
+    color: 'var(--tv-color-text-muted)',
+  },
+  '.cm-activeLine': {
+    backgroundColor: 'var(--tv-color-bg-subtle)',
+  },
+  '.cm-activeLineGutter': {
+    backgroundColor: 'var(--tv-color-bg-subtle)',
+    color: 'var(--tv-color-text)',
   },
 });
 

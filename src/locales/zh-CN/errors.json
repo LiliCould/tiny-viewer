@@ -11,8 +11,16 @@
   "SAVE_FAILED": "保存文件失败：{{path}}",
   "READ_FAILED": "读取文件失败：{{path}}",
   "INVALID_PAYLOAD": "请求参数无效",
+  "INVALID_REGEX": "正则表达式无效",
   "PROJECT_NOT_FOUND": "项目不存在：{{path}}",
   "WORKSPACE_OPEN_FAILED": "打开工作区失败：{{path}}",
   "RECOVERY_INVALID": "恢复草稿无效",
-  "UNKNOWN_ERROR": "发生未知错误"
+  "UNKNOWN_ERROR": "发生未知错误",
+  "INVALID_THEME_CSS": "无效的自定义主题 CSS：仅支持 --tv-* 令牌声明",
+  "THEME_NOT_FOUND": "自定义主题不存在",
+  "PLUGIN_DOWNLOAD_FAILED": "插件下载失败",
+  "PLUGIN_INSTALL_FAILED": "插件安装失败",
+  "PLUGIN_CATALOG_INVALID": "插件索引无效或签名校验失败",
+  "PLUGIN_INCOMPATIBLE": "插件需要更高版本的应用",
+  "EXPORT_FAILED": "导出失败"
 }

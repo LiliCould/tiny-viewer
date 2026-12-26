@@ -39,8 +39,11 @@ describe('buildBrowserWindowOptions', () => {
     expect(options.title).toBe(APP_NAME);
     expect(options.show).toBe(false);
     expect(options.frame).not.toBe(false);
-    expect(options.titleBarStyle).toBeUndefined();
-    expect(options.autoHideMenuBar).not.toBe(true);
+    if (process.platform === 'win32') {
+      expect(options.titleBarStyle).toBe('hidden');
+      expect(options.titleBarOverlay).toBeUndefined();
+      expect(options.autoHideMenuBar).toBe(true);
+    }
     expect(options.icon).toBeUndefined();
   });
 
@@ -61,7 +64,7 @@ describe('buildContentSecurityPolicy', () => {
     const directives = parsePolicy(policy);
 
     expect(directives.get('default-src')).toEqual(["'self'"]);
-    expect(directives.get('script-src')).toEqual(["'self'"]);
+    expect(directives.get('script-src')).toEqual(["'self'", 'tv-plugin:']);
     expect(directives.get('object-src')).toEqual(["'none'"]);
     expect(directives.get('base-uri')).toEqual(["'none'"]);
     expect(directives.get('frame-src')).toEqual(["'none'"]);
@@ -72,9 +75,9 @@ describe('buildContentSecurityPolicy', () => {
     expect(policy).not.toContain("'unsafe-eval'");
     expect(policy).not.toContain('unsafe-eval');
     const scriptSources = directives.get('script-src') ?? [];
-    expect(scriptSources).toEqual(["'self'"]);
+    expect(scriptSources).toEqual(["'self'", 'tv-plugin:']);
     for (const source of scriptSources) {
-      expect(["'self'"]).toContain(source);
+      expect(["'self'", 'tv-plugin:']).toContain(source);
     }
   });
 

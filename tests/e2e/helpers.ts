@@ -58,6 +58,28 @@ interface LocaleCommon {
     appSettings: string;
     appAbout: string;
     appOpenRepository: string;
+    fileExportHtml: string;
+    fileExportPdf: string;
+    editFind: string;
+    editReplace: string;
+    workspaceSearch: string;
+  };
+  search: {
+    barLabel: string;
+    findLabel: string;
+    replaceLabel: string;
+    replaceAll: string;
+    paletteLabel: string;
+    regex: string;
+    invalidRegex: string;
+    noResults: string;
+  };
+  export: {
+    dialogTitle: string;
+    formatPdf: string;
+    exportHtml: string;
+    exportPdf: string;
+    previewAria: string;
   };
   open: {
     folderRequiresMultiTab: string;
@@ -162,6 +184,7 @@ interface LocaleCommon {
   reader: {
     label: string;
     imageUnavailable: string;
+    mermaidUnavailable: string;
   };
   outline: {
     title: string;
@@ -208,6 +231,22 @@ interface LocaleCommon {
     pageModeMultiTab: string;
     pageModeSinglePage: string;
     pageModeNote: string;
+    settingsNavPage: string;
+    docWidthLegend: string;
+    docWidthComfortable: string;
+    docWidthWide: string;
+    docWidthFull: string;
+    settingsNavPlugins: string;
+    settingsPluginsNameMermaid: string;
+    settingsPluginsInstall: string;
+    settingsPluginsInstallTitle: string;
+    settingsPluginsInstallFromDirect: string;
+    settingsPluginsStartDownload: string;
+    settingsPluginsUninstall: string;
+    settingsPluginsEnable: string;
+    settingsPluginsVersion: string;
+    settingsPluginsNameInlineHtml: string;
+    settingsPluginsInlineHtmlRiskTitle: string;
   };
 }
 
@@ -283,6 +322,7 @@ export interface LaunchAppOptions {
   userDataDir: string;
   args?: string[];
   locale?: string;
+  restoreSession?: boolean;
 }
 
 /**
@@ -294,6 +334,23 @@ export async function launchApp(options: LaunchAppOptions): Promise<{
   page: Page;
 }> {
   mkdirSync(options.userDataDir, { recursive: true });
+  if (options.restoreSession !== true) {
+    const settingsPath = path.join(options.userDataDir, 'settings.json');
+    if (!existsSync(settingsPath)) {
+      writeFileSync(
+        settingsPath,
+        JSON.stringify({
+          settings: {
+            language: 'system',
+            pageMode: 'multi-tab',
+            theme: 'system',
+            restoreSession: false,
+          },
+        }),
+        'utf8',
+      );
+    }
+  }
   const app = await electron.launch({
     executablePath: getElectronExecutablePath(),
     args: [APP_DIR, ...(options.args ?? [])],
@@ -675,42 +732,25 @@ export async function getDialogCalls(app: ElectronApplication): Promise<{
 
 /* -------------------------- 菜单 / 窗口辅助 -------------------------- */
 
-/** 通过主进程点击原生菜单项（用于无加速键的菜单命令，如“恢复草稿”）。 */
-export async function clickMenuItem(app: ElectronApplication, label: string): Promise<void> {
-  const clicked = await app.evaluate(({ Menu }, targetLabel) => {
-    interface ItemLike {
-      label?: string;
-      click?: () => void;
-      submenu?: { items: ItemLike[] };
+/** 通过自绘标题栏菜单点击菜单项（用于无加速键的菜单命令，如“恢复草稿”）。 */
+export async function clickMenuItem(
+  app: ElectronApplication,
+  label: string,
+  targetPage?: Page,
+): Promise<void> {
+  const page = targetPage ?? (await app.firstWindow());
+  const topMenus = page.getByRole('menubar').getByRole('menuitem');
+  const topCount = await topMenus.count();
+  for (let index = 0; index < topCount; index += 1) {
+    await topMenus.nth(index).click();
+    const item = page.getByRole('menu').getByRole('menuitem', { name: new RegExp(label) });
+    if ((await item.count()) > 0 && (await item.first().isVisible())) {
+      await item.first().click();
+      return;
     }
-    const findItem = (items: readonly ItemLike[]): ItemLike | undefined => {
-      for (const item of items) {
-        if (item.label === targetLabel) {
-          return item;
-        }
-        if (item.submenu) {
-          const found = findItem(item.submenu.items);
-          if (found) {
-            return found;
-          }
-        }
-      }
-      return undefined;
-    };
-    const menu = Menu.getApplicationMenu();
-    if (!menu) {
-      return false;
-    }
-    const item = findItem(menu.items as unknown as readonly ItemLike[]);
-    if (!item?.click) {
-      return false;
-    }
-    item.click();
-    return true;
-  }, label);
-  if (!clicked) {
-    throw new Error(`Menu item not found or not clickable: ${label}`);
+    await page.keyboard.press('Escape');
   }
+  throw new Error(`Menu item not found or not clickable: ${label}`);
 }
 
 export async function getWindowCount(app: ElectronApplication): Promise<number> {
@@ -996,9 +1036,19 @@ export async function dropPathsOnPage(page: Page, filePaths: string[]): Promise<
   }
 }
 
+/** 文档标签栏（区分于侧栏的文件/大纲 tablist）。 */
+export function documentTablist(page: Page): ReturnType<Page['getByRole']> {
+  return page.getByRole('tablist', { name: zhCommon.tabs.list });
+}
+
+/** 文档标签栏内的标签数量断言辅助。 */
+export function documentTabs(page: Page): ReturnType<Page['getByRole']> {
+  return documentTablist(page).getByRole('tab');
+}
+
 /** 按标题文本定位标签（脏标签的无障碍名称会额外包含隐藏的“未保存”文本）。 */
 export function tabByTitle(page: Page, title: string): ReturnType<Page['getByRole']> {
-  return page.getByRole('tab').filter({ hasText: title });
+  return documentTablist(page).getByRole('tab').filter({ hasText: title });
 }
 
 /** 读取指定标签页是否显示未保存圆点。 */

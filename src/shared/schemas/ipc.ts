@@ -20,6 +20,20 @@ import {
   RecoveryListItemSchema,
   RecoveryStateSchema,
 } from './recovery';
+import { ThemeDefinitionSchema } from './theme';
+import {
+  BuiltinPluginIdSchema,
+  PluginCatalogSchema,
+  PluginSourceIdSchema,
+  PluginStateSchema,
+} from './plugin';
+import { WorkspaceSearchResponseSchema } from './workspaceSearch';
+import {
+  ExportReadAssetRequestSchema,
+  ExportReadAssetResponseSchema,
+  ExportSaveRequestSchema,
+  ExportSaveResponseSchema,
+} from './export';
 
 const nonBlankString = z
   .string()
@@ -195,6 +209,25 @@ export type WindowSyncDocumentsRequest = z.infer<typeof windowSyncDocumentsReque
 export const windowSyncDocumentsResponseSchema = z.object({ synced: z.boolean() });
 export type WindowSyncDocumentsResponse = z.infer<typeof windowSyncDocumentsResponseSchema>;
 
+export const editCommandSchema = z.enum(['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll']);
+export type EditCommand = z.infer<typeof editCommandSchema>;
+export const windowEditCommandRequestSchema = z.object({ command: editCommandSchema });
+export type WindowEditCommandRequest = z.infer<typeof windowEditCommandRequestSchema>;
+export const windowEditCommandResponseSchema = z.object({ applied: z.boolean() });
+export type WindowEditCommandResponse = z.infer<typeof windowEditCommandResponseSchema>;
+
+export const windowMinimizeRequestSchema = emptyRequestSchema;
+export type WindowMinimizeRequest = z.infer<typeof windowMinimizeRequestSchema>;
+export const windowMinimizeResponseSchema = z.object({ applied: z.boolean() });
+export type WindowMinimizeResponse = z.infer<typeof windowMinimizeResponseSchema>;
+export const windowToggleMaximizeRequestSchema = emptyRequestSchema;
+export type WindowToggleMaximizeRequest = z.infer<typeof windowToggleMaximizeRequestSchema>;
+export const windowToggleMaximizeResponseSchema = z.object({
+  applied: z.boolean(),
+  maximized: z.boolean(),
+});
+export type WindowToggleMaximizeResponse = z.infer<typeof windowToggleMaximizeResponseSchema>;
+
 export const windowCloseRequestSchema = emptyRequestSchema;
 export type WindowCloseRequest = z.infer<typeof windowCloseRequestSchema>;
 export const windowCloseResponseSchema = z.object({
@@ -265,6 +298,26 @@ export const workspaceGetTreeRequestSchema = z.object({
 export type WorkspaceGetTreeRequest = z.infer<typeof workspaceGetTreeRequestSchema>;
 export const workspaceGetTreeResponseSchema = z.array(FileTreeNodeSchema);
 export type WorkspaceGetTreeResponse = z.infer<typeof workspaceGetTreeResponseSchema>;
+
+export const workspaceSearchRequestSchema = z.object({
+  workspacePath: nonBlankString,
+  query: z.string().min(1),
+  caseSensitive: z.boolean().optional(),
+  wholeWord: z.boolean().optional(),
+  regex: z.boolean().optional(),
+});
+export type WorkspaceSearchRequest = z.infer<typeof workspaceSearchRequestSchema>;
+export const workspaceSearchResponseSchema = WorkspaceSearchResponseSchema;
+export type WorkspaceSearchResponse = z.infer<typeof workspaceSearchResponseSchema>;
+
+export const exportSaveRequestSchema = ExportSaveRequestSchema;
+export type ExportSaveRequest = z.infer<typeof exportSaveRequestSchema>;
+export const exportSaveResponseSchema = ExportSaveResponseSchema;
+export type ExportSaveResponse = z.infer<typeof exportSaveResponseSchema>;
+export const exportReadAssetRequestSchema = ExportReadAssetRequestSchema;
+export type ExportReadAssetRequest = z.infer<typeof exportReadAssetRequestSchema>;
+export const exportReadAssetResponseSchema = ExportReadAssetResponseSchema;
+export type ExportReadAssetResponse = z.infer<typeof exportReadAssetResponseSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* file                                                                       */
@@ -357,6 +410,91 @@ export const themeExportCssResponseSchema = z.discriminatedUnion('canceled', [
   z.object({ canceled: z.literal(false), path: nonBlankString }),
 ]);
 export type ThemeExportCssResponse = z.infer<typeof themeExportCssResponseSchema>;
+
+export const themeListRequestSchema = emptyRequestSchema;
+export type ThemeListRequest = z.infer<typeof themeListRequestSchema>;
+export const themeListResponseSchema = z.array(ThemeDefinitionSchema);
+export type ThemeListResponse = z.infer<typeof themeListResponseSchema>;
+
+export const themeImportRequestSchema = emptyRequestSchema;
+export type ThemeImportRequest = z.infer<typeof themeImportRequestSchema>;
+export const themeImportResponseSchema = z.discriminatedUnion('canceled', [
+  z.object({ canceled: z.literal(true) }),
+  z.object({ canceled: z.literal(false), theme: ThemeDefinitionSchema }),
+]);
+export type ThemeImportResponse = z.infer<typeof themeImportResponseSchema>;
+
+export const themeRemoveRequestSchema = z.object({
+  id: z.string().regex(/^custom:[a-z0-9][a-z0-9-]*$/),
+});
+export type ThemeRemoveRequest = z.infer<typeof themeRemoveRequestSchema>;
+export const themeRemoveResponseSchema = z.object({ removed: z.boolean() });
+export type ThemeRemoveResponse = z.infer<typeof themeRemoveResponseSchema>;
+
+export const pluginGetStateRequestSchema = emptyRequestSchema;
+export type PluginGetStateRequest = z.infer<typeof pluginGetStateRequestSchema>;
+export const pluginGetStateResponseSchema = PluginStateSchema;
+export type PluginGetStateResponse = z.infer<typeof pluginGetStateResponseSchema>;
+
+export const pluginSetBuiltinEnabledRequestSchema = z.object({
+  id: BuiltinPluginIdSchema,
+  enabled: z.boolean(),
+});
+export type PluginSetBuiltinEnabledRequest = z.infer<typeof pluginSetBuiltinEnabledRequestSchema>;
+export const pluginSetBuiltinEnabledResponseSchema = PluginStateSchema;
+export type PluginSetBuiltinEnabledResponse = z.infer<typeof pluginSetBuiltinEnabledResponseSchema>;
+
+export const pluginSetInstalledEnabledRequestSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  enabled: z.boolean(),
+});
+export type PluginSetInstalledEnabledRequest = z.infer<
+  typeof pluginSetInstalledEnabledRequestSchema
+>;
+export const pluginSetInstalledEnabledResponseSchema = PluginStateSchema;
+export type PluginSetInstalledEnabledResponse = z.infer<
+  typeof pluginSetInstalledEnabledResponseSchema
+>;
+
+export const pluginSetSourceRequestSchema = z.object({
+  sourceId: PluginSourceIdSchema,
+  remember: z.boolean().optional(),
+});
+export type PluginSetSourceRequest = z.infer<typeof pluginSetSourceRequestSchema>;
+export const pluginSetSourceResponseSchema = z.object({ sourceId: PluginSourceIdSchema });
+export type PluginSetSourceResponse = z.infer<typeof pluginSetSourceResponseSchema>;
+
+export const pluginListCatalogRequestSchema = z.object({
+  sourceId: PluginSourceIdSchema.optional(),
+});
+export type PluginListCatalogRequest = z.infer<typeof pluginListCatalogRequestSchema>;
+export const pluginListCatalogResponseSchema = PluginCatalogSchema;
+export type PluginListCatalogResponse = z.infer<typeof pluginListCatalogResponseSchema>;
+export const pluginInstallRequestSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  version: z.string().optional(),
+  sourceId: PluginSourceIdSchema,
+});
+export type PluginInstallRequest = z.infer<typeof pluginInstallRequestSchema>;
+export const pluginInstallResponseSchema = PluginStateSchema;
+export type PluginInstallResponse = z.infer<typeof pluginInstallResponseSchema>;
+export const pluginUninstallRequestSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+});
+export type PluginUninstallRequest = z.infer<typeof pluginUninstallRequestSchema>;
+export const pluginUninstallResponseSchema = PluginStateSchema;
+export type PluginUninstallResponse = z.infer<typeof pluginUninstallResponseSchema>;
+export const pluginGetModulesRequestSchema = emptyRequestSchema;
+export type PluginGetModulesRequest = z.infer<typeof pluginGetModulesRequestSchema>;
+export const pluginModuleDescriptorSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  version: z.string().min(1),
+  apiVersion: z.number().int().positive(),
+  minAppVersion: z.string().min(1),
+  entryUrl: z.string().min(1),
+});
+export const pluginGetModulesResponseSchema = z.array(pluginModuleDescriptorSchema);
+export type PluginGetModulesResponse = z.infer<typeof pluginGetModulesResponseSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* recovery                                                                   */
@@ -483,6 +621,18 @@ export const IPC_SCHEMAS = {
     response: windowSyncDocumentsResponseSchema,
   },
   windowClose: { request: windowCloseRequestSchema, response: windowCloseResponseSchema },
+  windowMinimize: {
+    request: windowMinimizeRequestSchema,
+    response: windowMinimizeResponseSchema,
+  },
+  windowToggleMaximize: {
+    request: windowToggleMaximizeRequestSchema,
+    response: windowToggleMaximizeResponseSchema,
+  },
+  windowEditCommand: {
+    request: windowEditCommandRequestSchema,
+    response: windowEditCommandResponseSchema,
+  },
   configGet: { request: configGetRequestSchema, response: configGetResponseSchema },
   configUpdate: { request: configUpdateRequestSchema, response: configUpdateResponseSchema },
   workspaceListProjects: {
@@ -508,6 +658,18 @@ export const IPC_SCHEMAS = {
   workspaceGetTree: {
     request: workspaceGetTreeRequestSchema,
     response: workspaceGetTreeResponseSchema,
+  },
+  workspaceSearch: {
+    request: workspaceSearchRequestSchema,
+    response: workspaceSearchResponseSchema,
+  },
+  exportSave: {
+    request: exportSaveRequestSchema,
+    response: exportSaveResponseSchema,
+  },
+  exportReadAsset: {
+    request: exportReadAssetRequestSchema,
+    response: exportReadAssetResponseSchema,
   },
   fileRead: { request: fileReadRequestSchema, response: fileReadResponseSchema },
   fileSave: { request: fileSaveRequestSchema, response: fileSaveResponseSchema },
@@ -535,6 +697,38 @@ export const IPC_SCHEMAS = {
   themeExportCss: {
     request: themeExportCssRequestSchema,
     response: themeExportCssResponseSchema,
+  },
+  themeList: { request: themeListRequestSchema, response: themeListResponseSchema },
+  themeImport: { request: themeImportRequestSchema, response: themeImportResponseSchema },
+  themeRemove: { request: themeRemoveRequestSchema, response: themeRemoveResponseSchema },
+  pluginGetState: { request: pluginGetStateRequestSchema, response: pluginGetStateResponseSchema },
+  pluginSetBuiltinEnabled: {
+    request: pluginSetBuiltinEnabledRequestSchema,
+    response: pluginSetBuiltinEnabledResponseSchema,
+  },
+  pluginSetInstalledEnabled: {
+    request: pluginSetInstalledEnabledRequestSchema,
+    response: pluginSetInstalledEnabledResponseSchema,
+  },
+  pluginSetSource: {
+    request: pluginSetSourceRequestSchema,
+    response: pluginSetSourceResponseSchema,
+  },
+  pluginListCatalog: {
+    request: pluginListCatalogRequestSchema,
+    response: pluginListCatalogResponseSchema,
+  },
+  pluginInstall: {
+    request: pluginInstallRequestSchema,
+    response: pluginInstallResponseSchema,
+  },
+  pluginUninstall: {
+    request: pluginUninstallRequestSchema,
+    response: pluginUninstallResponseSchema,
+  },
+  pluginGetModules: {
+    request: pluginGetModulesRequestSchema,
+    response: pluginGetModulesResponseSchema,
   },
   recoveryList: { request: recoveryListRequestSchema, response: recoveryListResponseSchema },
   recoveryLoad: { request: recoveryLoadRequestSchema, response: recoveryLoadResponseSchema },

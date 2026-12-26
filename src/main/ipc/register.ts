@@ -17,6 +17,8 @@ import {
   dialogOpenFileRequestSchema,
   dialogOpenFolderRequestSchema,
   dialogSaveFileRequestSchema,
+  exportReadAssetRequestSchema,
+  exportSaveRequestSchema,
   fileCheckVersionRequestSchema,
   fileReadRequestSchema,
   fileSaveAsRequestSchema,
@@ -28,11 +30,26 @@ import {
   recoveryLoadRequestSchema,
   recoveryWriteDraftRequestSchema,
   themeExportCssRequestSchema,
+  themeImportRequestSchema,
+  pluginGetStateRequestSchema,
+  pluginSetBuiltinEnabledRequestSchema,
+  pluginSetInstalledEnabledRequestSchema,
+  pluginSetSourceRequestSchema,
+  pluginListCatalogRequestSchema,
+  pluginInstallRequestSchema,
+  pluginUninstallRequestSchema,
+  pluginGetModulesRequestSchema,
+  themeListRequestSchema,
+  themeRemoveRequestSchema,
   windowCloseRequestSchema,
+  windowMinimizeRequestSchema,
+  windowToggleMaximizeRequestSchema,
+  windowEditCommandRequestSchema,
   windowGetContextRequestSchema,
   windowSyncDocumentsRequestSchema,
   workspaceAddProjectRequestSchema,
   workspaceGetTreeRequestSchema,
+  workspaceSearchRequestSchema,
   workspaceListProjectsRequestSchema,
   workspaceRemoveProjectRequestSchema,
   workspaceFindBindingRequestSchema,
@@ -48,15 +65,21 @@ import {
   type DialogSaveFileResponse,
   type ThemeExportCssRequest,
   type ThemeExportCssResponse,
+  type ExportSaveRequest,
+  type ExportSaveResponse,
   type WindowCloseResponse,
 } from '../../shared/schemas/ipc';
+import type { EditCommand } from '../../shared/schemas/ipc';
 import type { RecoveryDraft } from '../../shared/schemas/recovery';
 import type { VersionCheck } from '../../shared/schemas/ipc';
 import type { AppInfo, ProjectWithExists, Settings, WindowContext } from '../../shared/types';
+import { EXPORT_ASSET_MAX_BYTES } from '../../shared/constants/limits';
+import { loadAsset } from '../protocol/asset';
 import type { AppServices } from '../app-services';
 import { parentFolder, pickInitialWindowKind } from '../open/coordinator';
 import { fileTabId, type OpenService, type OpenUiPort } from '../open/service';
 import { isPathInside, normalizePath, pathKey } from '../platform/path';
+import { searchWorkspace } from '../workspace/search';
 import { classifyRecovery } from '../recovery/classify';
 import type { WindowManager } from '../window/manager';
 import { createIpcHandler, type IpcSenderEvent } from './guards';
@@ -70,17 +93,25 @@ export interface IpcRegistrar {
 }
 
 /** 系统对话框适配端口（由主进程注入 Electron dialog 实现）。 */
+export interface IpcExportPort {
+  save(request: ExportSaveRequest): Promise<ExportSaveResponse>;
+}
+
 export interface IpcDialogPort {
   openFolder(request: DialogOpenFolderRequest): Promise<DialogOpenFolderResponse>;
   openFile(request: DialogOpenFileRequest): Promise<DialogOpenFileResponse>;
   saveFile(request: DialogSaveFileRequest): Promise<DialogSaveFileResponse>;
   message(request: DialogMessageRequest): Promise<DialogMessageResponse>;
   exportCss(request: ThemeExportCssRequest): Promise<ThemeExportCssResponse>;
+  pickThemeFile?(): Promise<{ canceled: boolean; path?: string }>;
 }
 
 /** 窗口关闭拦截端口（由主进程管理真实 BrowserWindow 关闭）。 */
 export interface IpcWindowPort {
   closeWindow(windowId: string): WindowCloseResponse;
+  minimizeWindow?(windowId: string): boolean;
+  toggleMaximizeWindow?(windowId: string): { applied: boolean; maximized: boolean };
+  editCommand?(windowId: string, command: EditCommand): boolean;
   confirmCloseWindow(windowId: string, confirmed: boolean): AppConfirmCloseWindowResponse;
 }
 
@@ -97,6 +128,7 @@ export interface RegisterIpcDeps {
   openExternal?(url: string): Promise<void>;
   /** 配置变更后重建应用菜单。 */
   onConfigChanged?: (settings: Settings) => void;
+  exportPort?: IpcExportPort;
 }
 
 export interface IpcRegistration {
@@ -492,6 +524,24 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
     return project;
   });
 
+  handle(IPC.windowEditCommand, windowEditCommandRequestSchema, async (request, sender) => ({
+    applied: deps.windowPort.editCommand?.(sender.windowId, request.command) ?? false,
+  }));
+
+  handle(IPC.windowMinimize, windowMinimizeRequestSchema, async (_request, sender) => ({
+    applied: deps.windowPort.minimizeWindow?.(sender.windowId) ?? false,
+  }));
+
+  handle(
+    IPC.windowToggleMaximize,
+    windowToggleMaximizeRequestSchema,
+    async (_request, sender) =>
+      deps.windowPort.toggleMaximizeWindow?.(sender.windowId) ?? {
+        applied: false,
+        maximized: false,
+      },
+  );
+
   handle(
     IPC.workspaceRemoveProject,
     workspaceRemoveProjectRequestSchema,
@@ -563,6 +613,24 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
     }
     ensureTreeSubscription(sender.windowId, normalized);
     return services.workspace.getTree(normalized);
+  });
+
+  handle(IPC.workspaceSearch, workspaceSearchRequestSchema, async (request, sender) => {
+    const normalized = normalizePath(request.workspacePath);
+    if (
+      sender.workspacePath === null ||
+      pathKey(sender.workspacePath) !== pathKey(normalized) ||
+      !sender.allowedRoots.some((root) => isPathInside(root, normalized))
+    ) {
+      throw new AppError('PATH_OUTSIDE_ALLOWED_ROOTS', { path: request.workspacePath });
+    }
+    return searchWorkspace({
+      root: normalized,
+      query: request.query,
+      ...(request.caseSensitive === undefined ? {} : { caseSensitive: request.caseSensitive }),
+      ...(request.wholeWord === undefined ? {} : { wholeWord: request.wholeWord }),
+      ...(request.regex === undefined ? {} : { regex: request.regex }),
+    });
   });
 
   /* ------------------------------ file ----------------------------- */
@@ -776,6 +844,72 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
   handle(IPC.themeExportCss, themeExportCssRequestSchema, async (request) =>
     deps.dialogs.exportCss(request),
   );
+
+  handle(IPC.themeList, themeListRequestSchema, async () => services.themes.list());
+
+  handle(IPC.themeImport, themeImportRequestSchema, async () => {
+    if (!deps.dialogs.pickThemeFile) {
+      throw new AppError('UNKNOWN_ERROR');
+    }
+    const picked = await deps.dialogs.pickThemeFile();
+    if (picked.canceled || picked.path === undefined) {
+      return { canceled: true as const };
+    }
+    return { canceled: false as const, theme: services.themes.importFromPath(picked.path) };
+  });
+
+  handle(IPC.pluginGetState, pluginGetStateRequestSchema, async () => services.plugins.get());
+  handle(IPC.pluginSetBuiltinEnabled, pluginSetBuiltinEnabledRequestSchema, async (request) =>
+    services.plugins.setBuiltinEnabled(request.id, request.enabled),
+  );
+  handle(IPC.pluginSetInstalledEnabled, pluginSetInstalledEnabledRequestSchema, async (request) =>
+    services.plugins.setInstalledEnabled(request.id, request.enabled),
+  );
+  handle(IPC.pluginSetSource, pluginSetSourceRequestSchema, async (request) => {
+    if (request.remember === true) {
+      services.config.update({ pluginDownloadSource: request.sourceId });
+    }
+    return { sourceId: request.sourceId };
+  });
+
+  handle(IPC.pluginGetModules, pluginGetModulesRequestSchema, async () =>
+    services.pluginService.listModules(),
+  );
+
+  handle(IPC.pluginListCatalog, pluginListCatalogRequestSchema, async (request) =>
+    services.pluginService.listCatalog(request.sourceId),
+  );
+  handle(IPC.pluginInstall, pluginInstallRequestSchema, async (request) =>
+    services.pluginService.install(request),
+  );
+  handle(IPC.pluginUninstall, pluginUninstallRequestSchema, async (request) =>
+    services.pluginService.uninstall(request.id),
+  );
+
+  handle(IPC.exportSave, exportSaveRequestSchema, async (request) => {
+    if (!deps.exportPort) {
+      throw new AppError('UNKNOWN_ERROR');
+    }
+    return deps.exportPort.save(request);
+  });
+
+  handle(IPC.exportReadAsset, exportReadAssetRequestSchema, async (request, sender) => {
+    const asset = await loadAsset(request.url, sender.allowedRoots);
+    if (!asset || asset.body.byteLength > EXPORT_ASSET_MAX_BYTES) {
+      return { dataUrl: null };
+    }
+    return {
+      dataUrl: `data:${asset.mimeType};base64,${Buffer.from(asset.body).toString('base64')}`,
+    };
+  });
+
+  handle(IPC.themeRemove, themeRemoveRequestSchema, async (request) => {
+    services.themes.remove(request.id);
+    if (services.config.get().theme === request.id) {
+      services.config.update({ theme: 'light' });
+    }
+    return { removed: true };
+  });
 
   /* ---------------------------- recovery --------------------------- */
 

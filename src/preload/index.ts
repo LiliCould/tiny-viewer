@@ -27,6 +27,10 @@ import type {
   DialogOpenFolderResponse,
   DialogSaveFileRequest,
   DialogSaveFileResponse,
+  ExportReadAssetRequest,
+  ExportReadAssetResponse,
+  ExportSaveRequest,
+  ExportSaveResponse,
   FileCheckVersionRequest,
   FileCheckVersionResponse,
   FileOnExternalChangeEvent,
@@ -48,6 +52,26 @@ import type {
   RecoveryWriteDraftResponse,
   ThemeExportCssRequest,
   ThemeExportCssResponse,
+  ThemeImportResponse,
+  ThemeListResponse,
+  ThemeRemoveRequest,
+  ThemeRemoveResponse,
+  WindowEditCommandRequest,
+  WindowEditCommandResponse,
+  WindowMinimizeResponse,
+  PluginGetStateResponse,
+  PluginSetBuiltinEnabledRequest,
+  PluginSetInstalledEnabledRequest,
+  PluginSetSourceRequest,
+  PluginSetSourceResponse,
+  PluginListCatalogRequest,
+  PluginListCatalogResponse,
+  PluginInstallRequest,
+  PluginInstallResponse,
+  PluginUninstallRequest,
+  PluginUninstallResponse,
+  PluginGetModulesResponse,
+  WindowToggleMaximizeResponse,
   WindowCloseResponse,
   WindowOnCloseRequestEvent,
   WindowOnContextChangedEvent,
@@ -61,6 +85,8 @@ import type {
   WorkspaceFindBindingResponse,
   WorkspaceGetTreeRequest,
   WorkspaceGetTreeResponse,
+  WorkspaceSearchRequest,
+  WorkspaceSearchResponse,
   WorkspaceListProjectsResponse,
   WorkspaceOnChangedEvent,
   WorkspaceOnRemoveRequestEvent,
@@ -187,6 +213,10 @@ const api: TinyViewerApi = {
     syncDocuments: (request: WindowSyncDocumentsRequest) =>
       invoke<WindowSyncDocumentsResponse>(IPC.windowSyncDocuments, request),
     close: () => invoke<WindowCloseResponse>(IPC.windowClose),
+    editCommand: (request: WindowEditCommandRequest) =>
+      invoke<WindowEditCommandResponse>(IPC.windowEditCommand, request),
+    minimize: () => invoke<WindowMinimizeResponse>(IPC.windowMinimize),
+    toggleMaximize: () => invoke<WindowToggleMaximizeResponse>(IPC.windowToggleMaximize),
     onContextChanged: (listener) =>
       subscribe<WindowOnContextChangedEvent>(IPC_EVENTS.windowOnContextChanged, listener),
     onCloseRequest: (listener) =>
@@ -213,6 +243,8 @@ const api: TinyViewerApi = {
       invoke<WorkspaceFindBindingResponse>(IPC.workspaceFindBinding, request),
     getTree: (request: WorkspaceGetTreeRequest) =>
       invoke<WorkspaceGetTreeResponse>(IPC.workspaceGetTree, request),
+    search: (request: WorkspaceSearchRequest) =>
+      invoke<WorkspaceSearchResponse>(IPC.workspaceSearch, request),
     onChanged: (listener) =>
       subscribe<WorkspaceOnChangedEvent>(IPC_EVENTS.workspaceOnChanged, listener),
     onRemoveRequest: (listener) =>
@@ -249,6 +281,30 @@ const api: TinyViewerApi = {
   theme: {
     exportCss: (request: ThemeExportCssRequest) =>
       invoke<ThemeExportCssResponse>(IPC.themeExportCss, request),
+    list: () => invoke<ThemeListResponse>(IPC.themeList),
+    importCss: () => invoke<ThemeImportResponse>(IPC.themeImport),
+    remove: (request: ThemeRemoveRequest) => invoke<ThemeRemoveResponse>(IPC.themeRemove, request),
+  },
+  plugin: {
+    getState: () => invoke<PluginGetStateResponse>(IPC.pluginGetState),
+    setBuiltinEnabled: (request: PluginSetBuiltinEnabledRequest) =>
+      invoke<PluginGetStateResponse>(IPC.pluginSetBuiltinEnabled, request),
+    setInstalledEnabled: (request: PluginSetInstalledEnabledRequest) =>
+      invoke<PluginGetStateResponse>(IPC.pluginSetInstalledEnabled, request),
+    setSource: (request: PluginSetSourceRequest) =>
+      invoke<PluginSetSourceResponse>(IPC.pluginSetSource, request),
+    listCatalog: (request: PluginListCatalogRequest) =>
+      invoke<PluginListCatalogResponse>(IPC.pluginListCatalog, request),
+    install: (request: PluginInstallRequest) =>
+      invoke<PluginInstallResponse>(IPC.pluginInstall, request),
+    uninstall: (request: PluginUninstallRequest) =>
+      invoke<PluginUninstallResponse>(IPC.pluginUninstall, request),
+    getModules: () => invoke<PluginGetModulesResponse>(IPC.pluginGetModules),
+  },
+  export: {
+    save: (request: ExportSaveRequest) => invoke<ExportSaveResponse>(IPC.exportSave, request),
+    readAsset: (request: ExportReadAssetRequest) =>
+      invoke<ExportReadAssetResponse>(IPC.exportReadAsset, request),
   },
   getDroppedPath: (file: File): string => webUtils.getPathForFile(file),
 };

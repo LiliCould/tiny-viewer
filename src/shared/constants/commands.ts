@@ -15,6 +15,17 @@ export const COMMANDS = {
   appSettings: 'app:settings',
   appAbout: 'app:about',
   appOpenRepository: 'app:open-repository',
+  fileExportHtml: 'file:export-html',
+  fileExportPdf: 'file:export-pdf',
+  editUndo: 'edit:undo',
+  editRedo: 'edit:redo',
+  editCut: 'edit:cut',
+  editCopy: 'edit:copy',
+  editPaste: 'edit:paste',
+  editSelectAll: 'edit:select-all',
+  editFind: 'edit:find',
+  editReplace: 'edit:replace',
+  workspaceSearch: 'workspace:search',
 } as const;
 
 export type CommandId = (typeof COMMANDS)[keyof typeof COMMANDS];

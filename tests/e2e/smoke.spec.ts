@@ -35,8 +35,10 @@ test('launches a visible window with isolated userData, preload bridge and local
     'app',
     'config',
     'dialog',
+    'export',
     'file',
     'getDroppedPath',
+    'plugin',
     'recovery',
     'theme',
     'window',
@@ -50,11 +52,21 @@ test('launches a visible window with isolated userData, preload bridge and local
   const settings = await page.evaluate(() =>
     (
       globalThis as unknown as {
-        tinyViewer: { config: { get(): Promise<{ language: string; pageMode: string }> } };
+        tinyViewer: {
+          config: {
+            get(): Promise<{
+              language: string;
+              pageMode: string;
+              theme: string;
+              restoreSession?: boolean;
+            }>;
+          };
+        };
       }
     ).tinyViewer.config.get(),
   );
-  expect(settings).toEqual({ language: 'system', pageMode: 'multi-tab', theme: 'system' });
+  expect(settings).toMatchObject({ language: 'system', pageMode: 'multi-tab', theme: 'system' });
+  expect(settings.restoreSession).toBe(false);
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
   await expect(page.locator('html')).toHaveAttribute('data-theme', /^(light|dark)$/);
 
@@ -69,5 +81,5 @@ test('launches a visible window with isolated userData, preload bridge and local
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: zhCommon.projects.title })).toBeVisible();
   await expect(page.getByText(zhCommon.projects.empty)).toBeVisible();
-  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(page.getByRole('tablist', { name: zhCommon.tabs.list })).toHaveCount(0);
 });

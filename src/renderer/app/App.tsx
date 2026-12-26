@@ -1,12 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { I18nextProvider, useTranslation } from 'react-i18next';
+import 'katex/dist/katex.min.css';
 import { useStore } from 'zustand';
 import { PROJECT_URLS, type ProjectUrl } from '../../shared/constants/app';
 import { COMMANDS, type CommandId } from '../../shared/constants/commands';
 import { DEFAULT_EDITOR_MODE, type EditorMode } from '../../shared/constants/editor';
 import { decodeTinyViewerError } from '../../shared/errors';
 import { buildThemeCss } from '../../shared/theme';
-import type { OpenChoice, ProjectWithExists, Settings } from '../../shared/types';
+import {
+  DEFAULT_BUILTIN_PLUGIN_STATE,
+  type BuiltinPluginId,
+  type PluginSourceId,
+} from '../../shared/constants/plugin';
+import type { PluginState } from '../../shared/schemas/plugin';
+import type {
+  LanguageSetting,
+  OpenChoice,
+  ProjectWithExists,
+  Settings,
+  ThemeDefinition,
+  ThemeSetting,
+} from '../../shared/types';
 import { AboutDialog } from '../features/about/AboutDialog';
 import { ModeSwitch } from '../components/ModeSwitch';
 import { EditorController } from '../editor/EditorController';
@@ -36,7 +50,19 @@ import { OutlinePanel } from '../features/outline/OutlinePanel';
 import { useDocumentOutline } from '../features/outline/useDocumentOutline';
 import { RecoveryDialog } from '../features/recovery/RecoveryDialog';
 import { useRecoveryRestore } from '../features/recovery/useRecoveryRestore';
+import { ExportDialog } from '../features/export/ExportDialog';
+import type { ExportFormat, ExportSaveRequest } from '../features/export/ExportDialog';
+import { FindReplaceBar } from '../features/search/FindReplaceBar';
+import { SearchPalette, type WorkspaceSearchOpenResult } from '../features/search/SearchPalette';
+import { findMatches } from '../features/search/documentSearch';
+import { useDocumentSearch } from '../features/search/useDocumentSearch';
+import { useDoubleShift } from '../features/search/useDoubleShift';
+import { samePath } from '../features/documents/pathUtils';
+import type { WorkspaceSearchRequest } from '../../shared/schemas/ipc';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
+import { TitleBar } from '../features/menu/TitleBar';
+import { buildAppMenuModel, type MenuAction } from '../features/menu/menuModel';
+import { useMenuKeybindings } from '../features/menu/keybindings';
 import { DocumentHeader } from '../features/tabs/DocumentHeader';
 import { TabBar } from '../features/tabs/TabBar';
 import { WelcomePage } from '../features/welcome/WelcomePage';
@@ -50,6 +76,9 @@ import { useRecoveryDraft } from '../hooks/useRecoveryDraft';
 import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
 import { rendererI18n, resolveLocale } from '../i18n';
 import { extractOutline } from '../markdown/markdownIt';
+import { toggleTaskLine } from '../markdown/taskList';
+import type { PluginInstallRequest } from '../features/plugins/PluginInstallDialog';
+import { loadOfficialPlugins } from '../plugins/host';
 import type { OutlineItem } from '../markdown/outline';
 import { createAppStore } from '../stores/appStore';
 import { createDocumentStore, type DocumentMeta } from '../stores/documentStore';
@@ -76,12 +105,36 @@ function AppContent() {
         resolveImage: (docId, src) =>
           resolveImageSource(src, documentStore.getState().docs[docId]?.filePath ?? null),
         imageFallbackText: () => rendererI18n.t('reader.imageUnavailable'),
+        taskToggleLabel: () => rendererI18n.t('editor.taskToggle'),
         onCursorLineChange: (_docId, line) => {
           setActiveCursorLine(line);
         },
       }),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('html');
+  const [workspaceSearchOpen, setWorkspaceSearchOpen] = useState(false);
+  const [pendingSearchResult, setPendingSearchResult] = useState<WorkspaceSearchOpenResult | null>(
+    null,
+  );
+  const [customThemes, setCustomThemes] = useState<ThemeDefinition[]>([]);
+  const [pluginVersion, setPluginVersion] = useState(0);
+  const [pluginState, setPluginState] = useState<PluginState>({
+    schemaVersion: 1,
+    builtins: { ...DEFAULT_BUILTIN_PLUGIN_STATE },
+    installed: {},
+  });
+  useEffect(() => {
+    controller.setPlugins({
+      taskList: pluginState.builtins['task-list'] ?? true,
+      footnote: pluginState.builtins.footnote ?? true,
+      math: pluginState.builtins.math ?? true,
+      inlineHtml: pluginState.builtins['inline-html'] ?? false,
+      mermaid: pluginState.installed.mermaid?.enabled ?? false,
+    });
+  }, [controller, pluginState]);
+  const commandDispatchRef = useRef<(commandId: CommandId) => void>(() => undefined);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [aboutVersion, setAboutVersion] = useState<string | null>(null);
@@ -90,8 +143,50 @@ function AppContent() {
   const { i18n, t } = useTranslation();
   const ready = useStore(store, (state) => state.ready);
   const settings = useStore(store, (state) => state.settings);
-  useAppTheme(settings?.theme);
+  useAppTheme(settings?.theme, customThemes);
   useDocumentWidth(settings?.docWidth);
+  useDoubleShift({
+    enabled: ready,
+    onTrigger: () => {
+      setWorkspaceSearchOpen(true);
+    },
+  });
+
+  useEffect(() => {
+    if (!ready) {
+      return undefined;
+    }
+    let cancelled = false;
+    void api.plugin
+      ?.getState()
+      .then((next) => {
+        if (!cancelled) {
+          setPluginState(next);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [api, ready]);
+
+  useEffect(() => {
+    if (!ready) {
+      return undefined;
+    }
+    let cancelled = false;
+    void api.theme
+      .list()
+      .then((list) => {
+        if (!cancelled) {
+          setCustomThemes(list);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [api, ready, settings?.theme]);
   const projects = useStore(store, (state) => state.projects);
   const context = useStore(store, (state) => state.context);
   const error = useStore(store, (state) => state.error);
@@ -113,6 +208,85 @@ function AppContent() {
     () => tabOrder.map((id) => docs[id]).filter((doc): doc is DocumentMeta => doc !== undefined),
     [docs, tabOrder],
   );
+
+  const handleSearchReplaceText = useCallback(
+    (nextText: string): void => {
+      const currentId = documentStore.getState().activeId;
+      if (currentId === null) {
+        return;
+      }
+      controller.replaceText(currentId, nextText);
+    },
+    [controller, documentStore],
+  );
+  const documentSearch = useDocumentSearch({
+    docId: activeId,
+    text: activeText,
+    onReplaceText: handleSearchReplaceText,
+  });
+  const openDocumentFind = documentSearch.openFind;
+  const openDocumentReplace = documentSearch.openReplace;
+  const exportPlugins = useMemo(
+    () => ({
+      taskList: pluginState.builtins['task-list'] ?? true,
+      footnote: pluginState.builtins.footnote ?? true,
+      math: pluginState.builtins.math ?? true,
+      inlineHtml: pluginState.builtins['inline-html'] ?? false,
+      mermaid: pluginState.installed.mermaid?.enabled ?? false,
+    }),
+    [pluginState],
+  );
+  const resolveExportAsset = useCallback(
+    async (url: string): Promise<string | null> => {
+      const response = await api.export?.readAsset({ url });
+      return response?.dataUrl ?? null;
+    },
+    [api],
+  );
+  const handleExportSave = useCallback(
+    async (request: ExportSaveRequest): Promise<boolean> => {
+      const response = await api.export?.save(request);
+      return response !== undefined && !response.canceled;
+    },
+    [api],
+  );
+  const searchHighlight = useMemo(
+    () =>
+      documentSearch.open
+        ? {
+            query: documentSearch.query,
+            options: documentSearch.options,
+            activeIndex: documentSearch.activeIndex,
+          }
+        : undefined,
+    [documentSearch.open, documentSearch.query, documentSearch.options, documentSearch.activeIndex],
+  );
+
+  useEffect(() => {
+    if (activeId === null) {
+      return;
+    }
+    if (!documentSearch.open) {
+      controller.setSearchHighlights([], -1);
+      return;
+    }
+    controller.setSearchHighlights(documentSearch.matches, documentSearch.activeIndex);
+    if (activeMode !== 'read' && documentSearch.activeMatch !== null) {
+      controller.selectRange(
+        activeId,
+        documentSearch.activeMatch.from,
+        documentSearch.activeMatch.to,
+      );
+    }
+  }, [
+    activeId,
+    activeMode,
+    controller,
+    documentSearch.open,
+    documentSearch.matches,
+    documentSearch.activeIndex,
+    documentSearch.activeMatch,
+  ]);
 
   const reportError = useCallback(
     (caught: unknown): void => {
@@ -396,6 +570,46 @@ function AppContent() {
     [actionDeps, api, reportError, store],
   );
 
+  const searchWorkspace = useCallback(
+    (request: WorkspaceSearchRequest) => api.workspace.search(request),
+    [api],
+  );
+
+  const handleOpenWorkspaceSearchResult = useCallback(
+    (result: WorkspaceSearchOpenResult): void => {
+      setWorkspaceSearchOpen(false);
+      setPendingSearchResult(result);
+      void handleOpenTreeFile(result.filePath);
+    },
+    [handleOpenTreeFile],
+  );
+
+  useEffect(() => {
+    if (pendingSearchResult === null || activeId === null) {
+      return;
+    }
+    const activeDoc = docs[activeId];
+    if (!activeDoc?.filePath || !samePath(activeDoc.filePath, pendingSearchResult.filePath)) {
+      return;
+    }
+    const result = pendingSearchResult;
+    setPendingSearchResult(null);
+    const matches = findMatches(controller.getText(activeId), result.query, result.options).matches;
+    let matchIndex = matches.findIndex(
+      (match) => match.line === result.line && match.column === result.column,
+    );
+    if (matchIndex < 0) {
+      matchIndex = matches.findIndex((match) => match.line === result.line);
+    }
+    if (activeDoc.mode === 'read') {
+      controller.setScrollAnchor(activeId, Math.max(0, result.line - 1));
+      documentSearch.showQuery(result.query, result.options, matchIndex >= 0 ? matchIndex : 0);
+      documentStore.getState().updateDocument(activeId, { mode: activeDoc.mode });
+      return;
+    }
+    documentSearch.showQuery(result.query, result.options, matchIndex >= 0 ? matchIndex : 0);
+  }, [activeId, controller, documentSearch, documentStore, docs, pendingSearchResult]);
+
   const handleOpenDroppedPath = useCallback(
     async (droppedPath: string): Promise<void> => {
       store.getState().setError(null);
@@ -662,6 +876,37 @@ function AppContent() {
     commandHandlers.set(COMMANDS.appOpenRepository, () => {
       void api.app.openExternal({ url: PROJECT_URLS.repository }).catch(reportError);
     });
+    const runEditCommand = (
+      command: 'undo' | 'redo' | 'cut' | 'copy' | 'paste' | 'selectAll',
+    ): void => {
+      void api.window.editCommand?.({ command }).catch(reportError);
+    };
+    commandHandlers.set(COMMANDS.editUndo, () => runEditCommand('undo'));
+    commandHandlers.set(COMMANDS.editRedo, () => runEditCommand('redo'));
+    commandHandlers.set(COMMANDS.editCut, () => runEditCommand('cut'));
+    commandHandlers.set(COMMANDS.editCopy, () => runEditCommand('copy'));
+    commandHandlers.set(COMMANDS.editPaste, () => runEditCommand('paste'));
+    commandHandlers.set(COMMANDS.editSelectAll, () => runEditCommand('selectAll'));
+    commandHandlers.set(COMMANDS.editFind, () => {
+      openDocumentFind();
+    });
+    commandHandlers.set(COMMANDS.editReplace, () => {
+      openDocumentReplace();
+    });
+    commandHandlers.set(COMMANDS.workspaceSearch, () => {
+      setWorkspaceSearchOpen(true);
+    });
+    commandHandlers.set(COMMANDS.fileExportHtml, () => {
+      setExportFormat('html');
+      setExportOpen(true);
+    });
+    commandHandlers.set(COMMANDS.fileExportPdf, () => {
+      setExportFormat('pdf');
+      setExportOpen(true);
+    });
+    commandDispatchRef.current = (commandId) => {
+      commandHandlers.get(commandId)?.();
+    };
     return api.app.onMenuCommand(({ commandId }) => {
       commandHandlers.get(commandId)?.();
     });
@@ -677,6 +922,8 @@ function AppContent() {
     openRecoveryFromMenu,
     reportError,
     store,
+    openDocumentFind,
+    openDocumentReplace,
   ]);
 
   useEffect(
@@ -698,6 +945,187 @@ function AppContent() {
         void confirmRemovalById(projectId, project?.name ?? projectId);
       }),
     [api, confirmRemovalById, store],
+  );
+
+  useEffect(() => {
+    if (!ready) {
+      return undefined;
+    }
+    let cancelled = false;
+    void api.plugin
+      ?.getModules()
+      .then(async (modules) => {
+        if (cancelled) return;
+        await loadOfficialPlugins(modules);
+        if (!cancelled) setPluginVersion((current) => current + 1);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [api, ready, pluginState]);
+
+  const handleToggleTaskLine = useCallback(
+    (line: number): void => {
+      const activeIdNow = documentStore.getState().activeId;
+      if (activeIdNow === null) {
+        return;
+      }
+      const currentText = controller.getText(activeIdNow);
+      const nextText = toggleTaskLine(currentText, line);
+      if (nextText !== currentText) {
+        controller.replaceText(activeIdNow, nextText);
+      }
+    },
+    [controller, documentStore],
+  );
+
+  const executeCommand = useCallback((commandId: CommandId): void => {
+    commandDispatchRef.current(commandId);
+  }, []);
+
+  const runMenuCommand = useCallback((commandId: CommandId): void => {
+    commandDispatchRef.current(commandId);
+  }, []);
+  useMenuKeybindings(runMenuCommand, ready);
+
+  const refreshCustomThemes = useCallback(async (): Promise<void> => {
+    try {
+      const list = await api.theme.list();
+      setCustomThemes(list);
+    } catch (caught) {
+      reportError(caught);
+    }
+  }, [api, reportError]);
+
+  const handleSetBuiltinPlugin = useCallback(
+    async (id: BuiltinPluginId, enabled: boolean): Promise<void> => {
+      try {
+        const next = await api.plugin?.setBuiltinEnabled({ id, enabled });
+        if (next) {
+          setPluginState(next);
+        } else {
+          setPluginState((current) => ({
+            ...current,
+            builtins: { ...current.builtins, [id]: enabled },
+          }));
+        }
+      } catch (caught) {
+        reportError(caught);
+      }
+    },
+    [api, reportError],
+  );
+
+  const handleInstallOfficialPlugin = useCallback(
+    async (request: PluginInstallRequest): Promise<void> => {
+      const next = await api.plugin?.install({
+        id: request.id,
+        sourceId: request.sourceId,
+      });
+      if (next) {
+        setPluginState(next);
+      }
+      if (request.remember) {
+        await api.plugin?.setSource({ sourceId: request.sourceId, remember: true });
+        await handleSettingsUpdate({ pluginDownloadSource: request.sourceId });
+      }
+    },
+    [api, handleSettingsUpdate],
+  );
+
+  const handleUninstallOfficialPlugin = useCallback(
+    async (id: string): Promise<void> => {
+      try {
+        const next = await api.plugin?.uninstall({ id });
+        if (next) setPluginState(next);
+      } catch (caught) {
+        reportError(caught);
+      }
+    },
+    [api, reportError],
+  );
+
+  const handleSetInstalledEnabled = useCallback(
+    async (id: string, enabled: boolean): Promise<void> => {
+      try {
+        const next = await api.plugin?.setInstalledEnabled({ id, enabled });
+        if (next) setPluginState(next);
+      } catch (caught) {
+        reportError(caught);
+      }
+    },
+    [api, reportError],
+  );
+
+  const handleSetDownloadSource = useCallback(
+    async (sourceId: PluginSourceId): Promise<void> => {
+      try {
+        await api.plugin?.setSource({ sourceId, remember: true });
+        await handleSettingsUpdate({ pluginDownloadSource: sourceId });
+      } catch (caught) {
+        reportError(caught);
+      }
+    },
+    [api, handleSettingsUpdate, reportError],
+  );
+
+  const handleImportTheme = useCallback(async (): Promise<void> => {
+    try {
+      const result = await api.theme.importCss();
+      if (!result.canceled) {
+        await refreshCustomThemes();
+      }
+    } catch (caught) {
+      reportError(caught);
+    }
+  }, [api, refreshCustomThemes, reportError]);
+
+  const handleRemoveTheme = useCallback(
+    async (id: string): Promise<void> => {
+      try {
+        await api.theme.remove({ id });
+        await refreshCustomThemes();
+      } catch (caught) {
+        reportError(caught);
+      }
+    },
+    [api, refreshCustomThemes, reportError],
+  );
+
+  const handleMenuAction = useCallback(
+    (action: MenuAction): void => {
+      if (action.kind === 'separator') {
+        return;
+      }
+      if (action.kind === 'radio' && action.action !== undefined) {
+        if (action.action === 'set-theme') {
+          void handleSettingsUpdate({ theme: action.value as ThemeSetting });
+        } else {
+          void handleSettingsUpdate({ language: action.value as LanguageSetting });
+        }
+        return;
+      }
+      if (action.command !== undefined) {
+        executeCommand(action.command);
+      }
+    },
+    [executeCommand, handleSettingsUpdate],
+  );
+
+  const menuModel = useMemo(
+    () =>
+      settings === null
+        ? []
+        : buildAppMenuModel({
+            settings: {
+              theme: settings.theme,
+              language: settings.language,
+              pageMode: settings.pageMode,
+            },
+            customThemes,
+          }),
+    [settings, customThemes],
   );
 
   if (!ready) {
@@ -799,6 +1227,23 @@ function AppContent() {
   return (
     <>
       <AppShell
+        chrome={
+          <TitleBar
+            t={t}
+            menuModel={menuModel}
+            windowTitle={activeDoc ? `${activeDoc.title} — ${t('app.name')}` : t('app.name')}
+            onAction={handleMenuAction}
+            onMinimize={() => {
+              void api.window.minimize?.().catch(reportError);
+            }}
+            onToggleMaximize={() => {
+              void api.window.toggleMaximize?.().catch(reportError);
+            }}
+            onClose={() => {
+              executeCommand(COMMANDS.windowClose);
+            }}
+          />
+        }
         sidebar={sidebar}
         topBar={topBar}
         overlay={
@@ -816,6 +1261,26 @@ function AppContent() {
         onDropError={reportError}
         onOpenDroppedPath={handleOpenDroppedPath}
       >
+        {hasDocuments ? (
+          <FindReplaceBar
+            open={documentSearch.open}
+            replaceMode={documentSearch.replaceMode}
+            query={documentSearch.query}
+            replacement={documentSearch.replacement}
+            options={documentSearch.options}
+            matchCount={documentSearch.matches.length}
+            activeIndex={documentSearch.activeIndex}
+            error={documentSearch.error}
+            onChangeQuery={documentSearch.setQuery}
+            onChangeReplacement={documentSearch.setReplacement}
+            onToggleOption={documentSearch.toggleOption}
+            onNext={documentSearch.next}
+            onPrevious={documentSearch.previous}
+            onReplaceCurrent={documentSearch.replaceCurrent}
+            onReplaceAll={documentSearch.replaceEvery}
+            onClose={documentSearch.close}
+          />
+        ) : null}
         {error ? (
           <ActionErrorBanner
             error={error}
@@ -850,6 +1315,16 @@ function AppContent() {
               onLinkClick={(href) => {
                 void handleDocumentLink(href);
               }}
+              onToggleTaskLine={handleToggleTaskLine}
+              search={searchHighlight}
+              pluginsVersion={pluginVersion}
+              plugins={{
+                taskList: pluginState.builtins['task-list'] ?? true,
+                footnote: pluginState.builtins.footnote ?? true,
+                math: pluginState.builtins.math ?? true,
+                inlineHtml: pluginState.builtins['inline-html'] ?? false,
+                mermaid: pluginState.installed.mermaid?.enabled ?? false,
+              }}
             />
           ) : (
             <SourceEditor
@@ -883,6 +1358,30 @@ function AppContent() {
           />
         )}
       </AppShell>
+      <SearchPalette
+        open={workspaceSearchOpen}
+        workspacePath={context.kind === 'workspace' ? context.workspacePath : null}
+        onClose={() => {
+          setWorkspaceSearchOpen(false);
+        }}
+        onOpenResult={handleOpenWorkspaceSearchResult}
+        search={searchWorkspace}
+      />
+      <ExportDialog
+        open={exportOpen && activeDoc !== null}
+        initialFormat={exportFormat}
+        title={activeDoc?.title ?? ''}
+        text={activeText}
+        filePath={activeDoc?.filePath ?? null}
+        customThemes={customThemes}
+        plugins={exportPlugins}
+        imageFallbackText={t('reader.imageUnavailable')}
+        resolveAsset={resolveExportAsset}
+        onExport={handleExportSave}
+        onClose={() => {
+          setExportOpen(false);
+        }}
+      />
       {settings ? (
         <SettingsDialog
           open={settingsOpen}
@@ -890,6 +1389,16 @@ function AppContent() {
           onOpenChange={setSettingsOpen}
           onUpdate={handleSettingsUpdate}
           onExportTheme={handleExportTheme}
+          customThemes={customThemes}
+          onImportTheme={handleImportTheme}
+          onRemoveTheme={handleRemoveTheme}
+          pluginState={pluginState}
+          downloadSource={(settings.pluginDownloadSource ?? 'gh-proxy.com') as PluginSourceId}
+          onSetBuiltinPlugin={handleSetBuiltinPlugin}
+          onSetDownloadSource={handleSetDownloadSource}
+          onInstallOfficialPlugin={handleInstallOfficialPlugin}
+          onUninstallOfficialPlugin={handleUninstallOfficialPlugin}
+          onSetInstalledEnabled={handleSetInstalledEnabled}
         />
       ) : null}
       <AboutDialog

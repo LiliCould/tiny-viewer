@@ -2,7 +2,10 @@ import clsx from 'clsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { renderDocument } from '../../markdown/markdownIt';
+import { renderPluginCodeBlocks } from '../../plugins/host';
 import { findLineElementAtOrBefore, resolveTopSourceLine } from '../../markdown/scrollMapping';
+import type { SearchOptions } from '../search/documentSearch';
+import { applyReaderHighlights } from '../search/readerHighlight';
 import styles from './ReaderView.module.css';
 
 export interface ReaderViewProps {
@@ -14,6 +17,20 @@ export interface ReaderViewProps {
   onTopLineChange(line: number): void;
   onActiveAnchorChange(anchor: string | null): void;
   onLinkClick(href: string): void;
+  onToggleTaskLine?(line: number): void;
+  search?: {
+    query: string;
+    options: SearchOptions;
+    activeIndex: number;
+  };
+  pluginsVersion?: number;
+  plugins?: {
+    taskList?: boolean;
+    footnote?: boolean;
+    math?: boolean;
+    inlineHtml?: boolean;
+    mermaid?: boolean;
+  };
 }
 
 const HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6';
@@ -27,12 +44,23 @@ export function ReaderView({
   onTopLineChange,
   onActiveAnchorChange,
   onLinkClick,
+  onToggleTaskLine,
+  search,
+  plugins,
+  pluginsVersion = 0,
 }: ReaderViewProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLElement>(null);
   const { html } = useMemo(
-    () => renderDocument(text, { docFilePath, imageFallbackText }),
-    [docFilePath, imageFallbackText, text],
+    () =>
+      renderDocument(text, {
+        docFilePath,
+        imageFallbackText,
+        docInfoLabel: (count) => t('reader.docInfo', { count }),
+        docInfoErrorLabel: t('reader.docInfoError'),
+        ...(plugins === undefined ? {} : { plugins }),
+      }),
+    [docFilePath, imageFallbackText, plugins, t, text],
   );
 
   useEffect(() => {
@@ -83,8 +111,34 @@ export function ReaderView({
     }
   }, [activeAnchor, html]);
 
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    renderPluginCodeBlocks(container, t('reader.mermaidUnavailable'));
+  }, [html, pluginsVersion, t]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    applyReaderHighlights(
+      container,
+      search?.query ?? '',
+      search?.options ?? {},
+      search?.activeIndex ?? -1,
+    );
+  }, [html, search]);
+
   const handleClick = (event: MouseEvent<HTMLElement>): void => {
     const target = event.target instanceof Element ? event.target : null;
+    const checkbox = target?.closest('input.tv-task-checkbox');
+    if (checkbox) {
+      event.preventDefault();
+      const line = Number(checkbox.getAttribute('data-task-line'));
+      if (Number.isInteger(line)) {
+        onToggleTaskLine?.(line);
+      }
+      return;
+    }
     const anchor = target?.closest('a[href]');
     const href = anchor?.getAttribute('href');
     if (!href) {

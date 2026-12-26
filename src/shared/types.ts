@@ -49,6 +49,10 @@ import type {
   AppRestoreDraftRequest,
   AppRestoreDraftResponse,
   ConfigOnChangedEvent,
+  ExportReadAssetRequest,
+  ExportReadAssetResponse,
+  ExportSaveRequest,
+  ExportSaveResponse,
   DialogMessageRequest,
   DialogMessageResponse,
   DialogOpenFileRequest,
@@ -80,6 +84,26 @@ import type {
   SaveOutcome,
   ThemeExportCssRequest,
   ThemeExportCssResponse,
+  ThemeImportResponse,
+  ThemeListResponse,
+  ThemeRemoveRequest,
+  ThemeRemoveResponse,
+  WindowEditCommandRequest,
+  WindowEditCommandResponse,
+  WindowMinimizeResponse,
+  PluginGetStateResponse,
+  PluginSetBuiltinEnabledRequest,
+  PluginSetInstalledEnabledRequest,
+  PluginSetSourceRequest,
+  PluginSetSourceResponse,
+  PluginListCatalogRequest,
+  PluginListCatalogResponse,
+  PluginInstallRequest,
+  PluginInstallResponse,
+  PluginUninstallRequest,
+  PluginUninstallResponse,
+  PluginGetModulesResponse,
+  WindowToggleMaximizeResponse,
   VersionCheck,
   WindowCloseResponse,
   WindowOnCloseRequestEvent,
@@ -99,13 +123,17 @@ import type {
   WorkspaceOnRemoveRequestEvent,
   WorkspaceRemoveProjectRequest,
   WorkspaceRemoveProjectResponse,
+  WorkspaceSearchRequest,
+  WorkspaceSearchResponse,
   WorkspaceSwitchRequest,
   WorkspaceSwitchResponse,
 } from './schemas/ipc';
 import type { CommandId } from './constants/commands';
+import type { ThemeDefinition } from './schemas/theme';
 import type { ErrorCode, ErrorMessageKey, ErrorParams, ErrorPayload } from './errors';
 
 export type {
+  ThemeDefinition,
   DocumentWidthSetting,
   LanguageSetting,
   PageMode,
@@ -197,6 +225,9 @@ export interface TinyViewerApi {
     getContext(): Promise<WindowContext>;
     syncDocuments(request: WindowSyncDocumentsRequest): Promise<WindowSyncDocumentsResponse>;
     close(): Promise<WindowCloseResponse>;
+    editCommand?(request: WindowEditCommandRequest): Promise<WindowEditCommandResponse>;
+    minimize?(): Promise<WindowMinimizeResponse>;
+    toggleMaximize?(): Promise<WindowToggleMaximizeResponse>;
     onContextChanged(listener: EventListener<WindowOnContextChangedEvent>): Unsubscribe;
     onCloseRequest(listener: EventListener<WindowOnCloseRequestEvent>): Unsubscribe;
     onFocusFile(listener: EventListener<WindowOnFocusFileEvent>): Unsubscribe;
@@ -214,6 +245,7 @@ export interface TinyViewerApi {
     switch(request: WorkspaceSwitchRequest): Promise<WorkspaceSwitchResponse>;
     findBinding(request: WorkspaceFindBindingRequest): Promise<WorkspaceFindBindingResponse>;
     getTree(request: WorkspaceGetTreeRequest): Promise<WorkspaceGetTreeResponse>;
+    search(request: WorkspaceSearchRequest): Promise<WorkspaceSearchResponse>;
     onChanged(listener: EventListener<WorkspaceOnChangedEvent>): Unsubscribe;
     onRemoveRequest(listener: EventListener<WorkspaceOnRemoveRequestEvent>): Unsubscribe;
   };
@@ -239,6 +271,23 @@ export interface TinyViewerApi {
   };
   theme: {
     exportCss(request: ThemeExportCssRequest): Promise<ThemeExportCssResponse>;
+    list(): Promise<ThemeListResponse>;
+    importCss(): Promise<ThemeImportResponse>;
+    remove(request: ThemeRemoveRequest): Promise<ThemeRemoveResponse>;
+  };
+  plugin?: {
+    getState(): Promise<PluginGetStateResponse>;
+    setBuiltinEnabled(request: PluginSetBuiltinEnabledRequest): Promise<PluginGetStateResponse>;
+    setInstalledEnabled(request: PluginSetInstalledEnabledRequest): Promise<PluginGetStateResponse>;
+    setSource(request: PluginSetSourceRequest): Promise<PluginSetSourceResponse>;
+    listCatalog(request: PluginListCatalogRequest): Promise<PluginListCatalogResponse>;
+    install(request: PluginInstallRequest): Promise<PluginInstallResponse>;
+    uninstall(request: PluginUninstallRequest): Promise<PluginUninstallResponse>;
+    getModules(): Promise<PluginGetModulesResponse>;
+  };
+  export?: {
+    save(request: ExportSaveRequest): Promise<ExportSaveResponse>;
+    readAsset(request: ExportReadAssetRequest): Promise<ExportReadAssetResponse>;
   };
   /** Resolve the real path of a dropped file inside the sandboxed preload. */
   getDroppedPath(file: File): string;

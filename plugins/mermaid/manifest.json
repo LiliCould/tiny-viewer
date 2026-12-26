@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "mermaid",
+  "name": { "zh-CN": "Mermaid 图表", "en-US": "Mermaid diagrams" },
+  "description": {
+    "zh-CN": "使用 Mermaid 语法绘制流程图、时序图与甘特图",
+    "en-US": "Draw flowcharts, sequence diagrams and gantt charts with Mermaid"
+  },
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "minAppVersion": "0.2.0",
+  "entry": "index.js"
+}

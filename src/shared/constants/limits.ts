@@ -23,3 +23,30 @@ export const EXTERNAL_URL_MAX_LENGTH = 2048;
 
 /** Debounce before extracting document outline after edits. */
 export const OUTLINE_DEBOUNCE_MS = 150;
+
+/** Maximum number of result entries returned by a workspace search. */
+export const WORKSPACE_SEARCH_MAX_RESULTS = 200;
+
+/** Maximum Markdown file size scanned by workspace search (bytes). */
+export const WORKSPACE_SEARCH_MAX_FILE_SIZE = 1024 * 1024;
+
+/** Maximum preview length for a matching line in workspace search. */
+export const WORKSPACE_SEARCH_MAX_PREVIEW_LENGTH = 200;
+
+/** Debounce before querying workspace search for the current query. */
+export const WORKSPACE_SEARCH_DEBOUNCE_MS = 220;
+
+/** Maximum interval between two standalone Shift presses for double-Shift search. */
+export const DOUBLE_SHIFT_THRESHOLD_MS = 420;
+
+/** Maximum inline data URL length embedded into exported HTML per local image. */
+export const EXPORT_IMAGE_MAX_DATA_URL_LENGTH = 8 * 1024 * 1024;
+
+/** Maximum accepted HTML payload length for export save requests. */
+export const EXPORT_HTML_MAX_LENGTH = 32 * 1024 * 1024;
+
+/** Maximum local image bytes embedded as data URL during export. */
+export const EXPORT_ASSET_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Maximum time allowed for hidden-window PDF generation. */
+export const EXPORT_PDF_TIMEOUT_MS = 15_000;

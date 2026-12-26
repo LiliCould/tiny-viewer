@@ -121,6 +121,7 @@ function createFakeApi(options: FakeOptions = {}) {
       switch: vi.fn(),
       findBinding: vi.fn(async () => ({ windowId: null })),
       getTree: vi.fn(async () => []),
+      search: vi.fn(async () => ({ files: [], totalMatches: 0, truncated: false })),
       onChanged: vi.fn(() => () => {}),
       onRemoveRequest: vi.fn(() => () => {}),
     },
@@ -137,7 +138,12 @@ function createFakeApi(options: FakeOptions = {}) {
       saveFile: vi.fn(async () => ({ canceled: true as const })),
       message,
     },
-    theme: { exportCss: vi.fn(async () => ({ canceled: true as const })) },
+    theme: {
+      exportCss: vi.fn(async () => ({ canceled: true as const })),
+      list: vi.fn(async () => []),
+      importCss: vi.fn(async () => ({ canceled: true as const })),
+      remove: vi.fn(async () => ({ removed: true as const })),
+    },
     recovery: {
       list: vi.fn(async () => []),
       load: vi.fn(),

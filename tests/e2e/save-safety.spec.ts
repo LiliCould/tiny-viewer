@@ -382,7 +382,9 @@ test('save-as to a path already open in another tab shows localized FILE_ALREADY
   await expect(page.getByRole('alert').filter({ hasText: expectedError })).toBeVisible();
   expect(readFileSync(targetPath, 'utf8')).toBe('目标文件内容');
   expect(readFileSync(sourcePath, 'utf8')).toBe('源文件内容');
-  await expect(page.getByRole('tab')).toHaveCount(2);
+  await expect(
+    page.getByRole('tablist', { name: zhCommon.tabs.list }).getByRole('tab'),
+  ).toHaveCount(2);
   await expect(tabByTitle(page, 'source.md')).toHaveAttribute('aria-selected', 'true');
   expect(await getEditorText(page)).toBe('源文件内容另存内容');
   await expect.poll(() => isTabDirty(page, 'source.md')).toBe(true);

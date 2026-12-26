@@ -16,6 +16,7 @@ import path from 'node:path';
 import { APP_NAME, MARKDOWN_EXTENSION } from '../shared/constants/app';
 import { IPC_EVENTS, type IpcEventChannel } from '../shared/constants/ipc';
 import { ASSET_PROTOCOL } from '../shared/constants/markdown';
+import { PLUGIN_ASSET_PROTOCOL } from '../shared/constants/plugin';
 import { STORAGE_FILE_NAMES } from '../shared/constants/storage';
 import { WINDOW_DEFAULT_SIZE, WINDOW_STATE_SAVE_DEBOUNCE_MS } from '../shared/constants/window';
 import { AppError, ERROR_MESSAGE_KEYS } from '../shared/errors';
@@ -42,9 +43,12 @@ import { bindIpcSender, configureIpcGuards, unbindIpcSender } from './ipc/guards
 import {
   registerIpcHandlers,
   type IpcDialogPort,
+  type IpcExportPort,
   type IpcRegistrar,
   type IpcWindowPort,
 } from './ipc/register';
+import { buildPdfWindowOptions, generatePdfFromHtml } from './export/pdf';
+import { createExportService } from './export/service';
 import { buildMenuTemplate } from './menu/template';
 import { extractOpenPath } from './open/argv';
 import { pickInitialWindowKind } from './open/coordinator';
@@ -56,8 +60,12 @@ import {
 } from './open/service';
 import { normalizePath } from './platform/path';
 import { loadAsset } from './protocol/asset';
+import { handlePluginRequest } from './plugins/protocol';
 import { applyNativeTheme } from './theme/native';
 import { clampWindowBounds, createWindowStateStore } from './window/state';
+import { createSessionStore } from './session/store';
+import { createSessionRecorder } from './session/recorder';
+import { restoreSessionWindows } from './session/restore';
 import { resolveUserDataDir } from './user-data';
 import { resolveAppIconPath } from './window/icon';
 import {
@@ -90,6 +98,10 @@ protocol.registerSchemesAsPrivileged([
   {
     scheme: ASSET_PROTOCOL,
     privileges: { standard: true, secure: true, stream: true },
+  },
+  {
+    scheme: PLUGIN_ASSET_PROTOCOL,
+    privileges: { standard: true, secure: true, corsEnabled: true, supportFetchAPI: true },
   },
 ]);
 
@@ -167,6 +179,17 @@ function createDialogPort(): IpcDialogPort {
       return { confirmed: result.response === 0 };
     },
 
+    async pickThemeFile(): Promise<{ canceled: boolean; path?: string }> {
+      const result = await dialog.showOpenDialog({
+        properties: ['openFile'],
+        filters: [{ name: getMainT('dialog.cssFilter'), extensions: ['css'] }],
+      });
+      if (result.canceled || result.filePaths[0] === undefined) {
+        return { canceled: true };
+      }
+      return { canceled: false, path: result.filePaths[0] };
+    },
+
     async exportCss(request: ThemeExportCssRequest): Promise<ThemeExportCssResponse> {
       const defaultPath = request.defaultPath ?? request.suggestedName;
       const options: SaveDialogOptions = {
@@ -187,6 +210,7 @@ function createDialogPort(): IpcDialogPort {
 async function bootstrap(): Promise<void> {
   const services: AppServices = createAppServices({
     userDataPath: app.getPath('userData'),
+    appVersion: app.getVersion(),
     configStore: createElectronStoreAdapter(STORAGE_FILE_NAMES.settings),
     projectStore: createElectronStoreAdapter(STORAGE_FILE_NAMES.projects),
   });
@@ -198,7 +222,19 @@ async function bootstrap(): Promise<void> {
       },
     },
   );
-  applyNativeTheme(nativeTheme, services.config.get().theme);
+  const initialSettings = services.config.get();
+  const initialCustomTheme = initialSettings.theme.startsWith('custom:')
+    ? services.themes.list().find((theme) => theme.id === initialSettings.theme)
+    : undefined;
+  const sessionStore = createSessionStore({
+    directory: app.getPath('userData'),
+    onError: (error: unknown) => services.logger.warn('Failed to read session state', error),
+  });
+  applyNativeTheme(nativeTheme, initialSettings.theme, initialCustomTheme?.appearance);
+
+  protocol.handle(PLUGIN_ASSET_PROTOCOL, async (request) =>
+    handlePluginRequest(request, path.join(app.getPath('userData'), 'plugins')),
+  );
 
   protocol.handle(ASSET_PROTOCOL, async (request) => {
     const asset = await loadAsset(request.url, services.windows.allAllowedRoots());
@@ -277,6 +313,10 @@ async function bootstrap(): Promise<void> {
     },
   };
   const windowManager: WindowManager = createWindowManager(windowManagerDeps);
+  const sessionRecorder = createSessionRecorder({
+    store: sessionStore,
+    registry: services.windows,
+  });
 
   function flushPendingEvents(windowId: string): void {
     const queued = pendingEvents.get(windowId);
@@ -505,6 +545,49 @@ async function bootstrap(): Promise<void> {
   }
 
   const windowPort: IpcWindowPort = {
+    editCommand(windowId, command) {
+      const browserWindow = browserWindows.get(windowId);
+      if (!browserWindow || browserWindow.isDestroyed()) {
+        return false;
+      }
+      const contents = browserWindow.webContents;
+      switch (command) {
+        case 'undo':
+          contents.undo();
+          return true;
+        case 'redo':
+          contents.redo();
+          return true;
+        case 'cut':
+          contents.cut();
+          return true;
+        case 'copy':
+          contents.copy();
+          return true;
+        case 'paste':
+          contents.paste();
+          return true;
+        case 'selectAll':
+          contents.selectAll();
+          return true;
+        default:
+          return false;
+      }
+    },
+    minimizeWindow(windowId) {
+      const browserWindow = browserWindows.get(windowId);
+      if (!browserWindow || browserWindow.isDestroyed()) return false;
+      browserWindow.minimize();
+      return true;
+    },
+    toggleMaximizeWindow(windowId) {
+      const browserWindow = browserWindows.get(windowId);
+      if (!browserWindow || browserWindow.isDestroyed())
+        return { applied: false, maximized: false };
+      if (browserWindow.isMaximized()) browserWindow.unmaximize();
+      else browserWindow.maximize();
+      return { applied: true, maximized: browserWindow.isMaximized() };
+    },
     closeWindow(windowId) {
       const browserWindow = browserWindows.get(windowId);
       if (!browserWindow) {
@@ -548,12 +631,40 @@ async function bootstrap(): Promise<void> {
         }
       },
     });
+    if (process.platform !== 'darwin') {
+      Menu.setApplicationMenu(null);
+      return;
+    }
     Menu.setApplicationMenu(Menu.buildFromTemplate(template));
   }
 
   configureIpcGuards({
     registry: services.windows,
     logError: (message, error) => services.logger.error(message, error),
+  });
+
+  const exportPort: IpcExportPort = createExportService({
+    showSaveDialog: async (options) => {
+      const result = await dialog.showSaveDialog({
+        defaultPath: options.defaultPath,
+        filters: options.filters,
+      });
+      if (result.canceled || result.filePath === undefined) {
+        return { canceled: true };
+      }
+      return { canceled: false, filePath: result.filePath };
+    },
+    writeFile: async (filePath, bytes) => {
+      await atomicWriteFile(filePath, bytes);
+    },
+    generatePdf: async (html) =>
+      generatePdfFromHtml(html, {
+        createWindow: () => new BrowserWindow(buildPdfWindowOptions()),
+      }),
+    filters: {
+      html: { name: getMainT('dialog.htmlFilter'), extensions: ['html'] },
+      pdf: { name: getMainT('dialog.pdfFilter'), extensions: ['pdf'] },
+    },
   });
 
   registerIpcHandlers({
@@ -563,6 +674,7 @@ async function bootstrap(): Promise<void> {
     ui: uiPort,
     openService,
     dialogs: createDialogPort(),
+    exportPort,
     windowPort,
     getAppInfo: (): AppInfo => ({
       name: APP_NAME,
@@ -573,7 +685,10 @@ async function bootstrap(): Promise<void> {
       await shell.openExternal(url);
     },
     onConfigChanged: (settings) => {
-      applyNativeTheme(nativeTheme, settings.theme);
+      const custom = settings.theme.startsWith('custom:')
+        ? services.themes.list().find((theme) => theme.id === settings.theme)
+        : undefined;
+      applyNativeTheme(nativeTheme, settings.theme, custom?.appearance);
       rebuildMenu();
     },
   });
@@ -665,8 +780,23 @@ async function bootstrap(): Promise<void> {
       createWelcomeWindow();
     }
   } else {
-    createWelcomeWindow();
+    const settings = services.config.get();
+    const restored = await restoreSessionWindows({
+      store: sessionStore,
+      restoreEnabled: settings.restoreSession !== false,
+      createWindow: () => undefined,
+      openFile: async (filePath: string) => {
+        await openPath(filePath);
+      },
+    });
+    if (restored.skipped.length > 0) {
+      services.logger.warn('Skipped missing session files', restored.skipped.join(', '));
+    }
+    if (restored.restored === 0) {
+      createWelcomeWindow();
+    }
   }
+  sessionRecorder.flush();
   for (const queuedPath of pendingOpenPaths.splice(0)) {
     await openPath(queuedPath);
   }

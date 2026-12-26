@@ -1,5 +1,6 @@
 import type { BrowserWindowConstructorOptions } from 'electron';
 import { APP_NAME } from '../../shared/constants/app';
+import { WINDOW_TITLEBAR_HEIGHT } from '../../shared/constants/window';
 import type { Rect } from './state';
 
 export interface WindowInitOptions {
@@ -22,6 +23,7 @@ export function buildBrowserWindowOptions(
   iconPath?: string,
   windowInit?: WindowInitOptions,
 ): BrowserWindowConstructorOptions {
+  void WINDOW_TITLEBAR_HEIGHT;
   void entryUrl;
   const bounds = windowInit?.bounds;
   const minSize = windowInit?.minSize;
@@ -29,6 +31,12 @@ export function buildBrowserWindowOptions(
     title: APP_NAME,
     show: false,
     frame: true,
+    ...(process.platform === 'win32'
+      ? {
+          titleBarStyle: 'hidden' as const,
+          autoHideMenuBar: true,
+        }
+      : {}),
     ...(iconPath === undefined ? {} : { icon: iconPath }),
     ...(bounds === undefined
       ? {}

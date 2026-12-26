@@ -16,6 +16,26 @@ export function resolveTheme(setting: ThemeSetting, systemPrefersDark: boolean):
   return 'light';
 }
 
+export interface CustomThemeAppearanceEntry {
+  appearance: ResolvedTheme;
+}
+
+/**
+ * Resolve the effective light/dark appearance for built-in or custom themes.
+ * Custom theme ids are looked up in the supplied registry; unknown custom ids
+ * fall back to the light palette.
+ */
+export function resolveThemeAppearance(
+  setting: ThemeSetting,
+  systemPrefersDark: boolean,
+  customThemes: Readonly<Record<string, CustomThemeAppearanceEntry>> = {},
+): ResolvedTheme {
+  if (setting.startsWith('custom:')) {
+    return customThemes[setting]?.appearance ?? 'light';
+  }
+  return resolveTheme(setting, systemPrefersDark);
+}
+
 /**
  * Stable token order used when exporting the current theme as standalone CSS.
  * 与 `src/renderer/styles/tokens.css` 中的 `--tv-*` 令牌清单保持同步（由单元测试校验）。
@@ -56,11 +76,23 @@ export const THEME_TOKEN_NAMES = [
   '--tv-size-control-icon',
   '--tv-size-remove-min-height',
   '--tv-size-tabbar-height',
+  '--tv-size-titlebar-height',
+  '--tv-size-titlebar-controls-width',
+  '--tv-size-titlebar-control-width',
+  '--tv-size-settings-nav-width',
+  '--tv-size-settings-dialog-height',
+  '--tv-size-switch-width',
+  '--tv-size-switch-height',
+  '--tv-size-switch-thumb',
   '--tv-size-statusbar-height',
   '--tv-size-doc-max-width',
   '--tv-size-doc-wide-max-width',
   '--tv-size-doc-full-max-width',
+  '--tv-size-doc-max-width-cap',
+  '--tv-size-doc-wide-max-width-cap',
+  '--tv-size-doc-padding-top',
   '--tv-size-doc-padding-inline',
+  '--tv-size-doc-padding-bottom',
   '--tv-size-welcome-max-width',
   '--tv-size-dialog-width',
   '--tv-size-dialog-wide',
@@ -68,6 +100,8 @@ export const THEME_TOKEN_NAMES = [
   '--tv-size-dialog-max-width',
   '--tv-size-dialog-max-height',
   '--tv-size-sidebar-width',
+  '--tv-size-export-a4-width',
+  '--tv-size-export-a4-height',
   '--tv-size-tree-row-height',
   '--tv-size-tab-max-width',
   '--tv-size-visually-hidden',
