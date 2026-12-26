@@ -119,6 +119,8 @@ import type {
   WorkspaceOnRemoveRequestEvent,
   WorkspaceRemoveProjectRequest,
   WorkspaceRemoveProjectResponse,
+  WorkspaceSearchRequest,
+  WorkspaceSearchResponse,
   WorkspaceSwitchRequest,
   WorkspaceSwitchResponse,
 } from './schemas/ipc';
@@ -239,6 +241,7 @@ export interface TinyViewerApi {
     switch(request: WorkspaceSwitchRequest): Promise<WorkspaceSwitchResponse>;
     findBinding(request: WorkspaceFindBindingRequest): Promise<WorkspaceFindBindingResponse>;
     getTree(request: WorkspaceGetTreeRequest): Promise<WorkspaceGetTreeResponse>;
+    search(request: WorkspaceSearchRequest): Promise<WorkspaceSearchResponse>;
     onChanged(listener: EventListener<WorkspaceOnChangedEvent>): Unsubscribe;
     onRemoveRequest(listener: EventListener<WorkspaceOnRemoveRequestEvent>): Unsubscribe;
   };

@@ -321,6 +321,22 @@
     "replaceCurrent": "Replace",
     "replaceAll": "Replace all",
     "matchCount": "{{current}} / {{total}}",
-    "invalidRegex": "Invalid regular expression"
+    "invalidRegex": "Invalid regular expression",
+    "paletteLabel": "Search workspace",
+    "paletteDescription": "Search Markdown file names and contents in the current workspace",
+    "palettePlaceholder": "Search file names and contents in the workspace…",
+    "paletteOptionsLabel": "Match options",
+    "onlyMarkdown": "Markdown files only",
+    "emptyPrompt": "Type a keyword to search file names and contents in the current workspace.",
+    "noWorkspace": "No workspace is open in this window.",
+    "searching": "Searching…",
+    "noResults": "No matching results.",
+    "resultCount": "{{count}} result(s)",
+    "truncated": "Too many results; showing only the first {{count}}",
+    "fileMatch": "File name match",
+    "lineLabel": "Line {{line}}",
+    "openHint": "Ctrl+Shift+F or double Shift · Enter opens the first result",
+    "workspaceLabel": "Current workspace",
+    "workspaceFooter": "Workspace: {{path}}"
   }
 }

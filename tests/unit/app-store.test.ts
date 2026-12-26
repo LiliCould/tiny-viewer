@@ -111,6 +111,7 @@ function createFakeApi() {
       switch: vi.fn(),
       findBinding: vi.fn(),
       getTree: vi.fn(),
+      search: vi.fn(),
       onChanged: onWorkspaceChanged,
       onRemoveRequest: vi.fn(),
     },

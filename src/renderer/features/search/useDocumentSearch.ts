@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { findMatches, replaceAll, replaceMatchAt, type SearchMatch } from './documentSearch';
+import {
+  findMatches,
+  replaceAll,
+  replaceMatchAt,
+  type SearchMatch,
+  type SearchOptions,
+} from './documentSearch';
 
 export interface DocumentSearchOptions {
   caseSensitive: boolean;
@@ -28,6 +34,7 @@ export interface DocumentSearchController {
   openFind(): void;
   openReplace(): void;
   close(): void;
+  showQuery(query: string, options: SearchOptions, activeIndex?: number): void;
   setQuery(query: string): void;
   setReplacement(replacement: string): void;
   toggleOption(option: SearchOptionKey): void;
@@ -42,6 +49,14 @@ const DEFAULT_OPTIONS: DocumentSearchOptions = {
   wholeWord: false,
   regex: false,
 };
+
+function normalizeOptions(options: SearchOptions): DocumentSearchOptions {
+  return {
+    caseSensitive: options.caseSensitive ?? false,
+    wholeWord: options.wholeWord ?? false,
+    regex: options.regex ?? false,
+  };
+}
 
 /** 管理当前文档查找/替换状态、匹配计算与替换写回。 */
 export function useDocumentSearch({
@@ -63,7 +78,7 @@ export function useDocumentSearch({
 
   useEffect(() => {
     setActiveIndex(0);
-  }, [docId, query, options]);
+  }, [docId]);
 
   useEffect(() => {
     if (docId === null && open) {
@@ -88,8 +103,20 @@ export function useDocumentSearch({
     setActiveIndex(0);
   }, []);
 
+  const showQuery = useCallback(
+    (nextQuery: string, nextOptions: SearchOptions, nextActiveIndex = 0) => {
+      setQueryState(nextQuery);
+      setOptions(normalizeOptions(nextOptions));
+      setOpen(true);
+      setReplaceMode(false);
+      setActiveIndex(Math.max(0, nextActiveIndex));
+    },
+    [],
+  );
+
   const setQuery = useCallback((nextQuery: string) => {
     setQueryState(nextQuery);
+    setActiveIndex(0);
   }, []);
 
   const setReplacement = useCallback((nextReplacement: string) => {
@@ -98,6 +125,7 @@ export function useDocumentSearch({
 
   const toggleOption = useCallback((option: SearchOptionKey) => {
     setOptions((current) => ({ ...current, [option]: !current[option] }));
+    setActiveIndex(0);
   }, []);
 
   const next = useCallback(() => {
@@ -150,6 +178,7 @@ export function useDocumentSearch({
     openFind,
     openReplace,
     close,
+    showQuery,
     setQuery,
     setReplacement,
     toggleOption,

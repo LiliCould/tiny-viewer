@@ -321,6 +321,22 @@
     "replaceCurrent": "替换",
     "replaceAll": "全部替换",
     "matchCount": "{{current}} / {{total}}",
-    "invalidRegex": "正则表达式无效"
+    "invalidRegex": "正则表达式无效",
+    "paletteLabel": "全库搜索",
+    "paletteDescription": "搜索当前工作区内的 Markdown 文件名与内容",
+    "palettePlaceholder": "在工作区中搜索文件名与内容…",
+    "paletteOptionsLabel": "匹配选项",
+    "onlyMarkdown": "仅 Markdown 文件",
+    "emptyPrompt": "输入关键词搜索当前工作区内的文件名与内容。",
+    "noWorkspace": "当前窗口未打开工作区，无法全库搜索。",
+    "searching": "正在搜索…",
+    "noResults": "没有找到匹配结果。",
+    "resultCount": "共 {{count}} 个结果",
+    "truncated": "结果过多，仅显示前 {{count}} 个",
+    "fileMatch": "文件名匹配",
+    "lineLabel": "第 {{line}} 行",
+    "openHint": "Ctrl+Shift+F 或双击 Shift 打开 · Enter 打开首个结果",
+    "workspaceLabel": "当前工作区",
+    "workspaceFooter": "当前工作区：{{path}}"
   }
 }

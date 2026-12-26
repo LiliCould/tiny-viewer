@@ -27,6 +27,7 @@ import {
   PluginSourceIdSchema,
   PluginStateSchema,
 } from './plugin';
+import { WorkspaceSearchResponseSchema } from './workspaceSearch';
 
 const nonBlankString = z
   .string()
@@ -291,6 +292,17 @@ export const workspaceGetTreeRequestSchema = z.object({
 export type WorkspaceGetTreeRequest = z.infer<typeof workspaceGetTreeRequestSchema>;
 export const workspaceGetTreeResponseSchema = z.array(FileTreeNodeSchema);
 export type WorkspaceGetTreeResponse = z.infer<typeof workspaceGetTreeResponseSchema>;
+
+export const workspaceSearchRequestSchema = z.object({
+  workspacePath: nonBlankString,
+  query: z.string().min(1),
+  caseSensitive: z.boolean().optional(),
+  wholeWord: z.boolean().optional(),
+  regex: z.boolean().optional(),
+});
+export type WorkspaceSearchRequest = z.infer<typeof workspaceSearchRequestSchema>;
+export const workspaceSearchResponseSchema = WorkspaceSearchResponseSchema;
+export type WorkspaceSearchResponse = z.infer<typeof workspaceSearchResponseSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* file                                                                       */
@@ -631,6 +643,10 @@ export const IPC_SCHEMAS = {
   workspaceGetTree: {
     request: workspaceGetTreeRequestSchema,
     response: workspaceGetTreeResponseSchema,
+  },
+  workspaceSearch: {
+    request: workspaceSearchRequestSchema,
+    response: workspaceSearchResponseSchema,
   },
   fileRead: { request: fileReadRequestSchema, response: fileReadResponseSchema },
   fileSave: { request: fileSaveRequestSchema, response: fileSaveResponseSchema },

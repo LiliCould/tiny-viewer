@@ -77,6 +77,7 @@ function createFakeApi() {
       switch: vi.fn(),
       findBinding: vi.fn(async () => ({ windowId: null })),
       getTree: vi.fn(),
+      search: vi.fn(),
       onChanged: vi.fn(() => () => {}),
       onRemoveRequest: vi.fn(() => () => {}),
     },

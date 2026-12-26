@@ -169,6 +169,7 @@ function createFakeApi(options: { context?: WindowContext; tree?: FileTreeNode[]
       switch: switchWorkspace,
       findBinding,
       getTree,
+      search: vi.fn(async () => ({ files: [], totalMatches: 0, truncated: false })),
       onChanged: onWorkspaceChanged,
       onRemoveRequest: vi.fn(() => () => {}),
     },

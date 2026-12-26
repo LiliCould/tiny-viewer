@@ -81,6 +81,8 @@ import type {
   WorkspaceFindBindingResponse,
   WorkspaceGetTreeRequest,
   WorkspaceGetTreeResponse,
+  WorkspaceSearchRequest,
+  WorkspaceSearchResponse,
   WorkspaceListProjectsResponse,
   WorkspaceOnChangedEvent,
   WorkspaceOnRemoveRequestEvent,
@@ -237,6 +239,8 @@ const api: TinyViewerApi = {
       invoke<WorkspaceFindBindingResponse>(IPC.workspaceFindBinding, request),
     getTree: (request: WorkspaceGetTreeRequest) =>
       invoke<WorkspaceGetTreeResponse>(IPC.workspaceGetTree, request),
+    search: (request: WorkspaceSearchRequest) =>
+      invoke<WorkspaceSearchResponse>(IPC.workspaceSearch, request),
     onChanged: (listener) =>
       subscribe<WorkspaceOnChangedEvent>(IPC_EVENTS.workspaceOnChanged, listener),
     onRemoveRequest: (listener) =>

@@ -113,6 +113,7 @@ function createFakeApi() {
       switch: vi.fn(),
       findBinding: vi.fn(async () => ({ windowId: null })),
       getTree,
+      search: vi.fn(async () => ({ files: [], totalMatches: 0, truncated: false })),
       onChanged: vi.fn(() => () => {}),
       onRemoveRequest: (listener) => {
         removeListeners.add(listener);

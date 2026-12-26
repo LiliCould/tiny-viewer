@@ -51,7 +51,12 @@ import { useDocumentOutline } from '../features/outline/useDocumentOutline';
 import { RecoveryDialog } from '../features/recovery/RecoveryDialog';
 import { useRecoveryRestore } from '../features/recovery/useRecoveryRestore';
 import { FindReplaceBar } from '../features/search/FindReplaceBar';
+import { SearchPalette, type WorkspaceSearchOpenResult } from '../features/search/SearchPalette';
+import { findMatches } from '../features/search/documentSearch';
 import { useDocumentSearch } from '../features/search/useDocumentSearch';
+import { useDoubleShift } from '../features/search/useDoubleShift';
+import { samePath } from '../features/documents/pathUtils';
+import type { WorkspaceSearchRequest } from '../../shared/schemas/ipc';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { TitleBar } from '../features/menu/TitleBar';
 import { buildAppMenuModel, type MenuAction } from '../features/menu/menuModel';
@@ -105,6 +110,10 @@ function AppContent() {
       }),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [workspaceSearchOpen, setWorkspaceSearchOpen] = useState(false);
+  const [pendingSearchResult, setPendingSearchResult] = useState<WorkspaceSearchOpenResult | null>(
+    null,
+  );
   const [customThemes, setCustomThemes] = useState<ThemeDefinition[]>([]);
   const [pluginVersion, setPluginVersion] = useState(0);
   const [pluginState, setPluginState] = useState<PluginState>({
@@ -132,6 +141,12 @@ function AppContent() {
   const settings = useStore(store, (state) => state.settings);
   useAppTheme(settings?.theme, customThemes);
   useDocumentWidth(settings?.docWidth);
+  useDoubleShift({
+    enabled: ready,
+    onTrigger: () => {
+      setWorkspaceSearchOpen(true);
+    },
+  });
 
   useEffect(() => {
     if (!ready) {
@@ -205,6 +220,8 @@ function AppContent() {
     text: activeText,
     onReplaceText: handleSearchReplaceText,
   });
+  const openDocumentFind = documentSearch.openFind;
+  const openDocumentReplace = documentSearch.openReplace;
   const searchHighlight = useMemo(
     () =>
       documentSearch.open
@@ -525,6 +542,46 @@ function AppContent() {
     [actionDeps, api, reportError, store],
   );
 
+  const searchWorkspace = useCallback(
+    (request: WorkspaceSearchRequest) => api.workspace.search(request),
+    [api],
+  );
+
+  const handleOpenWorkspaceSearchResult = useCallback(
+    (result: WorkspaceSearchOpenResult): void => {
+      setWorkspaceSearchOpen(false);
+      setPendingSearchResult(result);
+      void handleOpenTreeFile(result.filePath);
+    },
+    [handleOpenTreeFile],
+  );
+
+  useEffect(() => {
+    if (pendingSearchResult === null || activeId === null) {
+      return;
+    }
+    const activeDoc = docs[activeId];
+    if (!activeDoc?.filePath || !samePath(activeDoc.filePath, pendingSearchResult.filePath)) {
+      return;
+    }
+    const result = pendingSearchResult;
+    setPendingSearchResult(null);
+    const matches = findMatches(controller.getText(activeId), result.query, result.options).matches;
+    let matchIndex = matches.findIndex(
+      (match) => match.line === result.line && match.column === result.column,
+    );
+    if (matchIndex < 0) {
+      matchIndex = matches.findIndex((match) => match.line === result.line);
+    }
+    if (activeDoc.mode === 'read') {
+      controller.setScrollAnchor(activeId, Math.max(0, result.line - 1));
+      documentSearch.showQuery(result.query, result.options, matchIndex >= 0 ? matchIndex : 0);
+      documentStore.getState().updateDocument(activeId, { mode: activeDoc.mode });
+      return;
+    }
+    documentSearch.showQuery(result.query, result.options, matchIndex >= 0 ? matchIndex : 0);
+  }, [activeId, controller, documentSearch, documentStore, docs, pendingSearchResult]);
+
   const handleOpenDroppedPath = useCallback(
     async (droppedPath: string): Promise<void> => {
       store.getState().setError(null);
@@ -803,10 +860,13 @@ function AppContent() {
     commandHandlers.set(COMMANDS.editPaste, () => runEditCommand('paste'));
     commandHandlers.set(COMMANDS.editSelectAll, () => runEditCommand('selectAll'));
     commandHandlers.set(COMMANDS.editFind, () => {
-      documentSearch.openFind();
+      openDocumentFind();
     });
     commandHandlers.set(COMMANDS.editReplace, () => {
-      documentSearch.openReplace();
+      openDocumentReplace();
+    });
+    commandHandlers.set(COMMANDS.workspaceSearch, () => {
+      setWorkspaceSearchOpen(true);
     });
     commandDispatchRef.current = (commandId) => {
       commandHandlers.get(commandId)?.();
@@ -826,8 +886,8 @@ function AppContent() {
     openRecoveryFromMenu,
     reportError,
     store,
-    documentSearch.openFind,
-    documentSearch.openReplace,
+    openDocumentFind,
+    openDocumentReplace,
   ]);
 
   useEffect(
@@ -1262,6 +1322,15 @@ function AppContent() {
           />
         )}
       </AppShell>
+      <SearchPalette
+        open={workspaceSearchOpen}
+        workspacePath={context.kind === 'workspace' ? context.workspacePath : null}
+        onClose={() => {
+          setWorkspaceSearchOpen(false);
+        }}
+        onOpenResult={handleOpenWorkspaceSearchResult}
+        search={searchWorkspace}
+      />
       {settings ? (
         <SettingsDialog
           open={settingsOpen}

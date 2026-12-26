@@ -11,6 +11,7 @@
   "SAVE_FAILED": "保存文件失败：{{path}}",
   "READ_FAILED": "读取文件失败：{{path}}",
   "INVALID_PAYLOAD": "请求参数无效",
+  "INVALID_REGEX": "正则表达式无效",
   "PROJECT_NOT_FOUND": "项目不存在：{{path}}",
   "WORKSPACE_OPEN_FAILED": "打开工作区失败：{{path}}",
   "RECOVERY_INVALID": "恢复草稿无效",

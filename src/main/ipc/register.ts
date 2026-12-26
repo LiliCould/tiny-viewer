@@ -47,6 +47,7 @@ import {
   windowSyncDocumentsRequestSchema,
   workspaceAddProjectRequestSchema,
   workspaceGetTreeRequestSchema,
+  workspaceSearchRequestSchema,
   workspaceListProjectsRequestSchema,
   workspaceRemoveProjectRequestSchema,
   workspaceFindBindingRequestSchema,
@@ -72,6 +73,7 @@ import type { AppServices } from '../app-services';
 import { parentFolder, pickInitialWindowKind } from '../open/coordinator';
 import { fileTabId, type OpenService, type OpenUiPort } from '../open/service';
 import { isPathInside, normalizePath, pathKey } from '../platform/path';
+import { searchWorkspace } from '../workspace/search';
 import { classifyRecovery } from '../recovery/classify';
 import type { WindowManager } from '../window/manager';
 import { createIpcHandler, type IpcSenderEvent } from './guards';
@@ -600,6 +602,24 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
     }
     ensureTreeSubscription(sender.windowId, normalized);
     return services.workspace.getTree(normalized);
+  });
+
+  handle(IPC.workspaceSearch, workspaceSearchRequestSchema, async (request, sender) => {
+    const normalized = normalizePath(request.workspacePath);
+    if (
+      sender.workspacePath === null ||
+      pathKey(sender.workspacePath) !== pathKey(normalized) ||
+      !sender.allowedRoots.some((root) => isPathInside(root, normalized))
+    ) {
+      throw new AppError('PATH_OUTSIDE_ALLOWED_ROOTS', { path: request.workspacePath });
+    }
+    return searchWorkspace({
+      root: normalized,
+      query: request.query,
+      ...(request.caseSensitive === undefined ? {} : { caseSensitive: request.caseSensitive }),
+      ...(request.wholeWord === undefined ? {} : { wholeWord: request.wholeWord }),
+      ...(request.regex === undefined ? {} : { regex: request.regex }),
+    });
   });
 
   /* ------------------------------ file ----------------------------- */

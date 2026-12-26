@@ -75,6 +75,7 @@ describe('shared constants', () => {
         'workspaceSwitch',
         'workspaceFindBinding',
         'workspaceGetTree',
+        'workspaceSearch',
         'fileRead',
         'fileSave',
         'fileSaveAs',

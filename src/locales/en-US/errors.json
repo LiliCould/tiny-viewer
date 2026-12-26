@@ -11,6 +11,7 @@
   "SAVE_FAILED": "Failed to save file: {{path}}",
   "READ_FAILED": "Failed to read file: {{path}}",
   "INVALID_PAYLOAD": "Invalid request payload",
+  "INVALID_REGEX": "Invalid regular expression",
   "PROJECT_NOT_FOUND": "Project not found: {{path}}",
   "WORKSPACE_OPEN_FAILED": "Failed to open workspace: {{path}}",
   "RECOVERY_INVALID": "Recovery draft is invalid",
