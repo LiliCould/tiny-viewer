@@ -4,6 +4,10 @@ import { describe, expect, it } from 'vitest';
 
 const tokensPath = resolve(process.cwd(), 'src/renderer/styles/tokens.css');
 const documentPath = resolve(process.cwd(), 'src/renderer/styles/document.css');
+const settingsDialogCssPath = resolve(
+  process.cwd(),
+  'src/renderer/features/settings/SettingsDialog.module.css',
+);
 
 function themeBlock(css: string, pattern: RegExp): string {
   const match = css.match(pattern);
@@ -188,5 +192,12 @@ describe('light and dark theme tokens', () => {
     expect(tokens).toContain('--tv-size-doc-padding-top: 1.25rem;');
     expect(tokens).toContain('--tv-size-doc-padding-inline: 1.875rem;');
     expect(tokens).toContain('--tv-size-doc-padding-bottom: 1.75rem;');
+  });
+
+  it('keeps the settings dialog width tied to an existing design token', () => {
+    const css = readFileSync(settingsDialogCssPath, 'utf8');
+    expect(css).toContain('width: var(--tv-dialog-wide-width);');
+    expect(css).toContain('height: var(--tv-size-settings-dialog-height);');
+    expect(css).not.toMatch(/var\(--tv-dialog-wide\)/u);
   });
 });

@@ -13,7 +13,7 @@
     z-index: var(--tv-z-dialog);
     display: flex;
     flex-direction: column;
-    width: var(--tv-dialog-wide);
+    width: var(--tv-dialog-wide-width);
     max-width: var(--tv-dialog-max-width);
     height: var(--tv-size-settings-dialog-height);
     max-height: var(--tv-dialog-max-height);
