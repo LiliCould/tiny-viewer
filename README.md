@@ -7,7 +7,7 @@ Free, open-source, local-first Markdown reader and editor for Windows.
 [![CI](https://github.com/LiliCould/tiny-viewer/actions/workflows/ci.yml/badge.svg)](https://github.com/LiliCould/tiny-viewer/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/LiliCould/tiny-viewer)](https://github.com/LiliCould/tiny-viewer/releases/latest)
 
-> 当前版本 **v0.1.0**，已完成迭代一核心功能，处于早期 `0.x` 阶段，后续迭代会持续完善体验与能力。
+> 当前开发版本 **v0.2.0**（最新发布 **v0.1.0**），已完成迭代二核心功能，处于早期 `0.x` 阶段，后续迭代会持续完善体验与能力。
 
 ## 下载与安装
 
