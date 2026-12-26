@@ -68,6 +68,7 @@ import { useTinyViewerApi } from '../hooks/useTinyViewerApi';
 import { rendererI18n, resolveLocale } from '../i18n';
 import { extractOutline } from '../markdown/markdownIt';
 import { toggleTaskLine } from '../markdown/taskList';
+import { loadOfficialPlugins } from '../plugins/host';
 import type { OutlineItem } from '../markdown/outline';
 import { createAppStore } from '../stores/appStore';
 import { createDocumentStore, type DocumentMeta } from '../stores/documentStore';
@@ -101,6 +102,7 @@ function AppContent() {
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [customThemes, setCustomThemes] = useState<ThemeDefinition[]>([]);
+  const [pluginVersion, setPluginVersion] = useState(0);
   const [pluginState, setPluginState] = useState<PluginState>({
     schemaVersion: 1,
     builtins: { ...DEFAULT_BUILTIN_PLUGIN_STATE },
@@ -775,6 +777,24 @@ function AppContent() {
     [api, confirmRemovalById, store],
   );
 
+  useEffect(() => {
+    if (!ready) {
+      return undefined;
+    }
+    let cancelled = false;
+    void api.plugin
+      ?.getModules()
+      .then(async (modules) => {
+        if (cancelled) return;
+        await loadOfficialPlugins(modules);
+        if (!cancelled) setPluginVersion((current) => current + 1);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [api, ready, pluginState]);
+
   const handleToggleTaskLine = useCallback(
     (line: number): void => {
       const activeIdNow = documentStore.getState().activeId;
@@ -1103,6 +1123,7 @@ function AppContent() {
                 void handleDocumentLink(href);
               }}
               onToggleTaskLine={handleToggleTaskLine}
+              pluginsVersion={pluginVersion}
               plugins={{
                 taskList: pluginState.builtins['task-list'] ?? true,
                 footnote: pluginState.builtins.footnote ?? true,

@@ -16,6 +16,7 @@ import path from 'node:path';
 import { APP_NAME, MARKDOWN_EXTENSION } from '../shared/constants/app';
 import { IPC_EVENTS, type IpcEventChannel } from '../shared/constants/ipc';
 import { ASSET_PROTOCOL } from '../shared/constants/markdown';
+import { PLUGIN_ASSET_PROTOCOL } from '../shared/constants/plugin';
 import { STORAGE_FILE_NAMES } from '../shared/constants/storage';
 import { WINDOW_DEFAULT_SIZE, WINDOW_STATE_SAVE_DEBOUNCE_MS } from '../shared/constants/window';
 import { AppError, ERROR_MESSAGE_KEYS } from '../shared/errors';
@@ -56,6 +57,7 @@ import {
 } from './open/service';
 import { normalizePath } from './platform/path';
 import { loadAsset } from './protocol/asset';
+import { handlePluginRequest } from './plugins/protocol';
 import { applyNativeTheme } from './theme/native';
 import { clampWindowBounds, createWindowStateStore } from './window/state';
 import { createSessionStore } from './session/store';
@@ -93,6 +95,10 @@ protocol.registerSchemesAsPrivileged([
   {
     scheme: ASSET_PROTOCOL,
     privileges: { standard: true, secure: true, stream: true },
+  },
+  {
+    scheme: PLUGIN_ASSET_PROTOCOL,
+    privileges: { standard: true, secure: true },
   },
 ]);
 
@@ -222,6 +228,10 @@ async function bootstrap(): Promise<void> {
     onError: (error: unknown) => services.logger.warn('Failed to read session state', error),
   });
   applyNativeTheme(nativeTheme, initialSettings.theme, initialCustomTheme?.appearance);
+
+  protocol.handle(PLUGIN_ASSET_PROTOCOL, async (request) =>
+    handlePluginRequest(request, path.join(app.getPath('userData'), 'plugins')),
+  );
 
   protocol.handle(ASSET_PROTOCOL, async (request) => {
     const asset = await loadAsset(request.url, services.windows.allAllowedRoots());

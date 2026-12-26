@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { renderDocument } from '../../markdown/markdownIt';
+import { renderPluginCodeBlocks } from '../../plugins/host';
 import { findLineElementAtOrBefore, resolveTopSourceLine } from '../../markdown/scrollMapping';
 import styles from './ReaderView.module.css';
 
@@ -15,6 +16,7 @@ export interface ReaderViewProps {
   onActiveAnchorChange(anchor: string | null): void;
   onLinkClick(href: string): void;
   onToggleTaskLine?(line: number): void;
+  pluginsVersion?: number;
   plugins?: {
     taskList?: boolean;
     footnote?: boolean;
@@ -37,6 +39,7 @@ export function ReaderView({
   onLinkClick,
   onToggleTaskLine,
   plugins,
+  pluginsVersion = 0,
 }: ReaderViewProps) {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLElement>(null);
@@ -99,6 +102,12 @@ export function ReaderView({
       );
     }
   }, [activeAnchor, html]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    renderPluginCodeBlocks(container, t('reader.mermaidUnavailable'));
+  }, [html, pluginsVersion, t]);
 
   const handleClick = (event: MouseEvent<HTMLElement>): void => {
     const target = event.target instanceof Element ? event.target : null;

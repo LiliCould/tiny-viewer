@@ -98,6 +98,7 @@ import type {
   PluginInstallResponse,
   PluginUninstallRequest,
   PluginUninstallResponse,
+  PluginGetModulesResponse,
   WindowToggleMaximizeResponse,
   VersionCheck,
   WindowCloseResponse,
@@ -275,6 +276,7 @@ export interface TinyViewerApi {
     listCatalog(request: PluginListCatalogRequest): Promise<PluginListCatalogResponse>;
     install(request: PluginInstallRequest): Promise<PluginInstallResponse>;
     uninstall(request: PluginUninstallRequest): Promise<PluginUninstallResponse>;
+    getModules(): Promise<PluginGetModulesResponse>;
   };
   /** Resolve the real path of a dropped file inside the sandboxed preload. */
   getDroppedPath(file: File): string;

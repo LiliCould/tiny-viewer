@@ -94,6 +94,7 @@ describe('shared constants', () => {
         'pluginListCatalog',
         'pluginInstall',
         'pluginUninstall',
+        'pluginGetModules',
         'recoveryList',
         'recoveryLoad',
         'recoveryDiscard',

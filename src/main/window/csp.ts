@@ -1,15 +1,17 @@
 import { VITE_DEV_SERVER_ORIGINS, VITE_HMR_ORIGINS } from '../../shared/constants/dev';
 import { ASSET_PROTOCOL } from '../../shared/constants/markdown';
+import { PLUGIN_ASSET_PROTOCOL } from '../../shared/constants/plugin';
 
 /** Header name written on application page responses. */
 export const CSP_HEADER_NAME = 'Content-Security-Policy';
 
 const SELF = "'self'";
 const ASSET_SOURCE = `${ASSET_PROTOCOL}:`;
+const PLUGIN_SOURCE = `${PLUGIN_ASSET_PROTOCOL}:`;
 
 const PRODUCTION_DIRECTIVES = [
   `default-src ${SELF}`,
-  `script-src ${SELF}`,
+  `script-src ${SELF} ${PLUGIN_SOURCE}`,
   "object-src 'none'",
   "base-uri 'none'",
   `frame-src 'none'`,
@@ -46,7 +48,7 @@ export function buildContentSecurityPolicy(isDev: boolean): string {
 
   return [
     `default-src ${joinSources([SELF], devSources)}`,
-    `script-src ${joinSources([SELF], devSources, ["'unsafe-inline'"])}`,
+    `script-src ${joinSources([SELF], [PLUGIN_SOURCE], devSources, ["'unsafe-inline'"])}`,
     "object-src 'none'",
     "base-uri 'none'",
     "frame-src 'none'",

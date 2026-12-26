@@ -43,6 +43,7 @@ export const IPC = {
   pluginListCatalog: 'plugin:list-catalog',
   pluginInstall: 'plugin:install',
   pluginUninstall: 'plugin:uninstall',
+  pluginGetModules: 'plugin:get-modules',
   recoveryList: 'recovery:list',
   recoveryLoad: 'recovery:load',
   recoveryDiscard: 'recovery:discard',

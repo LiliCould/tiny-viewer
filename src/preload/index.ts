@@ -66,6 +66,7 @@ import type {
   PluginInstallResponse,
   PluginUninstallRequest,
   PluginUninstallResponse,
+  PluginGetModulesResponse,
   WindowToggleMaximizeResponse,
   WindowCloseResponse,
   WindowOnCloseRequestEvent,
@@ -290,6 +291,7 @@ const api: TinyViewerApi = {
       invoke<PluginInstallResponse>(IPC.pluginInstall, request),
     uninstall: (request: PluginUninstallRequest) =>
       invoke<PluginUninstallResponse>(IPC.pluginUninstall, request),
+    getModules: () => invoke<PluginGetModulesResponse>(IPC.pluginGetModules),
   },
   getDroppedPath: (file: File): string => webUtils.getPathForFile(file),
 };

@@ -36,6 +36,7 @@ import {
   pluginListCatalogRequestSchema,
   pluginInstallRequestSchema,
   pluginUninstallRequestSchema,
+  pluginGetModulesRequestSchema,
   themeListRequestSchema,
   themeRemoveRequestSchema,
   windowCloseRequestSchema,
@@ -838,6 +839,17 @@ export function registerIpcHandlers(deps: RegisterIpcDeps): IpcRegistration {
       services.config.update({ pluginDownloadSource: request.sourceId });
     }
     return { sourceId: request.sourceId };
+  });
+
+  handle(IPC.pluginGetModules, pluginGetModulesRequestSchema, async () => {
+    const state = services.plugins.get();
+    return Object.entries(state.installed)
+      .filter(([, entry]) => entry.enabled)
+      .map(([id, entry]) => ({
+        id,
+        version: entry.version,
+        entryUrl: `tv-plugin://plugin/${id}/${entry.version}/index.js`,
+      }));
   });
 
   handle(IPC.pluginListCatalog, pluginListCatalogRequestSchema, async (request) =>

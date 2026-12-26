@@ -457,6 +457,15 @@ export const pluginUninstallRequestSchema = z.object({
 export type PluginUninstallRequest = z.infer<typeof pluginUninstallRequestSchema>;
 export const pluginUninstallResponseSchema = PluginStateSchema;
 export type PluginUninstallResponse = z.infer<typeof pluginUninstallResponseSchema>;
+export const pluginGetModulesRequestSchema = emptyRequestSchema;
+export type PluginGetModulesRequest = z.infer<typeof pluginGetModulesRequestSchema>;
+export const pluginModuleDescriptorSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  version: z.string().min(1),
+  entryUrl: z.string().min(1),
+});
+export const pluginGetModulesResponseSchema = z.array(pluginModuleDescriptorSchema);
+export type PluginGetModulesResponse = z.infer<typeof pluginGetModulesResponseSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* recovery                                                                   */
@@ -675,6 +684,10 @@ export const IPC_SCHEMAS = {
   pluginUninstall: {
     request: pluginUninstallRequestSchema,
     response: pluginUninstallResponseSchema,
+  },
+  pluginGetModules: {
+    request: pluginGetModulesRequestSchema,
+    response: pluginGetModulesResponseSchema,
   },
   recoveryList: { request: recoveryListRequestSchema, response: recoveryListResponseSchema },
   recoveryLoad: { request: recoveryLoadRequestSchema, response: recoveryLoadResponseSchema },
