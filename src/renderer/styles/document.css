@@ -424,32 +424,4 @@
     color: var(--tv-color-text-muted);
     font-size: var(--tv-font-size-xs);
   }
-
-  /* stylelint-disable selector-class-pattern -- CodeMirror generated class names */
-  .tv-editor-root .cm-editor {
-    background-color: var(--tv-color-bg);
-    color: var(--tv-color-text);
-  }
-
-  .tv-editor-root .cm-gutters {
-    border-right: var(--tv-border-width) solid var(--tv-color-border);
-    background-color: var(--tv-color-bg);
-    color: var(--tv-color-text-muted);
-  }
-
-  .tv-editor-root .cm-lineNumbers .cm-gutterElement {
-    min-width: var(--tv-size-control-height);
-    padding: var(--tv-spacing-0) var(--tv-spacing-2) var(--tv-spacing-0) var(--tv-spacing-1);
-    color: var(--tv-color-text-muted);
-  }
-
-  .tv-editor-root .cm-activeLine,
-  .tv-editor-root .cm-activeLineGutter {
-    background-color: var(--tv-color-bg-subtle);
-  }
-
-  .tv-editor-root .cm-activeLineGutter {
-    color: var(--tv-color-text);
-  }
-  /* stylelint-enable selector-class-pattern */
 }
