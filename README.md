@@ -104,6 +104,12 @@ scripts/        质量校验脚本
 tests/          单元、组件与 E2E 测试
 ```
 
+## 隐私与代码签名
+
+- 隐私政策：[PRIVACY.md](./PRIVACY.md)
+- 代码签名政策：[CODE_SIGNING.md](./CODE_SIGNING.md)
+- Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
 ## 参与贡献
 
 欢迎参与贡献！请先阅读 [CONTRIBUTING.md](./CONTRIBUTING.md)。语言包贡献只需修改
