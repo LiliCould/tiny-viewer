@@ -50,7 +50,16 @@ test('launches a visible window with isolated userData, preload bridge and local
   const settings = await page.evaluate(() =>
     (
       globalThis as unknown as {
-        tinyViewer: { config: { get(): Promise<{ language: string; pageMode: string }> } };
+        tinyViewer: {
+          config: {
+            get(): Promise<{
+              language: string;
+              pageMode: string;
+              theme: string;
+              restoreSession?: boolean;
+            }>;
+          };
+        };
       }
     ).tinyViewer.config.get(),
   );
